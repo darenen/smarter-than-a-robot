@@ -293,7 +293,13 @@ input[type='range'] { accent-color: var(--robot); }
 }
 @media (prefers-reduced-motion: reduce) {
   .marquee::before, .title-main .robot-word { animation: none; }
+  /* countdown numbers and the SOLVED banner just appear, no zoom */
+  .countdown span, .banner { animation: none; }
+  .loading .spinner { animation-duration: 2.4s; }
+  .btn, .card, .stick .knob { transition: none; }
 }
+/* headings get focus on screen changes; no ring for that */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Practice HUD: distance to goal */
 .hud-score .dist { font-family: var(--display); font-size: 0.95rem; }

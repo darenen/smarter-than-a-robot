@@ -89,7 +89,45 @@ function setScreen(html, { playing = false } = {}) {
   input.capture = playing;
   $app.innerHTML = html;
   $app.scrollTop = 0;
+  // Keyboard and screen-reader users land on the new content instead of <body>.
+  const modal = $app.querySelector('.modal');
+  if (modal) {
+    asDialog(modal);
+    modal.querySelector('button, a[href], select, input')?.focus();
+  } else if (!playing) {
+    const h = $app.querySelector('h1, h2');
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
 }
+
+/** Mark a .modal as a dialog named by its heading. */
+function asDialog(modal) {
+  const h = modal.querySelector('h2, .verdict');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  if (h) {
+    h.id ||= `dlg-${Math.random().toString(36).slice(2, 8)}`;
+    modal.setAttribute('aria-labelledby', h.id);
+  }
+}
+
+// Tab stays inside an open dialog.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const modals = $app.querySelectorAll('.modal');
+  const modal = modals[modals.length - 1];
+  if (!modal) return;
+  const items = [...modal.querySelectorAll('button, a[href], select, input, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement);
+  if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === items.length - 1)) {
+    e.preventDefault();
+    items[e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i === -1 || i === items.length - 1 ? 0 : i + 1)].focus();
+  }
+});
 
 function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
@@ -116,6 +154,8 @@ async function startAttract() {
   // The background demo downloads a Meta-World scene; skip it on slow or metered connections.
   const net = navigator.connection;
   if (net?.saveData || /2g|3g/.test(net?.effectiveType ?? '')) return;
+  // ...and when the player has asked for less motion.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   attractOn = true;
   const ids = ['pick-place-v3', 'basketball-v3', 'door-open-v3', 'push-v3', 'drawer-open-v3', 'faucet-open-v3'];
   try {
@@ -537,17 +577,25 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       stopRunner();
       cleanup();
     };
+    let focusBeforePause = null;
     const togglePause = () => {
       paused = !paused;
       runner.pause(paused);
       if (paused) {
+        focusBeforePause = document.activeElement;
         overlay.innerHTML = `<div class="modal"><div class="sheet"><h2>Paused</h2><p class="muted">The benchmark is frozen mid-episode.</p><div class="row">
           <button class="btn" id="resume">Resume</button>${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
         overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice }).then(resolve); });
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
+        asDialog(overlay.querySelector('.modal'));
         overlay.querySelector('#resume').focus();
-      } else overlay.innerHTML = '';
+      } else {
+        overlay.innerHTML = '';
+        // back to where you were (a touch button), or nowhere so keys drive the robot
+        if (focusBeforePause?.isConnected && focusBeforePause !== document.body) focusBeforePause.focus();
+        else document.activeElement?.blur?.();
+      }
     };
 
     stopRunner();

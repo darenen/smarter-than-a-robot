@@ -36,6 +36,23 @@ function rockerKeys(c) {
 }
 
 const ICON = { h: ['◀', '▶'], v: ['▲', '▼'] };
+const WORD = { h: ['left', 'right'], v: ['up', 'down'] };
+const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/**
+ * Spoken names for a control's two buttons, e.g. "Right hip up", "Cup left".
+ * Labels like "Cup left / right" name the negative key first; otherwise the
+ * button's on-screen direction is used.
+ */
+function spoken(c, { a, b, dir }) {
+  const m = c.label.match(/^(.*?)(\S+) \/ (\S+)$/);
+  if (m) {
+    const [, pre, negW, posW] = m;
+    const say = (code) => (pre ? `${pre}${code === keyOf(c.neg) ? negW : posW}` : cap(code === keyOf(c.neg) ? negW : posW));
+    return [say(a), say(b)];
+  }
+  return [`${c.label} ${WORD[dir][0]}`, `${c.label} ${WORD[dir][1]}`];
+}
 
 /**
  * Mount the controls into `host` (the HUD). Returns an unmount function that
@@ -54,30 +71,32 @@ export function mountTouchControls(host, input, controls, { metaworld = false } 
   const stick = lx && ly ? [lx, ly] : null;
   const rest = axes.filter((c) => !stick?.includes(c));
 
-  const btn = (code, label, cls = '') => `<button class="tbtn ${cls}" data-key="${code}" aria-label="${label}">${label}</button>`;
+  const btn = (code, text, cls = '', name = text) => `<button class="tbtn ${cls}" data-key="${code}" aria-label="${name}">${text}</button>`;
   const rocker = (c) => {
-    const { a, b, dir } = rockerKeys(c);
-    return `<div class="rocker ${dir}"><span class="rlabel">${c.label}</span><div class="rbtns">${btn(a, ICON[dir][0])}${btn(b, ICON[dir][1])}</div></div>`;
+    const k = rockerKeys(c);
+    const [na, nb] = spoken(c, k);
+    return `<div class="rocker ${k.dir}" role="group" aria-label="${c.label}"><span class="rlabel" aria-hidden="true">${c.label}</span><div class="rbtns">${btn(k.a, ICON[k.dir][0], '', na)}${btn(k.b, ICON[k.dir][1], '', nb)}</div></div>`;
   };
 
   let left = '', right = '';
   if (stick) {
-    left = `<div class="stick" aria-label="${stick[0].label} and ${stick[1].label}"><div class="knob"></div></div>`;
+    left = `<div class="stick" role="application" aria-label="Movement stick: drag to move ${stick.map((c) => c.label.toLowerCase().replace(/ \/ /g, ' or ')).join(' and ')}"><div class="knob"></div></div>`;
     right = rest.map(rocker).join('');
   } else if (rest.length === 1 && rockerKeys(rest[0]).dir === 'h') {
-    const { a, b } = rockerKeys(rest[0]);
-    left = btn(a, '◀', 'big');
-    right = btn(b, '▶', 'big');
+    const k = rockerKeys(rest[0]);
+    const [na, nb] = spoken(rest[0], k);
+    left = btn(k.a, '◀', 'big', na);
+    right = btn(k.b, '▶', 'big', nb);
   } else {
     const half = Math.ceil(rest.length / 2);
     left = rest.slice(0, half).map(rocker).join('');
     right = rest.slice(half).map(rocker).join('');
   }
-  right += toggles.map((c) => `<button class="tbtn toggle" data-toggle="${keyOf(c.toggle)}">${c.label.replace(/\s*\(toggle\)/i, '')}</button>`).join('');
+  right += toggles.map((c) => `<button class="tbtn toggle" data-toggle="${keyOf(c.toggle)}" aria-pressed="false">${c.label.replace(/\s*\(toggle\)/i, '')}</button>`).join('');
 
   el.innerHTML = `
     <div class="tbar">
-      ${btn('Escape', 'II', 'small')}${btn('KeyC', 'Cam', 'small')}${metaworld ? btn('KeyV', 'Side', 'small') : ''}${btn('ShiftLeft', 'Fine', 'small hold')}
+      ${btn('Escape', 'II', 'small', 'Pause')}${btn('KeyC', 'Cam', 'small', 'Change camera')}${metaworld ? btn('KeyV', 'Side', 'small', 'Toggle side view') : ''}${btn('ShiftLeft', 'Fine', 'small hold', 'Fine control (hold)')}
     </div>
     <div class="tcluster left">${left}</div>
     <div class="tcluster right">${right}</div>`;
@@ -103,7 +122,10 @@ export function mountTouchControls(host, input, controls, { metaworld = false } 
   });
   // Toggles: a tap flips (Input handles the latch), the button shows the state.
   const syncToggles = () => toggles.forEach((c) => {
-    el.querySelector(`[data-toggle="${keyOf(c.toggle)}"]`)?.classList.toggle('on', input.toggleState(c) > 0);
+    const b = el.querySelector(`[data-toggle="${keyOf(c.toggle)}"]`);
+    const on = input.toggleState(c) > 0;
+    b?.classList.toggle('on', on);
+    b?.setAttribute('aria-pressed', String(on));
   });
   el.querySelectorAll('[data-toggle]').forEach((b) => {
     const code = b.dataset.toggle;

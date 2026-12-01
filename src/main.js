@@ -14,6 +14,7 @@ import { mountTouchControls, prefersTouch, rockerKeys, spoken } from './ui/touch
 import * as KEYS from './game/keys.js';
 import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
+import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 
 let POLICIES = {};
 const nearestCkpt = (taskId, step) => {
@@ -331,35 +332,89 @@ function titleScreen() {
 }
 
 // ---------------------------------------------------------------------------
-// Arcade grid
-let arcadeFilter = 'all';
-function arcadeScreen() {
+// Arcade: one tab per benchmark suite, tasks grouped inside each tab.
+function arcadeCard(t) {
+  const mine = S.getBest(t.id);
+  const best = B.best(t.id);
+  const ex = B.expert(t.id);
+  let bot = '';
+  if (t.suite === 'dmc') bot = best ? `Best robot <span class="bot">${Math.round(best.value)}</span>` : `Random <span class="bot">${Math.round(B.randomScore(t.id))}</span>`;
+  else bot = ex ? `Expert <span class="bot">${ex.medianSteps} steps</span>` : '';
+  let you = '<span class="muted">not played</span>';
+  if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
+  return `<a class="card${mine ? ' played' : ''}" href="#/task/${encodeURIComponent(t.id)}">
+    <div class="meta">${pips(t.difficulty)}${mine ? '<span class="tick" aria-label="played">✓</span>' : ''}</div>
+    <h3>${esc(t.name)}</h3>
+    <div class="blurb">${esc(t.blurb)}</div>
+    <div class="meta"><span>${you}</span><span>${bot}</span></div>
+  </a>`;
+}
+
+function arcadePanel(suiteId) {
+  const suite = suiteById(suiteId);
+  return `<p class="suite-about">${esc(suite.about)}</p>
+    ${groupTasks(suiteId, TASKS).map((g, i) => `<section class="task-group" aria-labelledby="grp-${i}">
+      <h3 id="grp-${i}">${esc(g.name)} <span class="count">${g.tasks.length}</span></h3>
+      <div class="grid">${g.tasks.map(arcadeCard).join('')}</div>
+    </section>`).join('')}`;
+}
+
+function arcadeScreen(arg) {
   startAttract();
-  const list = TASKS.filter((t) => arcadeFilter === 'all' || t.suite === arcadeFilter);
-  const card = (t) => {
-    const mine = S.getBest(t.id);
-    const best = B.best(t.id);
-    const ex = B.expert(t.id);
-    let bot = '';
-    if (t.suite === 'dmc') bot = best ? `Best robot <span class="bot">${Math.round(best.value)}</span>` : `Random <span class="bot">${Math.round(B.randomScore(t.id))}</span>`;
-    else bot = ex ? `Expert <span class="bot">${ex.medianSteps} steps</span>` : '';
-    let you = '<span class="muted">not played</span>';
-    if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
-    return `<a class="card" href="#/task/${encodeURIComponent(t.id)}">
-      <div class="meta"><span class="badge ${t.suite}">${t.suite === 'dmc' ? 'DMC' : 'Meta-World'}</span>${pips(t.difficulty)}</div>
-      <h3>${esc(t.name)}</h3>
-      <div class="blurb">${esc(t.blurb)}</div>
-      <div class="meta"><span>${you}</span><span>${bot}</span></div>
-    </a>`;
-  };
-  const chip = (k, label) => `<button class="chip ${arcadeFilter === k ? 'on' : ''}" data-filter="${k}">${label}</button>`;
+  let tab = suiteById(arg) ? arg : S.getSetting('arcadeTab', 'dmc');
+  if (!suiteById(tab)) tab = 'dmc';
+  const played = (id) => TASKS.filter((t) => t.suite === id && S.getBest(t.id)).length;
+  const total = (id) => TASKS.filter((t) => t.suite === id).length;
+  const tabBtn = (s) => `<button role="tab" id="tab-${s.id}" class="suite-tab ${s.id}" data-tab="${s.id}" aria-controls="arcade-panel">
+      <span class="st-name">${esc(s.name)}</span>
+      <span class="st-sub">${esc(s.sub)}</span>
+      <span class="st-prog"><span class="bar"><i style="width:${(100 * played(s.id)) / total(s.id)}%"></i></span>${played(s.id)} of ${total(s.id)} played</span>
+    </button>`;
   setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
     <h2>Arcade</h2>
-    <p class="muted">Every benchmark, any robot, as many tries as you like. DeepMind Control scores are episode returns out of 1000. Meta-World is solve-it-or-not, and fewer steps is better.</p>
-    <div class="filters">${chip('all', 'All')}${chip('dmc', 'DeepMind Control')}${chip('metaworld', 'Meta-World')}</div>
-    <div class="grid">${list.map(card).join('')}</div>
+    <p class="muted">Pick a benchmark, then any task in it. Play as often as you like.</p>
+    <div class="suite-tabs" role="tablist" aria-label="Benchmarks">${SUITES.map(tabBtn).join('')}</div>
+    <div id="arcade-panel" role="tabpanel"></div>
   </div></section>`);
-  $app.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { arcadeFilter = b.dataset.filter; arcadeScreen(); }));
+  const tabs = [...$app.querySelectorAll('[role=tab]')];
+  const panel = $app.querySelector('#arcade-panel');
+  const select = (id, focus = false) => {
+    tab = id;
+    S.setSetting('arcadeTab', id);
+    for (const b of tabs) {
+      const on = b.dataset.tab === id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    }
+    panel.setAttribute('aria-labelledby', `tab-${id}`);
+    panel.innerHTML = arcadePanel(id);
+    // Scrolled down past the (sticky) tabs: start the new list at its top.
+    const bar = $app.querySelector('.suite-tabs');
+    const top = $app.scrollTop + panel.getBoundingClientRect().top - $app.getBoundingClientRect().top - bar.offsetHeight;
+    if ($app.scrollTop > top) $app.scrollTop = top;
+    // Keep the tab in the address so Back from a task returns to it.
+    if (location.hash !== `#/arcade/${id}`) history.replaceState(null, '', `#/arcade/${id}`);
+  };
+  select(tab);
+  for (const b of tabs) {
+    b.addEventListener('click', () => select(b.dataset.tab));
+    b.addEventListener('keydown', (e) => {
+      const i = tabs.indexOf(b);
+      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (j === undefined) return;
+      e.preventDefault();
+      select(tabs[(j + tabs.length) % tabs.length].dataset.tab, true);
+    });
+  }
+}
+
+/** Go to the arcade on a suite's tab. */
+function goArcade(suite) {
+  const h = `#/arcade/${suite}`;
+  if (location.hash === h) arcadeScreen(suite);
+  else location.hash = h;
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +440,7 @@ function taskScreen(id) {
   };
 
   setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
-    <p><a href="#/arcade">← All benchmarks</a></p>
+    <p><a href="#/arcade/${task.suite}">← ${suiteName(task.suite)} benchmarks</a></p>
     <div class="task-layout">
       <div>
         <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}<code class="muted small">${esc(id)}</code></div>
@@ -494,7 +549,7 @@ async function arcadePlay(task, speed, opponent) {
     buttons: [
       { label: 'Play again', primary: true, on: () => arcadePlay(task, speed, opponent) },
       { label: 'Back to benchmark', on: () => taskScreen(task.id) },
-      { label: 'All benchmarks', on: () => { location.hash = '#/arcade'; arcadeScreen(); } },
+      { label: 'All benchmarks', on: () => goArcade(task.suite) },
     ],
   });
 }

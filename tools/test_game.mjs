@@ -1,10 +1,13 @@
 // Unit checks for the game logic that has no physics in it: the daily
-// schedule and share line, saved bests and replays, and touch button names.
+// schedule and share line, saved bests and replays, touch button names, key
+// bindings and the arcade's task groups.
 //   node tools/test_game.mjs
 import { daily, dateKey, prevKey, shareText, EPOCH } from '../src/game/daily.js';
 import { rockerKeys, spoken } from '../src/ui/touch.js';
 import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
+import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
+import { SUITES, groupTasks } from '../src/game/arcade.js';
 
 // storage.js reads localStorage on first use: give it an in-memory one.
 const mem = new Map();
@@ -114,6 +117,23 @@ K.setBinding(walkerTask, 'KeyQ', 'KeyZ');
 K.resetKeys(walkerTask);
 check('reset restores the defaults', eq(K.getKeyMap(walkerTask), {}));
 check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV', 'ShiftLeft'].every((k) => k in K.RESERVED));
+
+// --- arcade tabs: every task sits in exactly one named group of its suite
+{
+  const all = [...DMC_TASKS, ...MW_TASKS];
+  check('arcade has a tab per suite', eq(SUITES.map((s) => s.id).sort(), [...new Set(all.map((t) => t.suite))].sort()));
+  for (const s of SUITES) {
+    const groups = groupTasks(s.id, all);
+    const ids = groups.flatMap((g) => g.tasks.map((t) => t.id));
+    const want = all.filter((t) => t.suite === s.id).map((t) => t.id);
+    check(`${s.short} tab lists each task once`, ids.length === want.length && eq([...ids].sort(), [...want].sort()), `${ids.length} vs ${want.length}`);
+    check(`${s.short} tab needs no "More" group`, !groups.some((g) => g.name === 'More'));
+    const listed = s.groups.flatMap(([, g]) => g);
+    check(`${s.short} groups name only real tasks`, listed.every((id) => want.includes(id)), listed.filter((id) => !want.includes(id)).join(', '));
+  }
+  const extra = { id: 'new-task', suite: 'dmc', name: 'New' };
+  check('unlisted task lands in "More"', groupTasks('dmc', [...all, extra]).at(-1).tasks[0] === extra);
+}
 
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');
 process.exit(fail ? 1 : 0);

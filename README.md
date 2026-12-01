@@ -32,7 +32,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
   share (score vs the robot, tries, a score bar).
-- **Arcade:** all 38 benchmarks. Pick any algorithm and slide its training
+- **Arcade:** all 38 benchmarks, with a tab for each suite (DeepMind Control,
+  Meta-World) and the tasks grouped by what the robot has to do. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
@@ -62,8 +63,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     step at which success fires, and the ported scripted expert's success step
     all match Python exactly.
   - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
-    schedule and share line, saved bests and replays, key bindings, and touch
-    button names.
+    schedule and share line, saved bests and replays, key bindings, touch
+    button names, and the arcade's task groups.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the

@@ -920,12 +920,13 @@ function aboutScreen() {
     <ul>
       ${B.METHOD_IDS.map((m) => `<li><b>${B.METHODS[m].name}</b> (${B.METHODS[m].year}): ${esc(B.METHODS[m].blurb)}</li>`).join('')}
       <li><b>Scripted expert</b> (Meta-World): the hand-written policies that ship with Meta-World. They run live in your browser when you press "Watch the robot".</li>
-      <li><b>SAC robots trained for this site:</b> for 12 DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port.</li>
+      <li><b>SAC robots trained for this site:</b> for ${Object.keys(POLICIES).length} DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port, and some show rounds use them as opponents because their early checkpoints are real (the published curves jump straight from 0 to 100K steps).</li>
       <li><b>Random policy</b> and <b>do nothing</b> baselines, measured with this exact port.</li>
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
     <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. For Meta-World, slowing the clock down doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Every show round was checked for being humanly possible by driving the robots through keyboard-style inputs (each key off, held, or held with Shift) with a 150 ms reaction delay. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
     <p>MuJoCo and dm_control (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
   </div></section>`);

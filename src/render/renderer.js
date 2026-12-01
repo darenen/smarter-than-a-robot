@@ -93,6 +93,7 @@ export class MjRenderer {
     this.cameraList = names;
     this.helpers = [];
     this.inset = null;
+    this.insetLayout = null;
     this.sync();
   }
 
@@ -513,8 +514,12 @@ export class MjRenderer {
     r.render(this.scene, this.camera);
     if (this.inset) {
       const W = this.container.clientWidth, H = this.container.clientHeight;
-      const w = Math.round(Math.min(W * 0.28, 360)), h = Math.round(w * 0.75);
-      const x = W - w - 16, y = Math.max(16, H - h - 150); // top-right, under the score box
+      // default: top-right, under the score box. Touch mode moves it to the
+      // left, between the HUD and the stick (insetLayout: px kept free).
+      const L = this.insetLayout ?? { side: 'right', top: 150, bottom: 16 };
+      const room = H - L.top - L.bottom;
+      const w = Math.round(Math.max(96, Math.min(W * 0.28, 360, room / 0.75))), h = Math.round(w * 0.75);
+      const x = L.side === 'left' ? 16 : W - w - 16, y = Math.max(L.bottom, H - h - L.top);
       this.inset.cam.aspect = w / h;
       this.inset.cam.updateProjectionMatrix();
       r.setScissorTest(true);

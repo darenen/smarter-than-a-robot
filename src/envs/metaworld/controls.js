@@ -7,7 +7,7 @@ const ctl = (label, neg, pos, pad, invert = false) => ({ label, neg, pos, pad, i
 export const MW_CONTROLS = [
   ctl('Left / right', ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight'], 'lx'),
   ctl('Toward / away', ['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp'], 'ly'),
-  ctl('Down / up', ['KeyQ', 'KeyF'], ['KeyE', 'KeyR'], 'rt-lt'),
+  { ...ctl('Down / up', ['KeyQ', 'KeyF'], ['KeyE', 'KeyR'], 'rt-lt'), touch: 'v' },
   // gripper: toggled with Space / gamepad A, handled specially by Input
   { label: 'Grip (toggle)', toggle: ['Space'], padButton: 0 },
 ];

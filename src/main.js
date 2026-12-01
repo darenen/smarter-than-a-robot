@@ -10,6 +10,7 @@ import * as SHOW from './game/show.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
+import { mountTouchControls, prefersTouch } from './ui/touch.js';
 
 let POLICIES = {};
 const nearestCkpt = (taskId, step) => {
@@ -23,6 +24,9 @@ const $stage = document.getElementById('stage');
 const input = new Input();
 let renderer = null;
 let runner = null;
+// Show on-screen controls on touch-first devices, or once someone touches the screen.
+let touchSeen = prefersTouch();
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touchSeen = true; }, { capture: true, passive: true });
 const envCache = new Map();
 
 // ---------------------------------------------------------------------------
@@ -372,6 +376,23 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   </div><div id="overlay"></div>`, { playing: true });
 
   const $ = (sel) => $app.querySelector(sel);
+  let unTouch = null;
+  const addTouch = () => {
+    if (unTouch || autopilot) return;
+    $('.hud').classList.add('touch-mode');
+    const unmount = mountTouchControls($('.hud'), input, env.task.controls, { metaworld: isMw });
+    // keep the side-view inset clear of the HUD and the left thumb's controls
+    const placeInset = () => {
+      const top = $('.hud-top')?.getBoundingClientRect().bottom ?? 150;
+      const left = $('.tcluster.left')?.getBoundingClientRect().top ?? innerHeight - 180;
+      r3.insetLayout = { side: 'left', top: top + 10, bottom: innerHeight - left + 10 };
+    };
+    if (isMw) { placeInset(); addEventListener('resize', placeInset); }
+    unTouch = () => { unmount(); removeEventListener('resize', placeInset); r3.insetLayout = null; };
+  };
+  if (touchSeen) addTouch();
+  const onFirstTouch = (e) => { if (e.pointerType === 'touch') addTouch(); };
+  window.addEventListener('pointerdown', onFirstTouch);
   const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
@@ -417,7 +438,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const setupInsetDef = () => ({ name: 'Side', pos: [1.05, 0.68, 0.38], target: [0, 0.68, 0.12], fov: 42 });
     const onHide = () => { if (document.hidden && runner?.running && !paused && !finished) togglePause(); };
     document.addEventListener('visibilitychange', onHide);
-    const cleanup = () => { unKey(); document.removeEventListener('visibilitychange', onHide); };
+    const cleanup = () => {
+      unKey();
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pointerdown', onFirstTouch);
+      unTouch?.();
+    };
     const done = (val) => {
       if (finished) return;
       finished = true;

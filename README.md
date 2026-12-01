@@ -67,6 +67,7 @@ assembly, soccer, dial turn, shelf place.
 | Meta-World arm | WASD or arrows move (camera-relative), Q/E down/up, Space toggles the gripper |
 | Everywhere | Shift for fine control, C to switch camera, V for the side-view inset (Meta-World), Esc to pause |
 | Gamepad | Sticks and triggers, and A toggles the gripper |
+| Phone / tablet | On-screen controls: a stick for the arm (and other 2D tasks), a pair of buttons per motor, a grip button, plus pause, camera and a hold-to-slow "Fine" button. They press the same virtual keys as the keyboard, so scores are comparable |
 
 ## Running locally
 

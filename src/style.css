@@ -193,6 +193,44 @@ input[type='range'] { accent-color: var(--robot); }
 @keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 30% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 0.0; } }
 .banner { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); font-family: var(--display); font-size: clamp(1.6rem, 5vw, 3rem); color: var(--good); text-shadow: 0 4px 0 #0b5a2a; pointer-events: none; animation: pop 1.6s ease-out both; }
 
+/* ---- touch controls ----------------------------------------------------------- */
+#stage canvas { touch-action: none; }
+.hud.touch-mode .hud-bottom { display: none; }
+.touch { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tcluster { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; }
+.tcluster.left { left: max(14px, env(safe-area-inset-left)); }
+.tcluster.right { right: max(14px, env(safe-area-inset-right)); flex-direction: row-reverse; }
+.tbar { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+.tbtn { pointer-events: auto; touch-action: none; width: 58px; height: 58px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(12, 11, 36, 0.62); color: var(--text); font: 700 1.25rem var(--body); display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent; }
+.tbtn.on { background: var(--gold); border-color: var(--gold); color: #1b1300; }
+.tbtn.big { width: 104px; height: 104px; border-radius: 50%; font-size: 2.2rem; }
+.tbtn.small { width: 52px; height: 40px; border-radius: 10px; font-size: 0.78rem; }
+.tbtn.toggle { width: 76px; height: 76px; border-radius: 50%; font-size: 0.9rem; }
+.tbtn.toggle.on { background: var(--good); border-color: var(--good); }
+.rocker { display: grid; gap: 4px; justify-items: center; }
+.rocker .rbtns { display: flex; gap: 6px; }
+.rocker.v .rbtns { flex-direction: column; }
+.rlabel { font-size: 0.68rem; font-weight: 700; color: var(--text); text-shadow: 0 1px 3px #000; text-align: center; max-width: 92px; line-height: 1.1; }
+.stick { pointer-events: auto; touch-action: none; position: relative; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.28); background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(12, 11, 36, 0.55)); }
+.stick .knob { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); transition: transform 0.06s; }
+.stick.on .knob { background: var(--gold); transition: none; }
+@media (max-width: 480px) {
+  .tcluster { gap: 6px; }
+  .tcluster.left { left: 8px; }
+  .tcluster.right { right: 8px; }
+  .tbtn { width: 50px; height: 54px; }
+  .rlabel { font-size: 0.62rem; max-width: 50px; min-height: 2.2em; display: flex; align-items: flex-end; justify-content: center; }
+}
+@media (max-height: 500px) {
+  .hud-top { top: 6px; }
+  .hud-box { padding: 6px 10px; }
+  .hud-title .name { font-size: 0.9rem; }
+  .tbtn { width: 50px; height: 50px; }
+  .tbtn.big { width: 88px; height: 88px; }
+  .stick { width: 124px; height: 124px; }
+  .tbar { flex-direction: row; top: auto; bottom: 10px; right: 50%; transform: translateX(50%); }
+}
+
 /* ---- modal / results -------------------------------------------------------- */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 7, 24, 0.72); backdrop-filter: blur(4px); pointer-events: auto; overflow: auto; }
 .modal .sheet { width: min(760px, 100%); background: linear-gradient(180deg, #1b1848, #110f30); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
@@ -236,7 +274,7 @@ input[type='range'] { accent-color: var(--robot); }
 
 @media (max-width: 560px) {
   .hud-top { flex-direction: column; }
-  .hud-time, .hud-score { min-width: 0; width: 100%; }
+  .hud-time, .hud-score { min-width: 0; width: 100%; flex: none; }
   .hud-keys { max-width: 100%; }
   .versus { grid-template-columns: 1fr; }
 }

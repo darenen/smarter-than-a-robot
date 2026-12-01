@@ -2,6 +2,9 @@
 //   control entry: { label, neg:[codes], pos:[codes], pad:'lx'|'ly'|'rx'|'ry'|'lt'|'rt'|'rt-lt', invert }
 //   toggle entry:  { label, toggle:[codes], padButton }  -> +1 / -1 (gripper)
 // Hold Shift for fine control (35% power) on keyboard.
+// On-screen touch controls (ui/touch.js) press "virtual keys" with press() /
+// release() and drive a virtual stick through `virtual` ({lx, ly}), so touch
+// play goes through the same mapping as the keyboard and gamepad.
 
 const DEADZONE = 0.12;
 
@@ -12,16 +15,12 @@ export class Input {
     this.listeners = [];
     this.enabled = true;
     this.capture = false; // true while an episode is on screen: swallow arrows/space
+    this.virtual = {}; // on-screen stick axes, e.g. {lx, ly}
     this._onDown = (e) => {
       if (!this.enabled) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (this.capture && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) {
-        for (const fn of this.listeners) fn(e.code, e);
-        if (this.controls) {
-          for (const c of this.controls) if (c.toggle?.includes(e.code)) this._flip(c);
-        }
-      }
+      if (!e.repeat) this._fresh(e.code, e);
       this.down.add(e.code);
     };
     this._onUp = (e) => this.down.delete(e.code);
@@ -36,6 +35,24 @@ export class Input {
     window.removeEventListener('keydown', this._onDown);
     window.removeEventListener('keyup', this._onUp);
     window.removeEventListener('blur', this._onBlur);
+  }
+
+  _fresh(code, e) {
+    for (const fn of this.listeners) fn(code, e);
+    if (this.controls) {
+      for (const c of this.controls) if (c.toggle?.includes(code)) this._flip(c);
+    }
+  }
+
+  /** Virtual key press (on-screen button). */
+  press(code) {
+    if (!this.enabled || this.down.has(code)) return;
+    this._fresh(code, null);
+    this.down.add(code);
+  }
+
+  release(code) {
+    this.down.delete(code);
   }
 
   /** Called on every fresh key press (not repeats). */
@@ -89,6 +106,8 @@ export class Input {
       if (c.toggle) return this.toggleState(c);
       let v = (c.pos.some((k) => this.down.has(k)) ? 1 : 0) - (c.neg.some((k) => this.down.has(k)) ? 1 : 0);
       if (fine) v *= 0.35;
+      const va = this.virtual[c.pad];
+      if (va !== undefined && Math.abs(va) > DEADZONE) v = c.invert ? -va : va;
       if (axes && c.pad) {
         let a = axes[c.pad] ?? 0;
         if (Math.abs(a) > DEADZONE) {
@@ -101,7 +120,7 @@ export class Input {
   }
 
   anyInput() {
-    if (this.down.size) return true;
+    if (this.down.size || Object.values(this.virtual).some((a) => Math.abs(a) > 0.3)) return true;
     const pad = this.pad();
     return !!pad && (pad.axes.some((a) => Math.abs(a) > 0.3) || pad.buttons.some((b) => b.pressed));
   }

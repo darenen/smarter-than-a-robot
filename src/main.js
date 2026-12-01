@@ -113,6 +113,9 @@ const isTouchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matc
 let attractOn = false;
 async function startAttract() {
   if (attractOn) return;
+  // The background demo downloads a Meta-World scene; skip it on slow or metered connections.
+  const net = navigator.connection;
+  if (net?.saveData || /2g|3g/.test(net?.effectiveType ?? '')) return;
   attractOn = true;
   const ids = ['pick-place-v3', 'basketball-v3', 'door-open-v3', 'push-v3', 'drawer-open-v3', 'faucet-open-v3'];
   try {

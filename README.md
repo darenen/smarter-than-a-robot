@@ -104,7 +104,8 @@ npm run dev
 `npm run build` produces a static site in `dist/` (about 25 MB, mostly the
 MuJoCo WASM and Meta-World meshes). `.github/workflows/deploy.yml` publishes
 it to GitHub Pages on every push to `main` once Pages is set to
-"GitHub Actions" in the repo settings.
+"GitHub Actions" in the repo settings. The link-preview image in `index.html`
+(`og:image`) points at the GitHub Pages URL; change it if you host elsewhere.
 
 ## Tuning the show
 

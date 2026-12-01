@@ -26,8 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node tools/test_dmc.mjs
-      - run: node tools/test_mw.mjs
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

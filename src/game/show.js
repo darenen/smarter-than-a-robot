@@ -44,7 +44,7 @@ export function target(round, suite) {
 
 export const LIFELINES = {
   slowmo: { name: 'Slow-Mo', blurb: 'Play this round at half speed. Same benchmark, same steps, more time to think.' },
-  peek: { name: 'Peek', blurb: 'Watch the scripted Meta-World expert solve this exact task first.', mwOnly: true },
+  peek: { name: 'Peek', blurb: 'Watch a robot play this task first (Meta-World expert, or a SAC agent trained for this site).' },
   retry: { name: 'Second Chance', blurb: 'Lose a round? Try it again (new random layout).' },
 };
 

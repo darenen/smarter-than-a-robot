@@ -1,4 +1,5 @@
 import { Rng } from '../../core/rng.js';
+import { OBS } from './obs.js';
 
 /** One DeepMind Control Suite episode: 1000 control steps, return in [0, 1000]. */
 export class DmcEnv {
@@ -41,6 +42,13 @@ export class DmcEnv {
     this.ret += r;
     this.t++;
     return r;
+  }
+
+  /** Action from an attached trained policy (see game/policy.js), if any. */
+  expertAction() {
+    const fn = OBS[this.task.id];
+    if (!this.policy || !fn) return new Array(this.nInputs).fill(0);
+    return this.policy.act(fn(this.p));
   }
 
   /** Score shown to the player (same scale as papers). */

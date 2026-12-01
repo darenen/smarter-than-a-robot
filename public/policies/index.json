@@ -1,0 +1,26 @@
+{
+ "cartpole-balance": [
+  {
+   "step": 10000,
+   "eval_return": 306.7
+  }
+ ],
+ "cartpole-swingup": [
+  {
+   "step": 10000,
+   "eval_return": 4.7
+  }
+ ],
+ "cup-catch": [
+  {
+   "step": 10000,
+   "eval_return": 252.4
+  }
+ ],
+ "point_mass-easy": [
+  {
+   "step": 10000,
+   "eval_return": 0
+  }
+ ]
+}

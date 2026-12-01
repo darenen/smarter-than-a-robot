@@ -9,6 +9,15 @@ import * as S from './game/storage.js';
 import * as SHOW from './game/show.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
+import { policyIndex, loadPolicy } from './game/policy.js';
+
+let POLICIES = {};
+policyIndex().then((ix) => (POLICIES = ix));
+const nearestCkpt = (taskId, step) => {
+  const list = POLICIES[taskId];
+  if (!list?.length) return null;
+  return list.reduce((a, b) => (Math.abs(b.step - step) < Math.abs(a.step - step) ? b : a));
+};
 
 const $app = document.getElementById('app');
 const $stage = document.getElementById('stage');
@@ -249,6 +258,10 @@ function taskScreen(id) {
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
           <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}</div>
         </div>
+        ${task.suite === 'dmc' && POLICIES[id] ? `<div class="panel"><h3>Watch a robot learn</h3>
+          <p class="small muted">SAC agents trained for this site on the same benchmark (stable-baselines3, CPU). Pick how much practice it gets, then watch it play live in your browser.</p>
+          <div class="field"><label for="ck">Checkpoint</label><select id="ck">${POLICIES[id].map((c) => `<option value="${c.step}">${B.fmtSteps(c.step)} steps (scored ${Math.round(c.eval_return)})</option>`).join('')}</select></div>
+          <button class="btn robot" id="watchdmc">Watch it play</button></div>` : ''}
       </div>
     </div>
   </div></section>`);
@@ -276,6 +289,14 @@ function taskScreen(id) {
   }));
   const opponent = () => (method ? { method, step, value: B.scoreAt(id, method, step) } : null);
   $app.querySelector('#play').addEventListener('click', () => arcadePlay(task, speed, opponent()));
+  $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
+    const st = +$app.querySelector('#ck').value;
+    const env = await getEnv(id);
+    env.policy = await loadPolicy(id, st);
+    const r = await playEpisode({ task, speed: 1, autopilot: true, title: `${task.name} · SAC @ ${B.fmtSteps(st)}` });
+    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent()) }] });
+    else taskScreen(id);
+  });
   $app.querySelector('#watch')?.addEventListener('click', async () => {
     await playEpisode({ task, speed, autopilot: true, title: `${task.name} · robot demo`, opponent: null });
     taskScreen(id);
@@ -496,7 +517,7 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
   let botTxt = '';
   if (opponent) botTxt = isMw ? `${Math.round(opponent.value * 100)}% success` : Math.round(opponent.value);
   const title = r.autopilot
-    ? `<div class="verdict" style="color:var(--robot)">${r.success ? `Robot solved it in ${r.successStep} steps` : 'Even the robot missed this one'}</div>`
+    ? `<div class="verdict" style="color:var(--robot)">${isMw ? (r.success ? `Robot solved it in ${r.successStep} steps` : 'Even the robot missed this one') : `The robot scored ${Math.round(r.score)}`}</div>`
     : v.win === null ? `<div class="verdict">${isMw ? (r.success ? 'Solved!' : 'Time!') : `You scored ${Math.round(r.score)}`}</div>`
     : `<div class="verdict ${v.win ? 'win' : 'lose'}">${v.win ? 'You beat the robot!' : 'The robot wins this one'}</div>`;
   const humanLine = isMw ? (r.success ? 1 : 0) : r.score;
@@ -577,7 +598,8 @@ function roundIntro() {
     + (round.interpolated ? ' <span class="muted">(Score interpolated between the published 0 and 100K checkpoints.)</span>' : '');
   const ll = (k) => {
     const L = SHOW.LIFELINES[k];
-    const usable = show.lifelines[k] && !(L.mwOnly && task.suite !== 'metaworld') && k !== 'retry';
+    const peekOk = task.suite === 'metaworld' || !!POLICIES[task.id];
+    const usable = show.lifelines[k] && !(k === 'peek' && !peekOk) && k !== 'retry';
     return `<button class="lifeline ${k === 'slowmo' && slowArmed ? 'armed' : ''}" data-ll="${k}" ${usable ? '' : 'disabled'}><b>${L.name}</b><span>${show.lifelines[k] ? L.blurb : 'Used'}</span></button>`;
   };
   setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
@@ -600,6 +622,11 @@ function roundIntro() {
   $app.querySelector('[data-ll="slowmo"]')?.addEventListener('click', () => { show.slowArmed = !show.slowArmed; roundIntro(); });
   $app.querySelector('[data-ll="peek"]')?.addEventListener('click', async () => {
     show.lifelines.peek = false;
+    if (task.suite === 'dmc') {
+      const ck = nearestCkpt(task.id, round.step);
+      const env = await getEnv(task.id);
+      env.policy = await loadPolicy(task.id, ck.step);
+    }
     await playEpisode({ task, speed: defaultSpeed(task), autopilot: true, title: `${task.name} · Peek` });
     roundIntro();
   });

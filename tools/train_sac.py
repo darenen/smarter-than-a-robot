@@ -37,6 +37,10 @@ DOMAIN_TASK = {
     "walker-walk": ("walker", "walk"),
     "hopper-stand": ("hopper", "stand"),
     "point_mass-easy": ("point_mass", "easy"),
+    "walker-run": ("walker", "run"),
+    "hopper-hop": ("hopper", "hop"),
+    "acrobot-swingup": ("acrobot", "swingup"),
+    "finger-turn-easy": ("finger", "turn_easy"),
 }
 
 

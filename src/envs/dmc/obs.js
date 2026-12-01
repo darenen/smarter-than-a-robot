@@ -22,6 +22,18 @@ export const OBS = {
       Math.log1p(s1(p, 'touchtop')), Math.log1p(s1(p, 'touchbottom')),
     ];
   },
+  'walker-run': walker,
+  'hopper-hop': (p) => OBS['hopper-stand'](p),
+  'acrobot-swingup': (p) => [
+    p.xmat('upper_arm', 'xz'), p.xmat('lower_arm', 'xz'), p.xmat('upper_arm', 'zz'), p.xmat('lower_arm', 'zz'), ...qvel(p),
+  ],
+  'finger-turn-easy': (p) => {
+    const base = OBS['finger-spin'](p);
+    const t = p.sensor('target'), sp = p.sensor('spinner'), tip = p.sensor('tip');
+    const tx = t[0] - sp[0], tz = t[2] - sp[2];
+    const dist = Math.hypot(tx - (tip[0] - sp[0]), tz - (tip[2] - sp[2])) - p.model.site_size[p.id('site', 'target') * 3];
+    return [...base, tx, tz, dist];
+  },
   'cheetah-run': (p) => [...qpos(p).slice(1), ...qvel(p)],
   'walker-stand': walker,
   'walker-walk': walker,

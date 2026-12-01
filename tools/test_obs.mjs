@@ -16,6 +16,7 @@ for (const [id, fn] of Object.entries(OBS)) {
     p.resetData();
     if (s.mods.geom_pos_target) { const t = p.id('geom', 'target'); s.mods.geom_pos_target.forEach((v, k) => (p.model.geom_pos[t * 3 + k] = v)); p.model.geom_size[t * 3] = s.mods.geom_size_target0; }
     if (s.mods.site_pos_target) { const t = p.id('site', 'target'); s.mods.site_pos_target.forEach((v, k) => (p.model.site_pos[t * 3 + k] = v)); }
+    if (id === 'finger-turn-easy') p.model.site_size[p.id('site', 'target') * 3] = 0.07; // set by Turn.initialize_episode
     s.qpos.forEach((v, i) => (p.data.qpos[i] = v)); s.qvel.forEach((v, i) => (p.data.qvel[i] = v)); s.act.forEach((v, i) => (p.data.act[i] = v));
     p.forward();
     const o = fn(p);

@@ -10,7 +10,8 @@ import * as SHOW from './game/show.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
-import { mountTouchControls, prefersTouch } from './ui/touch.js';
+import { mountTouchControls, prefersTouch, rockerKeys, spoken } from './ui/touch.js';
+import * as KEYS from './game/keys.js';
 import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
 
@@ -43,19 +44,108 @@ const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
 
 const KEY_LABELS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space', ShiftLeft: 'Shift' };
 const keyLabel = (code) => KEY_LABELS[code] ?? code.replace(/^Key/, '').replace(/^Digit/, '');
-const keycaps = (codes) => codes.map((c) => `<kbd>${esc(keyLabel(c))}</kbd>`).join('');
+const keycaps = (codes, map = null) => codes.map((c) => {
+  const k = map ? KEYS.shownKey(map, c) : c;
+  return k ? `<kbd>${esc(keyLabel(k))}</kbd>` : '<kbd class="unbound" title="No key: it was given to another action">—</kbd>';
+}).join('');
 
-function controlsTable(task) {
+/** Spoken name of each of a control's default keys, e.g. {KeyQ: 'Right hip up'}. */
+function keyNames(c) {
+  if (c.toggle) return { [c.toggle[0]]: c.label.replace(/\s*\(toggle\)/i, '') };
+  const k = rockerKeys(c);
+  const [na, nb] = spoken(c, k);
+  return { [k.a]: na, [k.b]: nb };
+}
+
+function controlsTable(task, { edit = false } = {}) {
+  const map = KEYS.getKeyMap(task);
+  const cap = (c, code) => {
+    if (!edit) return keycaps([code], map);
+    const k = KEYS.shownKey(map, code);
+    return `<button class="kbtn" data-def="${code}" aria-label="Change key for ${esc(keyNames(c)[code] ?? c.label)}, now ${k ? esc(keyLabel(k)) : 'none'}">${k ? esc(keyLabel(k)) : '—'}</button>`;
+  };
   const rows = controlsOf(task).map((c) =>
     c.toggle
-      ? `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${keycaps(c.toggle)}</span></div>`
-      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${keycaps([c.neg[0]])} / ${keycaps([c.pos[0]])}</span></div>`,
+      ? `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.toggle[0])}</span></div>`
+      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.neg[0])} / ${cap(c, c.pos[0])}</span></div>`,
   );
-  const extra = task.suite === 'metaworld'
-    ? '<p class="small muted">Movement is relative to the camera. Hold <kbd>Shift</kbd> for fine moves. <kbd>C</kbd> switches camera. Gamepad: left stick moves, triggers go up/down, A grips.</p>'
-    : '<p class="small muted">Hold <kbd>Shift</kbd> for 35% power. <kbd>C</kbd> switches camera. Gamepads work too.</p>';
+  const extra = edit
+    ? `<p class="small muted" id="kmsg" aria-live="polite">Pick a key, then press the one you want. Esc cancels. These keys apply to ${task.suite === 'metaworld' ? 'every Meta-World task' : `every ${esc(task.domain.replace('_', ' '))} task`}.</p>`
+    : task.suite === 'metaworld'
+      ? '<p class="small muted">Movement is relative to the camera. Hold <kbd>Shift</kbd> for fine moves. <kbd>C</kbd> switches camera. Gamepad: left stick moves, triggers go up/down, A grips.</p>'
+      : '<p class="small muted">Hold <kbd>Shift</kbd> for 35% power. <kbd>C</kbd> switches camera. Gamepads work too.</p>';
   return `<div class="controls-list">${rows.join('')}</div>${extra}`;
 }
+
+/** The Controls panel, with a "Change keys" mode (handled below). */
+function controlsPanel(task) {
+  return `<div class="panel" data-controls="${task.id}"><div class="row" style="justify-content:space-between"><h3>Controls</h3><button class="btn ghost small" data-rebind aria-expanded="false">Change keys</button></div><div class="ctable">${controlsTable(task)}</div></div>`;
+}
+
+function renderControlsPanel(panel, edit) {
+  const task = taskById(panel.dataset.controls);
+  const changed = Object.keys(KEYS.getKeyMap(task)).length > 0;
+  panel.querySelector('.ctable').innerHTML = controlsTable(task, { edit })
+    + (edit ? `<div class="row" style="margin-top:8px"><button class="btn small" data-rebind-done>Done</button>${changed ? '<button class="btn ghost small" data-rebind-reset>Reset to defaults</button>' : ''}</div>` : '');
+  const t = panel.querySelector('[data-rebind]');
+  t.hidden = edit;
+  t.setAttribute('aria-expanded', String(edit));
+}
+
+// Change keys: click a key, then press the new one.
+let stopListening = null; // cancels a key button that is waiting for a key press
+$app.addEventListener('click', (e) => {
+  stopListening?.();
+  const panel = e.target.closest('[data-controls]');
+  if (!panel) return;
+  const task = taskById(panel.dataset.controls);
+  if (e.target.closest('[data-rebind]')) {
+    renderControlsPanel(panel, true);
+    panel.querySelector('.kbtn')?.focus();
+  } else if (e.target.closest('[data-rebind-done]')) {
+    renderControlsPanel(panel, false);
+    panel.querySelector('[data-rebind]').focus();
+  } else if (e.target.closest('[data-rebind-reset]')) {
+    KEYS.resetKeys(task);
+    renderControlsPanel(panel, true);
+    panel.querySelector('#kmsg').textContent = 'Back to the default keys.';
+    panel.querySelector('.kbtn')?.focus();
+  } else if (e.target.closest('.kbtn')) {
+    const b = e.target.closest('.kbtn');
+    const def = b.dataset.def;
+    const was = b.textContent;
+    b.classList.add('listening');
+    b.textContent = 'press a key';
+    const onKey = (ev) => {
+      removeEventListener('keydown', onKey, true);
+      stopListening = null;
+      if (!b.isConnected) return; // the screen changed: leave the key alone
+      ev.preventDefault();
+      ev.stopPropagation();
+      const focusDef = () => panel.querySelector(`.kbtn[data-def="${def}"]`)?.focus();
+      if (ev.code === 'Escape') { renderControlsPanel(panel, true); return focusDef(); }
+      if (ev.code in KEYS.RESERVED) {
+        renderControlsPanel(panel, true);
+        panel.querySelector('#kmsg').textContent = `${keyLabel(ev.code)} can't be used: ${KEYS.RESERVED[ev.code] || 'it is a modifier key'}.`;
+        return focusDef();
+      }
+      KEYS.setBinding(task, def, ev.code);
+      renderControlsPanel(panel, true);
+      const lost = controlsOf(task).flatMap((c) => (c.toggle ? [c.toggle[0]] : [c.neg[0], c.pos[0]])).filter((d) => !KEYS.shownKey(KEYS.getKeyMap(task), d));
+      panel.querySelector('#kmsg').textContent = lost.length
+        ? `${keyLabel(ev.code)} was another action's key, so that action has no key now (—). Give it one.`
+        : `Saved: ${keyLabel(ev.code)}.`;
+      focusDef();
+    };
+    addEventListener('keydown', onKey, true);
+    stopListening = () => {
+      removeEventListener('keydown', onKey, true);
+      stopListening = null;
+      b.classList.remove('listening');
+      b.textContent = was;
+    };
+  }
+});
 
 function ensureRenderer() {
   if (!renderer) renderer = new MjRenderer($stage);
@@ -193,6 +283,7 @@ const routes = {
 };
 let cancelEpisode = null; // set while an episode is on screen
 function route() {
+  stopListening?.();
   // Navigating away (e.g. the Back button) abandons the episode: no result
   // screen pops up later, and its key/touch handlers are removed.
   cancelEpisode?.();
@@ -298,7 +389,7 @@ function taskScreen(id) {
           : `<p>You have 500 steps (6.25 s of simulated time) to satisfy Meta-World's success check. The scripted expert policy needs a median of <b>${ex?.medianSteps ?? '?'}</b> steps. A random policy solves it ${Math.round((B.randomScore(id) ?? 0) * 100)}% of the time.</p>`}
           ${mine ? `<p>Your best: <span class="you">${task.suite === 'dmc' ? Math.round(mine.score) : mine.success ? `solved in ${mine.successStep} steps` : 'not solved yet'}</span> (${mine.attempts} ${mine.attempts === 1 ? 'try' : 'tries'})</p>` : ''}
         </div>
-        <div class="panel"><h3>Controls</h3>${controlsTable(task)}</div>
+        ${controlsPanel(task)}
       </div>
       <div>
         <div class="panel">
@@ -453,12 +544,14 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const r3 = ensureRenderer();
   setupScene(r3, env);
   input.setControls(env.task.controls);
+  const keyMap = KEYS.getKeyMap(task);
+  input.setRemap(keyMap);
 
   const isMw = env.suite === 'metaworld';
   const goalValue = target ?? opponent?.value ?? null;
   const keys = controlsOf(task).map((c) => c.toggle
-    ? `<span class="k">${keycaps(c.toggle)} ${esc(c.label)}</span>`
-    : `<span class="k">${keycaps([c.neg[0]])}${keycaps([c.pos[0]])} ${esc(c.label)}</span>`).join('');
+    ? `<span class="k">${keycaps(c.toggle, keyMap)} ${esc(c.label)}</span>`
+    : `<span class="k">${keycaps([c.neg[0]], keyMap)}${keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
 
   setScreen(`<div class="hud">
     <div class="hud-top">
@@ -564,6 +657,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       unTouch?.();
       r3.insetLayout = null;
       env.setPractice?.(false);
+      input.setRemap(null);
     };
     const done = (val) => {
       if (finished) return;
@@ -792,7 +886,7 @@ function dailyScreen() {
         ${rec ? '<button class="btn ghost big" id="copy">Copy result</button>' : ''}
       </div>
     </div>
-    <div class="panel"><h3>Controls</h3>${controlsTable(task)}</div>
+    ${controlsPanel(task)}
   </div></section>`);
   $app.querySelector('#play').addEventListener('click', () => dailyPlay(d, task));
   $app.querySelector('#copy')?.addEventListener('click', async (e) => {
@@ -894,7 +988,7 @@ function roundIntro() {
       <p class="muted" style="margin:0">${esc(task.blurb)}${round.hook ? ` <i>${esc(round.hook)}</i>` : ''}</p>
       ${tipHTML(task.id)}
       <div class="opponent"><div class="face" aria-hidden="true"></div><div><div class="small muted">YOUR OPPONENT</div><div>${oppLine}</div><div class="small" style="margin-top:4px">To win: ${winLine}</div></div></div>
-      <div class="panel"><h3>Controls</h3>${controlsTable(task)}</div>
+      ${controlsPanel(task)}
       <div><div class="small muted" style="margin-bottom:6px">LIFELINES</div><div class="lifelines">${ll('slowmo')}${ll('peek')}${ll('retry')}</div></div>
       <div class="row">
         <button class="btn big" id="go">I'm ready</button>

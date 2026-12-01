@@ -62,7 +62,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     step at which success fires, and the ported scripted expert's success step
     all match Python exactly.
   - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
-    schedule and share line, saved bests and replays, and touch button names.
+    schedule and share line, saved bests and replays, key bindings, and touch
+    button names.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the
@@ -90,6 +91,7 @@ assembly, soccer, dial turn, shelf place.
 | DMC tasks | Shown per task. Usually arrows / WASD, and QWOP-style pairs (Q/A, W/S, E/D, U/J, I/K, O/L) for the legged robots |
 | Meta-World arm | WASD or arrows move (camera-relative), Q/E down/up, Space toggles the gripper |
 | Everywhere | Shift for fine control, C to switch camera, V for the side-view inset (Meta-World), Esc to pause |
+| Your own keys | **Change keys** on any Controls panel rebinds them (saved per robot: one set for the arm, one per DMC domain). Scoring is unchanged: a rebound key just presses the original one |
 | Gamepad | Sticks and triggers, and A toggles the gripper |
 | Phone / tablet | On-screen controls: a stick for the arm (and other 2D tasks), a pair of buttons per motor, a grip button, plus pause, camera and a hold-to-slow "Fine" button. They press the same virtual keys as the keyboard, so scores are comparable |
 

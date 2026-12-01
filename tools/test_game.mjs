@@ -93,5 +93,27 @@ const humanoid = DMC_TASKS.find((t) => t.id === 'humanoid-stand').controls;
 check('humanoid: "Legs: extend" / "Legs: tuck"', eq(names(humanoid).slice(0, 2), ['Legs: extend', 'Legs: tuck']), names(humanoid).join(', '));
 check('every touch button has a name', DMC_TASKS.every((t) => names(t.controls).every((n) => n && !/undefined/.test(n))));
 
+// --- key bindings
+const K = await import('../src/game/keys.js');
+const walkerTask = DMC_TASKS.find((t) => t.id === 'walker-walk');
+check('no bindings: every key is its own', K.shownKey(K.getKeyMap(walkerTask), 'KeyQ') === 'KeyQ');
+K.setBinding(walkerTask, 'KeyQ', 'KeyZ');
+let km = K.getKeyMap(walkerTask);
+check('rebinding shows the new key', K.shownKey(km, 'KeyQ') === 'KeyZ' && eq(km, { KeyZ: 'KeyQ' }));
+check('bindings are shared within a domain', eq(K.getKeyMap(DMC_TASKS.find((t) => t.id === 'walker-run')), km));
+check('other domains are untouched', eq(K.getKeyMap(DMC_TASKS.find((t) => t.id === 'hopper-hop')), {}));
+K.setBinding(walkerTask, 'KeyA', 'KeyW');
+km = K.getKeyMap(walkerTask);
+check('taking another action\'s key leaves it unbound', K.shownKey(km, 'KeyW') === null && K.shownKey(km, 'KeyA') === 'KeyW');
+K.setBinding(walkerTask, 'KeyQ', 'KeyW');
+km = K.getKeyMap(walkerTask);
+check('a key moves rather than doing two things', eq(km, { KeyW: 'KeyQ' }) && K.shownKey(km, 'KeyA') === 'KeyA');
+K.setBinding(walkerTask, 'KeyQ', 'KeyQ');
+check('binding a key back to itself clears it', eq(K.getKeyMap(walkerTask), {}));
+K.setBinding(walkerTask, 'KeyQ', 'KeyZ');
+K.resetKeys(walkerTask);
+check('reset restores the defaults', eq(K.getKeyMap(walkerTask), {}));
+check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV', 'ShiftLeft'].every((k) => k in K.RESERVED));
+
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');
 process.exit(fail ? 1 : 0);

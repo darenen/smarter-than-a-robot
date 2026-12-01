@@ -305,3 +305,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .hud-score .dist { font-family: var(--display); font-size: 0.95rem; }
 .hud-score .dist .muted { font-family: var(--body, inherit); font-size: 0.72rem; margin-left: 4px; }
 .hud-score .dist.ok { color: var(--good); }
+
+/* Change keys */
+.btn.small { padding: 6px 12px; font-size: 0.85rem; }
+.kbtn { font: inherit; font-weight: 700; min-width: 2.4em; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.1); color: var(--text); border: 1px solid rgba(255, 255, 255, 0.3); }
+.kbtn:hover, .kbtn:focus-visible { border-color: var(--gold); }
+.kbtn.listening { background: var(--gold); color: #1b1300; border-color: var(--gold); }
+kbd.unbound { opacity: 0.5; }

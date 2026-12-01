@@ -5,6 +5,8 @@
 // On-screen touch controls (ui/touch.js) press "virtual keys" with press() /
 // release() and drive a virtual stick through `virtual` ({lx, ly}), so touch
 // play goes through the same mapping as the keyboard and gamepad.
+// `remap` ({physical code: default code}, see game/keys.js) applies the
+// player's own key bindings before anything else sees the key.
 
 const DEADZONE = 0.12;
 
@@ -16,14 +18,16 @@ export class Input {
     this.enabled = true;
     this.capture = false; // true while an episode is on screen: swallow arrows/space
     this.virtual = {}; // on-screen stick axes, e.g. {lx, ly}
+    this.remap = null;
     this._onDown = (e) => {
       if (!this.enabled) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-      if (this.capture && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) this._fresh(e.code, e);
-      this.down.add(e.code);
+      const code = this.remap?.[e.code] ?? e.code;
+      if (this.capture && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].some((k) => k === e.code || k === code)) e.preventDefault();
+      if (!e.repeat) this._fresh(code, e);
+      this.down.add(code);
     };
-    this._onUp = (e) => this.down.delete(e.code);
+    this._onUp = (e) => this.down.delete(this.remap?.[e.code] ?? e.code);
     this._onBlur = () => this.down.clear();
     window.addEventListener('keydown', this._onDown);
     window.addEventListener('keyup', this._onUp);
@@ -59,6 +63,12 @@ export class Input {
   onKey(fn) {
     this.listeners.push(fn);
     return () => (this.listeners = this.listeners.filter((f) => f !== fn));
+  }
+
+  /** Player key bindings for the current episode (null = none). */
+  setRemap(map) {
+    this.remap = map && Object.keys(map).length ? map : null;
+    this.down.clear();
   }
 
   setControls(controls) {

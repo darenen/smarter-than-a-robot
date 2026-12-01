@@ -1,0 +1,103 @@
+// Single entry point for creating any benchmark environment in the browser.
+
+import { getMujoco } from '../core/mujoco.js';
+import { Physics } from '../core/physics.js';
+import { Rng } from '../core/rng.js';
+import { DMC_TASKS } from './dmc/tasks.js';
+import { DmcEnv } from './dmc/DmcEnv.js';
+import { MW_TASKS } from './metaworld/tasks.js';
+import { SawyerEnv } from './metaworld/sawyer.js';
+import { MW_CONTROLS, MW_CAMERAS, MW_INSET } from './metaworld/controls.js';
+import { gripperDropLine } from '../render/helpers.js';
+
+export const TASKS = [...DMC_TASKS, ...MW_TASKS];
+export const taskById = (id) => TASKS.find((t) => t.id === id);
+
+const BASE = import.meta.env?.BASE_URL ?? './';
+const url = (p) => `${BASE}${p}`;
+
+const textCache = new Map();
+const bytesCache = new Map();
+async function fetchText(p) {
+  if (!textCache.has(p)) textCache.set(p, fetch(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.text(); }));
+  return textCache.get(p);
+}
+async function fetchBytes(p) {
+  if (!bytesCache.has(p)) bytesCache.set(p, fetch(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)));
+  return bytesCache.get(p);
+}
+let manifestPromise = null;
+const mwManifest = () => (manifestPromise ??= fetchText('models/mw/manifest.json').then(JSON.parse));
+
+/** Meta-World episode wrapper with the same surface as DmcEnv. */
+class MwEnv {
+  constructor(physics, task, cfg) {
+    this.p = physics;
+    this.task = { ...task, controls: MW_CONTROLS };
+    this.suite = 'metaworld';
+    this.sawyer = new SawyerEnv(physics, task, cfg);
+    this.horizon = cfg.max_path_length;
+    this.controlDt = physics.model.opt.timestep * cfg.frame_skip;
+    this.nInputs = 4;
+  }
+  reset(seed) {
+    this.seed = seed;
+    const rv = this.sawyer.sampleRandVec(new Rng(seed));
+    this.sawyer.reset(rv);
+  }
+  get t() { return this.sawyer.t; }
+  get done() { return this.sawyer.done || this.sawyer.success; }
+  get success() { return this.sawyer.success; }
+  get successStep() { return this.sawyer.successStep; }
+  get progress() { return this.sawyer.progress; }
+  step(u) { this.sawyer.step(u); }
+  expertAction() { return this.sawyer.expertAction(); }
+  get score() { return this.sawyer.success ? 1 : 0; }
+}
+
+/** Fetch, compile and wrap a benchmark. Resolves to a DmcEnv or MwEnv. */
+export async function createEnv(taskId) {
+  const task = taskById(taskId);
+  if (!task) throw new Error(`unknown task ${taskId}`);
+  const mj = await getMujoco();
+  if (task.suite === 'dmc') {
+    const xml = await fetchText(`models/dmc/${task.domain}.xml`);
+    return new DmcEnv(Physics.fromXml(mj, xml), task);
+  }
+  const manifest = await mwManifest();
+  const cfg = manifest[task.id];
+  const [xml, ...bufs] = await Promise.all([
+    fetchText(`models/mw/${cfg.xml}`),
+    ...cfg.assets.map((a) => fetchBytes(`models/mw/assets/${a}`)),
+  ]);
+  const assets = Object.fromEntries(cfg.assets.map((a, i) => [a, bufs[i]]));
+  return new MwEnv(Physics.fromXml(mj, xml, assets), task, cfg);
+}
+
+/** Renderer options per suite (camera presets, which sites to draw). */
+export function renderOptions(task) {
+  if (task.suite === 'metaworld') {
+    return {
+      modelCameras: false, // Meta-World's own cameras render upside-down
+      freeCams: MW_CAMERAS,
+      showSite: (name) => /goal/i.test(name) && !/goal_close/i.test(name),
+      defaultCamera: MW_CAMERAS[0].name,
+      inset: MW_INSET,
+    };
+  }
+  return { defaultCamera: task.camera, showSite: () => true };
+}
+
+/** Build the scene for an env in a renderer, with suite-specific extras. */
+export function setupScene(renderer, env) {
+  const task = env.task;
+  const ro = renderOptions(task);
+  renderer.setModel(env.p, ro);
+  renderer.setCamera(ro.defaultCamera);
+  if (env.suite === 'metaworld') {
+    renderer.setInset(ro.inset);
+    const h = gripperDropLine(() => env.sawyer.tcpCenter());
+    renderer.addHelper(h.object3d, h.update);
+  }
+  return ro;
+}

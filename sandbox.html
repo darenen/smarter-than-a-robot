@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sim Sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 13px system-ui; }
+  #view { position: fixed; inset: 0; }
+  #hud { position: fixed; left: 8px; top: 8px; background: #000a; padding: 6px 8px; border-radius: 6px; white-space: pre; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud">loading…</div>
+<script type="module">
+  import { createEnv, taskById, setupScene } from './src/envs/registry.js';
+  import { MjRenderer } from './src/render/renderer.js';
+  import { Input } from './src/input/input.js';
+  import { EpisodeRunner } from './src/game/runner.js';
+  const q = new URLSearchParams(location.search);
+  const id = q.get('task') ?? 'cartpole-swingup';
+  const task = taskById(id);
+  const env = await createEnv(id);
+  env.reset(Number(q.get('seed') ?? 1));
+  const renderer = new MjRenderer(document.getElementById('view'));
+  setupScene(renderer, env);
+  if (q.get('cam')) renderer.setCamera(q.get('cam'));
+  const input = new Input();
+  input.setControls(env.task.controls);
+  input.onKey((code) => { if (code === 'KeyC') renderer.cycleCamera(); });
+  const hud = document.getElementById('hud');
+  const runner = new EpisodeRunner({
+    env, renderer, input, speed: Number(q.get('speed') ?? 1), autopilot: q.has('auto'),
+    onFrame: (e) => {
+      hud.textContent = `${id}  cam=${renderer.cameraMode.name}\nt=${e.t}/${e.horizon}  ` +
+        (e.suite === 'dmc' ? `return=${e.ret.toFixed(1)}` : `success=${e.success} step=${e.successStep} progress=${(e.progress * 100).toFixed(0)}%`);
+    },
+  });
+  window.__sim = { env, renderer, runner, input };
+  if (q.has('play')) runner.play(); else runner.show();
+</script>
+</body>
+</html>

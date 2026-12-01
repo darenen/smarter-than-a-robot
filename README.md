@@ -61,6 +61,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   - `node tools/test_mw.mjs`: for all 21 Meta-World tasks, the reset state, the
     step at which success fires, and the ported scripted expert's success step
     all match Python exactly.
+  - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
+    schedule and share line, saved bests and replays, and touch button names.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the

@@ -1,0 +1,97 @@
+// Unit checks for the game logic that has no physics in it: the daily
+// schedule and share line, saved bests and replays, and touch button names.
+//   node tools/test_game.mjs
+import { daily, dateKey, prevKey, shareText, EPOCH } from '../src/game/daily.js';
+import { rockerKeys, spoken } from '../src/ui/touch.js';
+import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
+import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
+
+// storage.js reads localStorage on first use: give it an in-memory one.
+const mem = new Map();
+globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const S = await import('../src/game/storage.js');
+
+let fail = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : `: ${detail}`}`);
+  if (!ok) fail++;
+};
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// --- daily schedule
+const days = [];
+for (let k = EPOCH, i = 0; i < 36; i++) {
+  days.push(daily(k));
+  const [y, m, d] = k.split('-').map(Number);
+  k = dateKey(new Date(y, m - 1, d + 1));
+}
+check('daily #1 is the epoch', days[0].n === 1 && days[0].key === EPOCH);
+check('daily numbers count up by one', days.every((d, i) => d.n === i + 1));
+check('a 36-day cycle uses every task once', new Set(days.map((d) => d.taskId)).size === 36);
+check('cycle repeats after 36 days', daily(dateKey(new Date(2027, 0, 6))).taskId === days[0].taskId);
+check('same day, same seed', daily('2026-12-25').seed === daily('2026-12-25').seed);
+check('different days, different seeds', daily('2026-12-25').seed !== daily('2026-12-26').seed);
+check('seed is a uint32', Number.isInteger(days[5].seed) && days[5].seed >= 0 && days[5].seed < 2 ** 32);
+check('days before the epoch clamp to #1', daily('2026-11-01').n === 1);
+check('prevKey crosses a month', prevKey('2026-12-01') === '2026-11-30');
+check('prevKey crosses a year', prevKey('2027-01-01') === '2026-12-31');
+check('prevKey handles leap day', prevKey('2028-03-01') === '2028-02-29');
+check('dateKey pads', dateKey(new Date(2027, 0, 5)) === '2027-01-05');
+
+// --- share line
+const dmc = shareText({ n: 3, taskName: 'Walker Walk', suite: 'dmc', best: { score: 612.4 }, opponent: { value: 341, name: 'SAC @ 100K' }, tries: 3 });
+check('share: DMC win line', dmc.split('\n')[1] === '🧑 612 vs 🤖 341 (SAC @ 100K) · I win 🏆', dmc);
+check('share: DMC bar', dmc.split('\n')[2] === '▰▰▰▰▰▰▱▱▱▱ · 3 tries', dmc);
+const lose = shareText({ n: 1, taskName: 'X', suite: 'dmc', best: { score: 10 }, opponent: { value: 500, name: 'R' }, tries: 1 });
+check('share: DMC loss and one try', lose.includes('robot wins 🤖') && lose.endsWith('1 try'), lose);
+const mw = shareText({ n: 2, taskName: 'Push', suite: 'metaworld', best: { success: true, successStep: 88 }, opponent: { expertSteps: 61 }, tries: 2, url: 'https://x' });
+check('share: Meta-World solved', mw.split('\n')[1] === '🧑 solved in 88 steps · scripted expert: 61 ✅' && mw.endsWith('https://x'), mw);
+const mwNo = shareText({ n: 2, taskName: 'Push', suite: 'metaworld', best: { success: false }, tries: 4 });
+check('share: Meta-World not solved', mwNo.split('\n')[1] === '🧑 not solved yet ❌', mwNo);
+
+// --- bests and replays
+const tape = Array.from({ length: 30 }, (_, i) => Math.fround(Math.sin(i)));
+const dmcRun = (score, t = tape) => ({ suite: 'dmc', score, seed: 7, speed: 1, tape: t, nInputs: 3 });
+check('first DMC result is a best', S.recordResult('cartpole-swingup', dmcRun(100)) === true);
+check('worse DMC result is not', S.recordResult('cartpole-swingup', dmcRun(50, tape.map(() => 0))) === false);
+check('attempts are counted', S.getBest('cartpole-swingup').attempts === 2);
+const run = S.getRun('cartpole-swingup');
+check('replay keeps the best run, not the latest', run.score === 100);
+check('replay inputs round-trip exactly', eq(Array.from(run.actions), tape) && run.n === 3 && run.seed === 7);
+check('best does not store the input tape', !('tape' in S.getBest('cartpole-swingup')));
+const mwRun = (success, successStep) => ({ suite: 'metaworld', success, successStep, score: +success, seed: 1, speed: 0.5, tape, nInputs: 4 });
+S.recordResult('push-v3', mwRun(false, null));
+check('first unsolved MW run is saved for replay', S.getRun('push-v3')?.success === false);
+check('solving beats not solving', S.recordResult('push-v3', mwRun(true, 120)) === true);
+check('fewer steps beats more', S.recordResult('push-v3', mwRun(true, 90)) === true && S.recordResult('push-v3', mwRun(true, 95)) === false);
+check('MW replay is the fastest solve', S.getRun('push-v3').successStep === 90);
+
+// --- daily records and streak
+check('first daily try is not a "new best"', S.recordDaily('2026-12-01', { suite: 'dmc', score: 10 }) === false);
+check('beating today counts', S.recordDaily('2026-12-01', { suite: 'dmc', score: 20 }) === true);
+check('daily tries add up', S.getDaily('2026-12-01').tries === 2 && S.getDaily('2026-12-01').best.score === 20);
+S.recordDaily('2026-12-02', { suite: 'dmc', score: 5 });
+check('streak counts consecutive days', S.dailyStreak('2026-12-02', prevKey) === 2);
+check('streak survives an unplayed today', S.dailyStreak('2026-12-03', prevKey) === 2);
+check('streak breaks after a gap', S.dailyStreak('2026-12-05', prevKey) === 0);
+
+// --- storage full: replays are dropped, bests kept
+const realSet = localStorage.setItem;
+localStorage.setItem = (k, v) => { if (JSON.parse(v).runs && Object.keys(JSON.parse(v).runs).length) throw new Error('QuotaExceeded'); realSet(k, v); };
+S.recordResult('reacher-easy', dmcRun(300));
+localStorage.setItem = realSet;
+const saved = JSON.parse(mem.get('smarter-than-a-robot:v1'));
+check('when storage is full, replays go and bests stay', Object.keys(saved.runs).length === 0 && saved.bests['reacher-easy']?.score === 300);
+
+// --- touch button names
+const names = (controls) => controls.filter((c) => !c.toggle).flatMap((c) => spoken(c, rockerKeys(c)));
+const walker = DMC_TASKS.find((t) => t.id === 'walker-walk').controls;
+check('walker: "Right hip up" / "Right hip down"', eq(names(walker).slice(0, 2), ['Right hip up', 'Right hip down']), names(walker).join(', '));
+check('cartpole: left/right', eq(names(DMC_TASKS.find((t) => t.id === 'cartpole-swingup').controls), ['Push cart left', 'Push cart right']));
+check('Meta-World: up first, then down', eq(names(MW_CONTROLS).slice(-2), ['Up', 'Down']), names(MW_CONTROLS).join(', '));
+const humanoid = DMC_TASKS.find((t) => t.id === 'humanoid-stand').controls;
+check('humanoid: "Legs: extend" / "Legs: tuck"', eq(names(humanoid).slice(0, 2), ['Legs: extend', 'Legs: tuck']), names(humanoid).join(', '));
+check('every touch button has a name', DMC_TASKS.every((t) => names(t.controls).every((n) => n && !/undefined/.test(n))));
+
+console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');
+process.exit(fail ? 1 : 0);

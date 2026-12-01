@@ -25,7 +25,7 @@ const keyOf = (codes) => codes[0];
 const row = (code) => (code === 'ArrowUp' ? -1 : code === 'ArrowDown' ? 2 : ROW[code.replace(/^Key/, '')] ?? 1);
 
 /** {a, b, dir}: `a` is the left (or top) button's key, `b` the right (or bottom) one. */
-function rockerKeys(c) {
+export function rockerKeys(c) {
   const n = keyOf(c.neg), p = keyOf(c.pos);
   if (c.touch === 'v') return { a: p, b: n, dir: 'v' };
   for (const [l, r] of HORIZONTAL) {
@@ -44,7 +44,7 @@ const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
  * Labels like "Cup left / right" name the negative key first; otherwise the
  * button's on-screen direction is used.
  */
-function spoken(c, { a, b, dir }) {
+export function spoken(c, { a, b, dir }) {
   const m = c.label.match(/^(.*?)(\S+) \/ (\S+)$/);
   if (m) {
     const [, pre, negW, posW] = m;

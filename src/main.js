@@ -266,6 +266,7 @@ function taskScreen(id) {
         </div>
         ${task.suite === 'dmc' && POLICIES[id] ? `<div class="panel"><h3>Watch a robot learn</h3>
           <p class="small muted">SAC agents trained for this site on the same benchmark (stable-baselines3, CPU). Pick how much practice it gets, then watch it play live in your browser.</p>
+          ${Math.max(...POLICIES[id].map((c) => c.eval_return)) < 50 ? `<p class="small"><b>Spoiler:</b> this robot never figured it out (best score ${Math.round(Math.max(...POLICIES[id].map((c) => c.eval_return)))} after ${B.fmtSteps(POLICIES[id].at(-1).step)} steps). Watch what failure looks like, then show it how it's done.</p>` : ''}
           <div class="field"><label for="ck">Checkpoint</label><select id="ck">${POLICIES[id].map((c) => `<option value="${c.step}">${B.fmtSteps(c.step)} steps (scored ${Math.round(c.eval_return)})</option>`).join('')}</select></div>
           <button class="btn robot" id="watchdmc">Watch it play</button></div>` : ''}
       </div>

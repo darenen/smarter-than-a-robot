@@ -16,7 +16,9 @@ export class MjRenderer {
   constructor(container) {
     this.container = container;
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // phones: fewer pixels and smaller shadow maps keep it smooth
+    this.lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    r.setPixelRatio(Math.min(window.devicePixelRatio, this.lowPower ? 1.5 : 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -437,7 +439,7 @@ export class MjRenderer {
         L.shadow.camera.far = 40;
       }
       L.castShadow = !!model.light_castshadow?.[i] || i === 0;
-      L.shadow.mapSize.set(2048, 2048);
+      L.shadow.mapSize.set(this.lowPower ? 1024 : 2048, this.lowPower ? 1024 : 2048);
       L.shadow.bias = -0.0005;
       L.shadow.normalBias = 0.02;
       this.scene.add(L);

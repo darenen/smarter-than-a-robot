@@ -3,36 +3,65 @@
 A game show where the questions are robot-learning benchmarks. Instead of
 answering trivia, you take the controls of real **DeepMind Control Suite** and
 **Meta-World** tasks with your keyboard or gamepad, and your score is compared
-with what reinforcement-learning agents (TD-MPC2, DreamerV3, SAC, TD-MPC) and
-Meta-World's scripted expert achieve on the exact same task.
+with reinforcement-learning agents (TD-MPC2, DreamerV3, SAC, TD-MPC) and
+Meta-World's scripted expert on the exact same task.
 
-> 🚧 Work in progress.
+## Modes
+
+- **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000. Each round
+  pits you against a real published checkpoint (algorithm + training steps).
+  DMC rounds: beat the robot's episode return. Meta-World rounds: solve the
+  task inside 500 steps. Clearing round 5 banks $25,000, and you can walk away
+  before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch the
+  Meta-World expert first) and **Second Chance** (retry a lost round).
+- **Arcade:** all 38 benchmarks. Pick any algorithm and slide its training
+  budget to choose your opponent, set the speed, or watch the Meta-World
+  expert do it.
+- **Results:** every result tells you how many training steps each algorithm
+  needed to match you, plotted on its learning curve.
 
 ## What makes it "real"
 
 - Physics runs in the browser on the official MuJoCo 4.0.1 WebAssembly build
   (`@mujoco/mujoco`), the same version as the Python `mujoco` package.
-- Models are the original `dm_control` and Meta-World MJCF files, flattened by
-  `tools/export_models.py`.
-- Rewards, resets and step semantics are ported line by line.
-  `node tools/test_dmc.mjs` replays rollouts recorded from Python and checks
-  that every per-step reward matches.
-- Episodes are 1000 control steps for DMC (scores 0–1000, same scale as papers)
-  and 500 steps for Meta-World (success / steps-to-success).
-- Robot opponents use published learning curves from the TD-MPC2 results
-  release, plus Meta-World scripted-expert and random-policy stats measured with
-  `tools/export_models.py`.
+- Models are the original `dm_control` and Meta-World (v3) MJCF files,
+  flattened by `tools/export_models.py`, with the original meshes and textures.
+- Rewards, resets, success checks and step semantics are ported line by line,
+  with tests against rollouts recorded from Python:
+  - `node tools/test_dmc.mjs`: per-step DMC rewards match dm_control (to ~1e-15
+    on non-contact tasks. On contact-rich ones they're exact until WASM-vs-native
+    floating-point noise grows chaotically).
+  - `node tools/test_mw.mjs`: for all 21 Meta-World tasks, the reset state, the
+    step at which success fires, and the ported scripted expert's success step
+    all match Python exactly.
+- DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
+  papers report. Meta-World episodes are 500 steps.
+- Robot opponents use the published learning curves from the
+  [TD-MPC2 results release](https://github.com/nicklashansen/tdmpc2/tree/main/results)
+  (mean of 3 seeds, evaluated every 100K steps), plus random-policy and
+  do-nothing scores measured with this port, and Meta-World scripted-expert
+  stats measured with `tools/export_models.py`.
 
 ## Benchmarks
 
-**DeepMind Control:** cartpole balance/swing-up, pendulum swing-up, point mass,
-reacher easy/hard, ball-in-cup, finger spin/turn, acrobot, cheetah run,
-walker stand/walk/run, hopper stand/hop, humanoid stand.
+**DeepMind Control (17):** cartpole balance/swing-up, pendulum swing-up, point
+mass, reacher easy/hard, ball-in-cup, finger spin/turn, acrobot, cheetah run,
+walker stand/walk/run, hopper stand/hop, humanoid stand (5 whole-body
+synergies drive its 21 motors).
 
-**Meta-World (v3):** reach, button-press-topdown, drawer open/close, door open,
-window open, push, pick-place, faucet open, coffee push, basketball,
+**Meta-World v3 (21):** reach, button-press-topdown, drawer open/close, door
+open, window open, push, pick-place, faucet open, coffee push, basketball,
 peg-insert-side, sweep-into, plate slide, lever pull, handle press, hammer,
 assembly, soccer, dial turn, shelf place.
+
+## Controls
+
+| | Keys |
+|---|---|
+| DMC tasks | Shown per task. Usually arrows / WASD, and QWOP-style pairs (Q/A, W/S, E/D, U/J, I/K, O/L) for the legged robots |
+| Meta-World arm | WASD or arrows move (camera-relative), Q/E down/up, Space toggles the gripper |
+| Everywhere | Shift for fine control, C to switch camera, V for the side-view inset (Meta-World), Esc to pause |
+| Gamepad | Sticks and triggers, and A toggles the gripper |
 
 ## Running locally
 
@@ -41,13 +70,43 @@ npm install
 npm run dev
 ```
 
-## Regenerating models and test vectors
+`sandbox.html?task=<id>&play` is a bare page for poking at a single task
+(`&auto` lets the Meta-World expert drive, `&speed=0.5`).
+
+## Deploying
+
+`npm run build` produces a static site in `dist/` (about 25 MB, mostly the
+MuJoCo WASM and Meta-World meshes). `.github/workflows/deploy.yml` publishes
+it to GitHub Pages on every push to `main` once Pages is set to
+"GitHub Actions" in the repo settings.
+
+## Tuning the show
+
+Rounds live in `src/game/show.js`. Each round is a task plus an
+`(algorithm, training step)` checkpoint, and the target score is read from the
+learning curve. Keep DMC targets above the task's `random` and `idleMax`
+scores in `src/data/baselines.json` so that doing nothing can't win.
+
+## Regenerating models, test vectors and baselines
 
 Needs Python with `mujoco==4.0.1`, `dm_control` and `metaworld`:
 
 ```bash
 python tools/export_models.py
-node tools/test_dmc.mjs
+node tools/build_baselines.mjs
+npm test
+```
+
+## Project layout
+
+```
+src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping), rewards, RNG
+src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
+src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
+src/render/      three.js renderer built straight from MjModel arrays
+src/game/        episode runner, baselines, show rules, local storage
+src/ui/          learning-curve chart
+tools/           model export, parity tests, baseline builder, raw learning curves
 ```
 
 ## Credits

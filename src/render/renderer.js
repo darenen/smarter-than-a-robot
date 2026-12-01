@@ -80,6 +80,7 @@ export class MjRenderer {
     this._buildSky(model);
     this._buildGeoms(model, mj);
     this._buildSites(model, mj, opts);
+    this._buildTendons(model);
     this._buildLights(model);
 
     // Camera list: model cameras, then free presets, then orbit.
@@ -395,6 +396,21 @@ export class MjRenderer {
     }
   }
 
+  _buildTendons(model) {
+    this.tendonLines = [];
+    for (let i = 0; i < model.ntendon; i++) {
+      const rgba = model.tendon_rgba ? Array.from(model.tendon_rgba.subarray(i * 4, i * 4 + 4)) : [0.9, 0.9, 0.9, 1];
+      if (rgba[3] <= 0.001) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 32), 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: new THREE.Color(rgba[0], rgba[1], rgba[2]) }));
+      line.frustumCulled = false;
+      line.userData.tendon = i;
+      this.scene.add(line);
+      this.tendonLines.push(line);
+    }
+  }
+
   _buildLights(model) {
     const hl = model.vis.headlight;
     let amb = hl.ambient[0];
@@ -443,6 +459,17 @@ export class MjRenderer {
     for (const mesh of this.siteMeshes) {
       setFromMj(mesh.matrix, sx, sm, mesh.userData.site);
       mesh.matrixWorldNeedsUpdate = true;
+    }
+    if (this.tendonLines.length) {
+      const wadr = data.ten_wrapadr, wnum = data.ten_wrapnum, wx = data.wrap_xpos;
+      for (const line of this.tendonLines) {
+        const i = line.userData.tendon;
+        const n = Math.min(32, wnum[i]);
+        const pos = line.geometry.attributes.position;
+        for (let k = 0; k < n; k++) pos.setXYZ(k, wx[(wadr[i] + k) * 3], wx[(wadr[i] + k) * 3 + 1], wx[(wadr[i] + k) * 3 + 2]);
+        pos.needsUpdate = true;
+        line.geometry.setDrawRange(0, n);
+      }
     }
     const lp = data.light_xpos, ld = data.light_xdir;
     this.lights.forEach((L, i) => {

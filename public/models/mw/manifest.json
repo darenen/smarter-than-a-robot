@@ -64,7 +64,17 @@
    0.9,
    0.3
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.8,
+   0.05
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.3
+  ]
  },
  "button-press-topdown-v3": {
   "xml": "button-press-topdown-v3.xml",
@@ -129,7 +139,17 @@
    0.9,
    0.115
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "drawer-close-v3": {
   "xml": "drawer-close-v3.xml",
@@ -191,7 +211,17 @@
    0.9,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "drawer-open-v3": {
   "xml": "drawer-open-v3.xml",
@@ -253,7 +283,17 @@
    0.9,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "door-open-v3": {
   "xml": "door-open-v3.xml",
@@ -320,7 +360,17 @@
    0.95,
    0.15
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.3,
+   0.4,
+   0.1499
+  ],
+  "goal_high": [
+   -0.2,
+   0.5,
+   0.1501
+  ]
  },
  "window-open-v3": {
   "xml": "window-open-v3.xml",
@@ -391,7 +441,17 @@
    0.9,
    0.16
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "push-v3": {
   "xml": "push-v3.xml",
@@ -458,7 +518,17 @@
    0.9,
    0.02
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.8,
+   0.01
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.02
+  ]
  },
  "pick-place-v3": {
   "xml": "pick-place-v3.xml",
@@ -525,7 +595,17 @@
    0.9,
    0.3
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.8,
+   0.05
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.3
+  ]
  },
  "faucet-open-v3": {
   "xml": "faucet-open-v3.xml",
@@ -588,7 +668,17 @@
    0.85,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "coffee-push-v3": {
   "xml": "coffee-push-v3.xml",
@@ -662,7 +752,17 @@
    0.75,
    0.001
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.05,
+   0.7,
+   -0.001
+  ],
+  "goal_high": [
+   0.05,
+   0.75,
+   0.001
+  ]
  },
  "basketball-v3": {
   "xml": "basketball-v3.xml",
@@ -735,7 +835,17 @@
    0.9000001,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.767,
+   0.2499
+  ],
+  "goal_high": [
+   0.1,
+   0.8170001,
+   0.2501
+  ]
  },
  "peg-insert-side-v3": {
   "xml": "peg-insert-side-v3.xml",
@@ -803,7 +913,17 @@
    0.7,
    0.001
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.31999999999999995,
+   0.4,
+   0.129
+  ],
+  "goal_high": [
+   -0.22,
+   0.7,
+   0.131
+  ]
  },
  "sweep-into-v3": {
   "xml": "sweep-into-v3.xml",
@@ -869,7 +989,17 @@
    0.8401,
    0.0201
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.001,
+   0.8399,
+   0.0199
+  ],
+  "goal_high": [
+   0.001,
+   0.8401,
+   0.0201
+  ]
  },
  "plate-slide-v3": {
   "xml": "plate-slide-v3.xml",
@@ -941,7 +1071,17 @@
    0.9,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.85,
+   0.0
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.0
+  ]
  },
  "lever-pull-v3": {
   "xml": "lever-pull-v3.xml",
@@ -1006,7 +1146,17 @@
    0.8,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "goal_high": [
+   0.5,
+   1.0,
+   0.5
+  ]
  },
  "handle-press-v3": {
   "xml": "handle-press-v3.xml",
@@ -1074,7 +1224,17 @@
    0.9,
    0.001
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.55,
+   0.04
+  ],
+  "goal_high": [
+   0.1,
+   0.7,
+   0.08
+  ]
  },
  "hammer-v3": {
   "xml": "hammer-v3.xml",
@@ -1138,7 +1298,17 @@
    0.5,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   0.2399,
+   0.7399,
+   0.109
+  ],
+  "goal_high": [
+   0.2401,
+   0.7401,
+   0.111
+  ]
  },
  "assembly-v3": {
   "xml": "assembly-v3.xml",
@@ -1207,7 +1377,17 @@
    0.85,
    0.1
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.75,
+   0.1
+  ],
+  "goal_high": [
+   0.1,
+   0.85,
+   0.1
+  ]
  },
  "soccer-v3": {
   "xml": "soccer-v3.xml",
@@ -1280,7 +1460,17 @@
    0.9,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.8,
+   0.0
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.0
+  ]
  },
  "dial-turn-v3": {
   "xml": "dial-turn-v3.xml",
@@ -1342,7 +1532,17 @@
    0.8,
    0.0
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.73,
+   0.0299
+  ],
+  "goal_high": [
+   0.1,
+   0.83,
+   0.0301
+  ]
  },
  "shelf-place-v3": {
   "xml": "shelf-place-v3.xml",
@@ -1410,6 +1610,16 @@
    0.9,
    0.301
   ],
-  "max_path_length": 500
+  "max_path_length": 500,
+  "goal_low": [
+   -0.1,
+   0.8,
+   0.299
+  ],
+  "goal_high": [
+   0.1,
+   0.9,
+   0.301
+  ]
  }
 }

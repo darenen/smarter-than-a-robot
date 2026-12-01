@@ -19,6 +19,10 @@ Meta-World's scripted expert on the exact same task.
   expert do it.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
+- **Watch a robot learn:** for 12 DMC tasks there are SAC agents trained for
+  this site (`tools/train_sac.py`) saved at several budgets (10K to 1M steps).
+  Pick a checkpoint and watch it play live. The Meta-World scripted experts
+  run live too.
 
 ## What makes it "real"
 
@@ -95,6 +99,11 @@ Needs Python with `mujoco==4.0.1`, `dm_control` and `metaworld`:
 python tools/export_models.py
 node tools/build_baselines.mjs
 npm test
+
+# robots (SAC, CPU, stable-baselines3): task, total steps, checkpoints
+python tools/train_sac.py walker-walk 1000000 50000 200000 500000 1000000
+node tools/build_policy_index.mjs   # re-scores every checkpoint in the JS port
+node tools/test_obs.mjs             # JS observations vs dm_control
 ```
 
 ## Project layout

@@ -12,7 +12,6 @@ import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
 
 let POLICIES = {};
-policyIndex().then((ix) => (POLICIES = ix));
 const nearestCkpt = (taskId, step) => {
   const list = POLICIES[taskId];
   if (!list?.length) return null;
@@ -731,7 +730,8 @@ function aboutScreen() {
     <ul>
       ${B.METHOD_IDS.map((m) => `<li><b>${B.METHODS[m].name}</b> (${B.METHODS[m].year}): ${esc(B.METHODS[m].blurb)}</li>`).join('')}
       <li><b>Scripted expert</b> (Meta-World): the hand-written policies that ship with Meta-World. They run live in your browser when you press "Watch the robot".</li>
-      <li><b>Random policy:</b> uniformly random actions, measured with this exact port.</li>
+      <li><b>SAC robots trained for this site:</b> for 12 DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port.</li>
+      <li><b>Random policy</b> and <b>do nothing</b> baselines, measured with this exact port.</li>
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
@@ -742,4 +742,5 @@ function aboutScreen() {
 }
 
 if (import.meta.env?.DEV) window.__app = { get runner() { return runner; }, get renderer() { return renderer; } };
-route();
+// The policy index is tiny; wait for it so pages know which robots exist.
+policyIndex().then((ix) => { POLICIES = ix; }).finally(route);

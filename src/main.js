@@ -118,10 +118,14 @@ $app.addEventListener('click', (e) => {
     b.textContent = 'press a key';
     const onKey = (ev) => {
       removeEventListener('keydown', onKey, true);
+      removeEventListener('pointerdown', onPointer, true);
       stopListening = null;
       if (!b.isConnected) return; // the screen changed: leave the key alone
       ev.preventDefault();
       ev.stopPropagation();
+      // ...and its keyup, or Space/Enter would "click" the refocused key button
+      const eatUp = (u) => { if (u.code === ev.code) { u.preventDefault(); u.stopPropagation(); removeEventListener('keyup', eatUp, true); } };
+      addEventListener('keyup', eatUp, true);
       const focusDef = () => panel.querySelector(`.kbtn[data-def="${def}"]`)?.focus();
       if (ev.code === 'Escape') { renderControlsPanel(panel, true); return focusDef(); }
       if (ev.code in KEYS.RESERVED) {
@@ -138,8 +142,12 @@ $app.addEventListener('click', (e) => {
       focusDef();
     };
     addEventListener('keydown', onKey, true);
+    // a click anywhere else (also outside #app) cancels
+    const onPointer = (pe) => { if (pe.target !== b) stopListening?.(); };
+    addEventListener('pointerdown', onPointer, true);
     stopListening = () => {
       removeEventListener('keydown', onKey, true);
+      removeEventListener('pointerdown', onPointer, true);
       stopListening = null;
       b.classList.remove('listening');
       b.textContent = was;
@@ -696,7 +704,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const run = (runner = new EpisodeRunner({
       env, renderer: r3, input, speed, autopilot,
       record: !autopilot && !practice,
-      replay: replay && ((t) => Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n))),
+      // past the end of the tape (the replay diverged): no input
+      replay: replay && ((t) => (t < replay.actions.length / replay.n ? Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n)) : new Array(replay.n).fill(0))),
       onFrame: updateHud,
       onEnd: (e) => {
         setTimeout(() => {

@@ -9,7 +9,8 @@ Meta-World's scripted expert on the exact same task.
 ## Modes
 
 - **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000. Each round
-  pits you against a real published checkpoint (algorithm + training steps).
+  pits you against a real checkpoint (algorithm + training steps): a published
+  one, or one of the SAC agents trained for this site.
   DMC rounds: beat the robot's episode return. Meta-World rounds: solve the
   task inside 500 steps. Clearing round 5 banks $25,000, and you can walk away
   before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch the
@@ -88,8 +89,18 @@ it to GitHub Pages on every push to `main` once Pages is set to
 
 Rounds live in `src/game/show.js`. Each round is a task plus an
 `(algorithm, training step)` checkpoint, and the target score is read from the
-learning curve. Keep DMC targets above the task's `random` and `idleMax`
-scores in `src/data/baselines.json` so that doing nothing can't win.
+learning curve (or, for `sac-here`, from `public/policies/index.json`). Keep
+DMC targets above the task's `random` and `idleMax` scores in
+`src/data/baselines.json` so that doing nothing can't win.
+
+To check that a round is humanly possible, two scripts drive the robots the
+way a keyboard player would (each axis off, held, or held with Shift, and
+150 ms reaction lag at the chosen game speed):
+
+```bash
+node tools/sim_human.mjs --speed 0.5 push-v3   # Meta-World scripted expert
+node tools/sim_human_dmc.mjs reacher-hard      # DMC, with the SAC robots
+```
 
 ## Regenerating models, test vectors and baselines
 

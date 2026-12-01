@@ -16,13 +16,18 @@ export const GRADES = ['1st', '2nd', '3rd', '4th', '5th'];
 
 // Every DMC target is above both the random-policy and the do-nothing score
 // for that task (see idle/idleMax in baselines.json), so you have to play.
+//
+// Difficulty was checked with tools/sim_human.mjs and tools/sim_human_dmc.mjs
+// (robots driven through keyboard-style inputs with 150 ms reaction lag).
+// 'sac-here' rounds use the SAC agents trained for this site, whose early
+// checkpoints are real (the published curves jump from 0 to 100K steps).
 export const ROUNDS = [
   { grade: 0, task: 'reach-v3', method: 'sac', step: 100000 },
-  { grade: 0, task: 'pendulum-swingup', method: 'sac', step: 100000 },
+  { grade: 0, task: 'reacher-easy', method: 'sac-here', step: 25000 },
   { grade: 1, task: 'button-press-topdown-v3', method: 'dreamerv3', step: 200000 },
-  { grade: 1, task: 'reacher-easy', method: 'sac', step: 100000 },
+  { grade: 1, task: 'reacher-hard', method: 'sac', step: 200000 },
   { grade: 2, task: 'drawer-open-v3', method: 'sac', step: 500000 },
-  { grade: 2, task: 'reacher-hard', method: 'sac', step: 200000 },
+  { grade: 2, task: 'pendulum-swingup', method: 'sac', step: 100000 },
   { grade: 3, task: 'push-v3', method: 'sac', step: 1000000 },
   { grade: 3, task: 'cheetah-run', method: 'sac', step: 50000, interpolated: true },
   { grade: 4, task: 'pick-place-v3', method: 'dreamerv3', step: 1000000 },
@@ -36,9 +41,14 @@ export const FINALS = [
   { task: 'assembly-v3', method: 'dreamerv3', step: 1000000, hook: 'DreamerV3 never solved this. Not once in a million steps.' },
 ];
 
-/** Target for a round: {kind:'score', value} or {kind:'success', rate}. */
-export function target(round, suite) {
-  const v = scoreAt(round.task, round.method, round.step);
+/**
+ * Target for a round: {kind:'score', value} or {kind:'success', rate}.
+ * `policies` is public/policies/index.json (needed for 'sac-here' rounds).
+ */
+export function target(round, suite, policies = {}) {
+  const v = round.method === 'sac-here'
+    ? policies[round.task]?.find((c) => c.step === round.step)?.eval_return ?? scoreAt(round.task, 'sac', round.step)
+    : scoreAt(round.task, round.method, round.step);
   return suite === 'dmc' ? { kind: 'score', value: Math.round(v * 10) / 10 } : { kind: 'success', rate: v };
 }
 

@@ -587,7 +587,7 @@ function roundIntro() {
   if (isFinal && !show.finalChoice) return finalChooser();
   const round = isFinal ? show.finalChoice : SHOW.ROUNDS[show.round];
   const task = taskById(round.task);
-  const tgt = SHOW.target(round, task.suite);
+  const tgt = SHOW.target(round, task.suite, POLICIES);
   const prize = isFinal ? SHOW.FINAL_PRIZE : SHOW.LADDER[show.round];
   const slowArmed = show.slowArmed;
   const oppLine = task.suite === 'dmc'
@@ -675,7 +675,7 @@ function finalChooser() {
   startAttract();
   const cards = SHOW.FINALS.map((f, i) => {
     const t = taskById(f.task);
-    const tgt = SHOW.target(f, t.suite);
+    const tgt = SHOW.target(f, t.suite, POLICIES);
     const stat = t.suite === 'dmc' ? `beat <b class="bot">${Math.round(tgt.value)}</b>` : `robot success <b class="bot">${Math.round(tgt.rate * 100)}%</b>`;
     return `<button class="card" data-final="${i}"><div class="meta"><span class="badge ${t.suite}">${t.suite === 'dmc' ? 'DMC' : 'Meta-World'}</span>${pips(t.difficulty)}</div>
       <h3>${esc(t.name)}</h3><div class="blurb">${esc(f.hook)}</div><div class="meta"><span>${B.METHODS[f.method].name} @ ${B.fmtSteps(f.step)}</span><span>${stat}</span></div></button>`;
@@ -741,6 +741,13 @@ function aboutScreen() {
   </div></section>`);
 }
 
-if (import.meta.env?.DEV) window.__app = { get runner() { return runner; }, get renderer() { return renderer; } };
+if (import.meta.env?.DEV) {
+  window.__app = {
+    get runner() { return runner; },
+    get renderer() { return renderer; },
+    /** jump straight to a show round (10 = final) */
+    round(i) { show = SHOW.newShow(); show.round = i; if (i === 10) finalChooser(); else roundIntro(); },
+  };
+}
 // The policy index is tiny; wait for it so pages know which robots exist.
 policyIndex().then((ix) => { POLICIES = ix; }).finally(route);

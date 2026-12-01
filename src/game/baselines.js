@@ -10,6 +10,10 @@ export const METHODS = {
   tdmpc: { name: 'TD-MPC', year: 2022, kind: 'model-based', blurb: 'The original TD-MPC: model predictive control with a learned latent model.' },
 };
 export const METHOD_IDS = Object.keys(METHODS);
+// SAC agents trained for this site (tools/train_sac.py). They have no
+// published curve, so they are not in METHOD_IDS; their checkpoints are
+// scored in this exact port (public/policies/index.json).
+METHODS['sac-here'] = { name: 'SAC (trained here)', year: 2026, kind: 'model-free', blurb: 'SAC trained for this site on a laptop CPU and scored in this browser port.' };
 export const SOURCE_URL = data.source;
 
 export const info = (taskId) => data.tasks[taskId];

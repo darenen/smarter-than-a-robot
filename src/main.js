@@ -12,6 +12,7 @@ import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
 import { mountTouchControls, prefersTouch } from './ui/touch.js';
 import * as DAILY from './game/daily.js';
+import { tipFor } from './game/tips.js';
 
 let POLICIES = {};
 const nearestCkpt = (taskId, step) => {
@@ -36,6 +37,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const controlsOf = (task) => (task.suite === 'metaworld' ? MW_CONTROLS : task.controls);
 const suiteName = (s) => (s === 'dmc' ? 'DeepMind Control' : 'Meta-World');
 const defaultSpeed = (task) => (task.suite === 'metaworld' ? 0.5 : 1);
+const tipHTML = (id) => (tipFor(id) ? `<p class="tip"><b>Tip</b> ${esc(tipFor(id))}</p>` : '');
 const pips = (n) => `<span class="pips" aria-label="difficulty ${n} of 5">${'●'.repeat(n)}<span class="off">${'●'.repeat(5 - n)}</span></span>`;
 const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
 
@@ -243,6 +245,7 @@ function taskScreen(id) {
         <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}<code class="muted small">${esc(id)}</code></div>
         <h2 style="margin:10px 0 8px">${esc(task.name)}</h2>
         <p class="muted">${esc(task.blurb)}</p>
+        ${tipHTML(id)}
         <div class="panel"><h3>How you're scored</h3>${task.suite === 'dmc'
           ? `<p>1000 control steps (${episodeSeconds(task)} s of simulated time). Every step pays a reward between 0 and 1 from the original dm_control reward function, and your score is the sum, out of 1000. That's the exact number RL papers report.</p>`
           : `<p>You have 500 steps (6.25 s of simulated time) to satisfy Meta-World's success check. The scripted expert policy needs a median of <b>${ex?.medianSteps ?? '?'}</b> steps. A random policy solves it ${Math.round((B.randomScore(id) ?? 0) * 100)}% of the time.</p>`}
@@ -653,6 +656,7 @@ function dailyScreen() {
       <h2>${esc(task.name)}</h2>
       <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}</div>
       <p class="muted" style="margin:0">${esc(task.blurb)}</p>
+      ${tipHTML(task.id)}
       <div class="panel"><h3>Today's rules</h3>
         <p>Everyone gets the same benchmark and the same starting state today, so scores compare directly. Play as many times as you like; your best counts.</p>
         <p>${goal}</p>
@@ -764,6 +768,7 @@ function roundIntro() {
       <h2>${esc(task.name)}</h2>
       <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}</div>
       <p class="muted" style="margin:0">${esc(task.blurb)}${round.hook ? ` <i>${esc(round.hook)}</i>` : ''}</p>
+      ${tipHTML(task.id)}
       <div class="opponent"><div class="face" aria-hidden="true"></div><div><div class="small muted">YOUR OPPONENT</div><div>${oppLine}</div><div class="small" style="margin-top:4px">To win: ${winLine}</div></div></div>
       <div class="panel"><h3>Controls</h3>${controlsTable(task)}</div>
       <div><div class="small muted" style="margin-bottom:6px">LIFELINES</div><div class="lifelines">${ll('slowmo')}${ll('peek')}${ll('retry')}</div></div>

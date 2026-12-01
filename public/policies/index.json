@@ -1,4 +1,18 @@
 {
+ "acrobot-swingup": [
+  {
+   "step": 100000,
+   "eval_return": 2.6
+  },
+  {
+   "step": 500000,
+   "eval_return": 2.5
+  },
+  {
+   "step": 1000000,
+   "eval_return": 2.6
+  }
+ ],
  "cartpole-balance": [
   {
    "step": 10000,
@@ -77,6 +91,34 @@
    "eval_return": 909.2
   }
  ],
+ "finger-turn-easy": [
+  {
+   "step": 50000,
+   "eval_return": 299.3
+  },
+  {
+   "step": 200000,
+   "eval_return": 197.5
+  },
+  {
+   "step": 500000,
+   "eval_return": 297.1
+  }
+ ],
+ "hopper-hop": [
+  {
+   "step": 100000,
+   "eval_return": 0
+  },
+  {
+   "step": 500000,
+   "eval_return": 197.2
+  },
+  {
+   "step": 1000000,
+   "eval_return": 247.1
+  }
+ ],
  "hopper-stand": [
   {
    "step": 100000,
@@ -103,6 +145,10 @@
   {
    "step": 300000,
    "eval_return": 5.4
+  },
+  {
+   "step": 1000000,
+   "eval_return": 266.6
   }
  ],
  "point_mass-easy": [
@@ -145,6 +191,24 @@
   {
    "step": 500000,
    "eval_return": 968.8
+  }
+ ],
+ "walker-run": [
+  {
+   "step": 50000,
+   "eval_return": 39.3
+  },
+  {
+   "step": 200000,
+   "eval_return": 548.8
+  },
+  {
+   "step": 500000,
+   "eval_return": 681.2
+  },
+  {
+   "step": 1000000,
+   "eval_return": 727
   }
  ],
  "walker-stand": [

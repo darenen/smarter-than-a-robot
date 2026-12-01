@@ -34,7 +34,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   share (score vs the robot, tries, a score bar).
 - **Arcade:** all 38 benchmarks. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
-  expert do it.
+  expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
+  limit and a live distance-to-goal readout, and practice runs aren't
+  recorded.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
 - **Replays:** your best run on each benchmark is saved (seed + inputs, a few

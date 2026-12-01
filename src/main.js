@@ -271,6 +271,8 @@ function taskScreen(id) {
         <div class="panel">
           <div class="field"><label>Speed</label><div class="seg" id="speed">${[0.25, 0.5, 1].map((s) => `<button data-speed="${s}" class="${s === speed ? 'on' : ''}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}</div></div>
           <p class="small muted">Speed only changes how fast time passes for you. The benchmark is identical either way, and scores are counted in control steps.</p>
+          ${task.suite === 'metaworld' ? `<div class="field"><label>Mode</label><div class="seg" id="mode"><button data-mode="timed" class="on" aria-pressed="true">Timed</button><button data-mode="practice" aria-pressed="false">Practice</button></div></div>
+          <p class="small muted" id="modenote">${MODE_NOTE.timed}</p>` : ''}
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
           <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}${S.getRun(id) ? '<button class="btn ghost" id="replay">Watch your best run</button>' : ''}</div>
         </div>
@@ -305,7 +307,14 @@ function taskScreen(id) {
     $app.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b));
   }));
   const opponent = () => (method ? { method, step, value: B.scoreAt(id, method, step) } : null);
-  $app.querySelector('#play').addEventListener('click', () => arcadePlay(task, speed, opponent()));
+  let practice = false;
+  $app.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    practice = b.dataset.mode === 'practice';
+    $app.querySelectorAll('[data-mode]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    $app.querySelector('#modenote').textContent = MODE_NOTE[b.dataset.mode];
+    $app.querySelector('#play').textContent = practice ? 'Start practice' : 'Play';
+  }));
+  $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent())));
   $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
     const st = +$app.querySelector('#ck').value;
     const env = await getEnv(id);
@@ -351,14 +360,39 @@ async function arcadePlay(task, speed, opponent) {
   });
 }
 
+const MODE_NOTE = {
+  timed: 'The real benchmark: 500 steps, and your best run is saved.',
+  practice: 'No step limit and a live distance-to-goal readout. Practice runs don\'t count toward your best and aren\'t saved as replays.',
+};
+
+/** Meta-World practice: no step limit, nothing recorded. */
+async function arcadePractice(task, speed, opponent) {
+  stopAttract();
+  const r = await playEpisode({ task, speed, title: `${task.name} · practice`, allowRestart: true, practice: true });
+  if (!r) return taskScreen(task.id);
+  showResult({
+    task, r, opponent: null, verdict: { win: null },
+    header: '<p class="notice small">Practice run: it doesn\'t count toward your best and isn\'t saved as a replay.</p>',
+    buttons: [
+      { label: 'Practice again', primary: true, on: () => arcadePractice(task, speed, opponent) },
+      { label: 'Play for real', on: () => arcadePlay(task, speed, opponent) },
+      { label: 'Back to benchmark', on: () => taskScreen(task.id) },
+    ],
+  });
+}
+
+/** A Meta-World task's distance-to-goal, for the practice HUD. */
+const fmtDist = (d, unit) => (unit === 'rad' ? `${((Math.max(0, d) * 180) / Math.PI).toFixed(1)}°` : `${(Math.max(0, d) * 100).toFixed(1)} cm`);
+
 // ---------------------------------------------------------------------------
 // Playing an episode
 /**
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null }) {
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false }) {
   // `replay` = {actions: Float32Array, n}: play back recorded inputs (your best run)
+  // `practice` (Meta-World): no step limit, distance readout, nothing recorded
   if (replay) autopilot = true;
   stopAttract();
   input.enabled = true;
@@ -374,6 +408,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     return null;
   }
   const seed = fixedSeed ?? newSeed();
+  env.setPractice?.(practice);
   env.reset(seed);
   const r3 = ensureRenderer();
   setupScene(r3, env);
@@ -387,11 +422,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
-      <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">TIME</span><span class="small" id="tlabel"></span></div><div class="bar"><i id="tbar"></i></div></div>
+      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">PRACTICE · NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
+      <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${practice ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${practice ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
+           ${practice ? `<div class="line"><span>TO GOAL</span><span class="dist" id="dnum"></span><span></span></div>` : ''}
            <div class="line"><span>GRIP</span><span class="grip" id="grip">OPEN</span><span></span></div>`
         : `<div class="line">${autopilot && !replay ? '<span class="bot">ROBOT</span>' : '<span class="you">YOU</span>'}<div class="bar ${autopilot && !replay ? 'bot' : 'you'}"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            ${goalValue !== null ? `<div class="line"><span class="bot">ROBOT</span><div class="bar bot"><i id="rbar"></i></div><span class="num" id="rnum">0</span></div><div class="small muted">Robot bar = its pace toward ${Math.round(goalValue)}</div>` : ''}`}
@@ -426,16 +462,24 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   placeInset();
   const onFirstTouch = (e) => { if (e.pointerType === 'touch') addTouch(); };
   window.addEventListener('pointerdown', onFirstTouch);
-  const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), grip: $('#grip'), rmeter: $('#rmeter') };
+  const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
   let bannerShown = false;
   const updateHud = (e) => {
     if (e.t === lastT) return;
     lastT = e.t;
-    const frac = e.t / e.horizon;
-    els.tbar.style.width = `${frac * 100}%`;
-    els.tlabel.textContent = `${((e.horizon - e.t) * e.controlDt / speed).toFixed(1)} s left`;
+    const frac = Math.min(1, e.t / e.horizon);
+    if (practice) els.tlabel.textContent = `${(e.t * e.controlDt / speed).toFixed(1)} s`;
+    else {
+      els.tbar.style.width = `${frac * 100}%`;
+      els.tlabel.textContent = `${((e.horizon - e.t) * e.controlDt / speed).toFixed(1)} s left`;
+    }
+    if (els.dnum) {
+      const thr = e.task.threshold ?? 0;
+      els.dnum.innerHTML = `${fmtDist(e.dist, e.task.unit)} <span class="muted">need ${thr > 0 ? '≤ ' + fmtDist(thr, e.task.unit) : '0'}</span>`;
+      els.dnum.classList.toggle('ok', e.dist <= thr);
+    }
     if (isMw) {
       els.gbar.style.width = `${e.progress * 100}%`;
       els.gnum.textContent = `${Math.round(e.progress * 100)}%`;
@@ -479,6 +523,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       removeEventListener('resize', placeInset);
       unTouch?.();
       r3.insetLayout = null;
+      env.setPractice?.(false);
     };
     const done = (val) => {
       if (finished) return;
@@ -499,7 +544,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         overlay.innerHTML = `<div class="modal"><div class="sheet"><h2>Paused</h2><p class="muted">The benchmark is frozen mid-episode.</p><div class="row">
           <button class="btn" id="resume">Resume</button>${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay }).then(resolve); });
+        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice }).then(resolve); });
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
         overlay.querySelector('#resume').focus();
       } else overlay.innerHTML = '';
@@ -508,7 +553,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     stopRunner();
     const run = (runner = new EpisodeRunner({
       env, renderer: r3, input, speed, autopilot,
-      record: !autopilot,
+      record: !autopilot && !practice,
       replay: replay && ((t) => Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n))),
       onFrame: updateHud,
       onEnd: (e) => {

@@ -479,6 +479,7 @@ const leverPull = {
     return { success: d <= Math.PI / 24, d };
   },
   threshold: Math.PI / 24,
+  unit: 'rad',
   policy(o) {
     const cur = HAND(o), lev = add(OBJ(o), [0, -0.055, 0]);
     let to;

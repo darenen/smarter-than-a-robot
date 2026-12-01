@@ -197,6 +197,7 @@ export class SawyerEnv {
     this.successStep = null;
     const ev = this.task.evaluate(this, this.obs);
     this.d0 = ev.d;
+    this.dist = ev.d;
     this.progress = 0;
     return this.obs;
   }
@@ -225,6 +226,7 @@ export class SawyerEnv {
       this.success = true;
       this.successStep = this.t;
     }
+    this.dist = ev.d;
     const thr = this.task.threshold ?? 0;
     const span = Math.max(1e-6, this.d0 - thr);
     this.progress = clamp((this.d0 - ev.d) / span, 0, 1);

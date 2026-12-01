@@ -294,3 +294,8 @@ input[type='range'] { accent-color: var(--robot); }
 @media (prefers-reduced-motion: reduce) {
   .marquee::before, .title-main .robot-word { animation: none; }
 }
+
+/* Practice HUD: distance to goal */
+.hud-score .dist { font-family: var(--display); font-size: 0.95rem; }
+.hud-score .dist .muted { font-family: var(--body, inherit); font-size: 0.72rem; margin-left: 4px; }
+.hud-score .dist.ok { color: var(--good); }

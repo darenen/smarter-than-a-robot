@@ -50,6 +50,10 @@ class MwEnv {
   get success() { return this.sawyer.success; }
   get successStep() { return this.sawyer.successStep; }
   get progress() { return this.sawyer.progress; }
+  /** The task's distance-to-goal measure (metres, or radians for `unit: 'rad'`). */
+  get dist() { return this.sawyer.dist; }
+  /** Practice mode lifts the step limit. Envs are cached, so set it for every episode. */
+  setPractice(on) { this.sawyer.maxPath = on ? Infinity : this.horizon; }
   step(u) { this.sawyer.step(u); }
   expertAction() { return this.sawyer.expertAction(); }
   get score() { return this.sawyer.success ? 1 : 0; }

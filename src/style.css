@@ -56,12 +56,22 @@ h3 { font-size: 1.05rem; }
 p { line-height: 1.5; }
 
 /* ---- nav ------------------------------------------------------------------- */
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
-.brand { font-family: var(--display); font-size: 1rem; color: var(--gold); text-decoration: none; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; padding: 12px 20px 0; max-width: 1140px; } /* lines up with .screen's 20px gutter */
+.brand { font-family: var(--display); font-size: 1rem; color: var(--gold); text-decoration: none; padding: 8px 0; margin: -8px 0; }
 .brand span { color: var(--robot); }
 .nav { display: flex; gap: 6px; flex-wrap: wrap; }
 .nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 8px; font-weight: 500; }
 .nav a:hover, .nav a.on { color: var(--text); background: var(--ink-3); }
+.nav .sm { display: none; }
+@media (max-width: 560px) {
+  /* phones: logo on one line, then the five links in one row, on a solid strip */
+  .topbar { flex-direction: column; align-items: stretch; gap: 4px; margin-bottom: 0; padding: 12px 12px 6px; background: rgba(12, 11, 36, 0.92); }
+  .brand { white-space: nowrap; padding: 8px 4px; }
+  .nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  .nav a { padding: 10px 7px; font-size: 0.9rem; white-space: nowrap; }
+  .nav .lg { display: none; }
+  .nav .sm { display: inline; }
+}
 
 /* ---- buttons --------------------------------------------------------------- */
 .btn {
@@ -84,7 +94,7 @@ p { line-height: 1.5; }
 /* ---- title ----------------------------------------------------------------- */
 .title-screen { display: grid; place-items: center; text-align: center; }
 .marquee {
-  position: relative; padding: clamp(28px, 5vw, 56px) clamp(20px, 5vw, 64px); border-radius: 28px;
+  position: relative; padding: clamp(28px, 5vw, 56px) clamp(38px, 6vw, 64px); border-radius: 28px;
   background: radial-gradient(ellipse at top, #2b1f6e, #120f33 70%);
   box-shadow: 0 0 0 6px #2a2160, 0 0 80px rgba(255, 204, 51, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
   max-width: 920px;
@@ -107,6 +117,11 @@ p { line-height: 1.5; }
 .title-actions { justify-content: center; }
 .stats-strip { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 28px; color: var(--muted); font-size: 0.9rem; }
 .stats-strip b { color: var(--text); font-family: var(--display); font-weight: 400; }
+.stats-strip a { padding: 10px 6px; margin: -10px -6px; } /* bigger tap area, same layout */
+@media (max-width: 480px) {
+  .title-screen { padding-left: 10px; padding-right: 10px; } /* the marquee needs the width more than the margin does */
+  .tagline { font-size: 1rem; }
+}
 
 /* ---- cards / grid ---------------------------------------------------------- */
 /* arcade: one tab per benchmark suite */
@@ -245,6 +260,12 @@ input[type='range'] { accent-color: var(--robot); }
 .daily-link { display: inline-flex; gap: 8px; align-items: baseline; flex-wrap: wrap; justify-content: center; padding: 10px 16px; border-radius: 12px; border: 1px dashed rgba(255, 204, 51, 0.55); color: var(--text); text-decoration: none; background: rgba(12, 11, 36, 0.55); }
 .daily-link:hover { border-style: solid; }
 .daily-link .eyebrow { margin: 0; }
+.daily-link .dl-note::before { content: '· '; }
+@media (max-width: 480px) {
+  .daily-link { flex-direction: column; align-items: center; gap: 2px; }
+  .daily-link .dl-note { color: var(--muted); font-size: 0.9rem; }
+  .daily-link .dl-note::before { content: none; }
+}
 .share { margin: 0; padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; user-select: all; }
 
 /* ---- touch controls ----------------------------------------------------------- */
@@ -349,8 +370,16 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Change keys */
 .btn.small { padding: 6px 12px; font-size: 0.85rem; }
+.back { display: inline-block; padding: 8px 0; margin: -8px 0; }
 .kbtn { font: inherit; font-weight: 700; min-width: 2.4em; padding: 3px 8px; border-radius: 6px; cursor: pointer;
   background: rgba(255, 255, 255, 0.1); color: var(--text); border: 1px solid rgba(255, 255, 255, 0.3); }
 .kbtn:hover, .kbtn:focus-visible { border-color: var(--gold); }
 .kbtn.listening { background: var(--gold); color: #1b1300; border-color: var(--gold); }
 kbd.unbound { opacity: 0.5; }
+
+@media (max-width: 560px), (pointer: coarse) {
+  /* finger-sized targets on phones, upright or on their side */
+  .btn.small { min-height: 38px; padding: 8px 14px; }
+  .kbtn { min-height: 36px; min-width: 40px; }
+  input[type='range'] { height: 32px; }
+}

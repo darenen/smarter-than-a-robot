@@ -232,7 +232,7 @@ function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
   return `<header class="topbar wrap">
     <a class="brand" href="#/">Smarter than a <span>Robot</span>?</a>
-    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', 'How it works', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', '<span class="lg">How it works</span><span class="sm">About</span>', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </header>`;
 }
 
@@ -440,7 +440,7 @@ function taskScreen(id) {
   };
 
   setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
-    <p><a href="#/arcade/${task.suite}">← ${suiteName(task.suite)} benchmarks</a></p>
+    <p><a class="back" href="#/arcade/${task.suite}">← ${suiteName(task.suite)} benchmarks</a></p>
     <div class="task-layout">
       <div>
         <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}<code class="muted small">${esc(id)}</code></div>
@@ -880,7 +880,8 @@ function dailyTeaser() {
   const t = taskById(d.taskId);
   const rec = S.getDaily(d.key);
   const streak = S.dailyStreak(d.key, DAILY.prevKey);
-  return `<span class="eyebrow">DAILY CHALLENGE #${d.n}</span> <b>${esc(t?.name ?? '')}</b>${rec ? ` · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ' · same start for everyone'}${streak > 1 ? ` · ${streak}-day streak` : ''}`;
+  const note = [rec ? `${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : 'same start for everyone', streak > 1 ? `${streak}-day streak` : ''].filter(Boolean).join(' · ');
+  return `<span class="eyebrow">DAILY CHALLENGE #${d.n}</span> <b>${esc(t?.name ?? '')}</b><span class="dl-note">${note}</span>`;
 }
 
 const untilTomorrow = () => {

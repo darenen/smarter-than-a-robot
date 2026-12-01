@@ -6,7 +6,10 @@ import { METHODS, METHOD_IDS, curve, fmtSteps } from '../game/baselines.js';
 
 export const METHOD_COLORS = { tdmpc2: '#3de0ff', dreamerv3: '#b28dff', sac: '#7ee787', tdmpc: '#8fa3bf' };
 
-export function learningChart(taskId, { suite, human = null, opponent = null, mark = null, width = 560, height = 244 } = {}) {
+// On phones the chart is drawn narrow so its labels aren't shrunk to ~6px.
+const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches;
+
+export function learningChart(taskId, { suite, human = null, opponent = null, mark = null, width = narrow() ? 300 : 560, height = narrow() ? 210 : 244 } = {}) {
   const methods = METHOD_IDS.filter((m) => curve(taskId, m));
   if (!methods.length) return '<p class="muted small">No published learning curves for this task.</p>';
   const isMw = suite === 'metaworld';

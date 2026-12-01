@@ -163,6 +163,8 @@ input[type='range'] { accent-color: var(--robot); }
 .legend-item i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
 .legend-item i.human { background: repeating-linear-gradient(90deg, var(--human) 0 5px, transparent 5px 8px); }
 .legend-item i.opp { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
+.chart .mark-dot { fill: #fff; stroke: var(--robot); stroke-width: 3; }
+.legend-item i.mark { width: 10px; height: 10px; background: #fff; border: 2px solid var(--robot); border-radius: 2px; transform: rotate(45deg); }
 
 /* ---- HUD ----------------------------------------------------------------------- */
 .hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--body); }

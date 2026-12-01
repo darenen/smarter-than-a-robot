@@ -300,7 +300,7 @@ function taskScreen(id) {
     const env = await getEnv(id);
     env.policy = await loadPolicy(id, st);
     const r = await playEpisode({ task, speed: 1, autopilot: true, title: `${task.name} · SAC @ ${B.fmtSteps(st)}` });
-    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent()) }] });
+    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent()) }] });
     else taskScreen(id);
   });
   $app.querySelector('#watch')?.addEventListener('click', async () => {
@@ -367,33 +367,37 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
            <div class="line"><span>GRIP</span><span class="grip" id="grip">OPEN</span><span></span></div>`
-        : `<div class="line"><span class="you">YOU</span><div class="bar you"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
+        : `<div class="line">${autopilot ? '<span class="bot">ROBOT</span>' : '<span class="you">YOU</span>'}<div class="bar ${autopilot ? 'bot' : 'you'}"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            ${goalValue !== null ? `<div class="line"><span class="bot">ROBOT</span><div class="bar bot"><i id="rbar"></i></div><span class="num" id="rnum">0</span></div><div class="small muted">Robot bar = its pace toward ${Math.round(goalValue)}</div>` : ''}`}
       </div>
     </div>
     <div class="hud-bottom">
-      <div class="hud-box hud-keys">${autopilot ? '<span class="k">Sit back. This is the scripted expert.</span>' : keys}</div>
+      <div class="hud-box hud-keys">${autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
       <div class="row" style="align-items:flex-end">${isMw ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
         <div class="hud-box hud-hint"><kbd>Esc</kbd> pause · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
     </div>
   </div><div id="overlay"></div>`, { playing: true });
 
   const $ = (sel) => $app.querySelector(sel);
+  // Keep the Meta-World side-view inset in the free space between the HUD
+  // boxes: top-right normally, left of the screen with touch controls.
+  const placeInset = () => {
+    if (!isMw) return;
+    const top = ($('.hud-top')?.getBoundingClientRect().bottom ?? 140) + 10;
+    const lower = $('.tcluster.left') ?? $('.hud-keys');
+    const bottom = lower ? innerHeight - lower.getBoundingClientRect().top + 10 : 16;
+    r3.insetLayout = { side: unTouch ? 'left' : 'right', top, bottom };
+  };
+  addEventListener('resize', placeInset);
   let unTouch = null;
   const addTouch = () => {
     if (unTouch || autopilot) return;
     $('.hud').classList.add('touch-mode');
-    const unmount = mountTouchControls($('.hud'), input, env.task.controls, { metaworld: isMw });
-    // keep the side-view inset clear of the HUD and the left thumb's controls
-    const placeInset = () => {
-      const top = $('.hud-top')?.getBoundingClientRect().bottom ?? 150;
-      const left = $('.tcluster.left')?.getBoundingClientRect().top ?? innerHeight - 180;
-      r3.insetLayout = { side: 'left', top: top + 10, bottom: innerHeight - left + 10 };
-    };
-    if (isMw) { placeInset(); addEventListener('resize', placeInset); }
-    unTouch = () => { unmount(); removeEventListener('resize', placeInset); r3.insetLayout = null; };
+    unTouch = mountTouchControls($('.hud'), input, env.task.controls, { metaworld: isMw });
+    placeInset();
   };
-  if (touchSeen) addTouch();
+  if (touchSeen || prefersTouch()) addTouch();
+  placeInset();
   const onFirstTouch = (e) => { if (e.pointerType === 'touch') addTouch(); };
   window.addEventListener('pointerdown', onFirstTouch);
   const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), grip: $('#grip'), rmeter: $('#rmeter') };
@@ -445,7 +449,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       unKey();
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pointerdown', onFirstTouch);
+      removeEventListener('resize', placeInset);
       unTouch?.();
+      r3.insetLayout = null;
     };
     const done = (val) => {
       if (finished) return;
@@ -537,7 +543,7 @@ function equivHTML(task, r) {
   return `<div class="equivs">${lines.join('')}</div>`;
 }
 
-function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, header = '' }) {
+function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, header = '', mark = null }) {
   input.enabled = true;
   const v = forced ?? verdictFor(task, r, opponent, target);
   const isMw = task.suite === 'metaworld';
@@ -561,7 +567,7 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
       <div class="side"><div class="who bot">${opponent ? `${B.METHODS[opponent.method].name} @ ${B.fmtSteps(opponent.step)}` : 'Robot'}</div><div class="big-number bot">${botTxt || '—'}</div>${v.goal !== undefined && !isMw ? `<div class="small muted">target ${Math.round(v.goal)}</div>` : ''}</div>
     </div>`}
     ${r.autopilot ? '' : equivHTML(task, r)}
-    ${learningChart(task.id, { suite: task.suite, human: r.autopilot ? null : humanLine, opponent: opponent ? { step: opponent.step, value: opponent.value } : null })}
+    ${learningChart(task.id, { suite: task.suite, human: r.autopilot ? null : humanLine, opponent: opponent ? { step: opponent.step, value: opponent.value } : null, mark })}
     <div class="row" style="margin-top:16px">${buttons.map((b, i) => `<button class="btn ${b.primary ? '' : 'ghost'}" data-b="${i}">${esc(b.label)}</button>`).join('')}</div>
   </div></div>`, { playing: false });
   $app.querySelectorAll('[data-b]').forEach((el) => el.addEventListener('click', () => buttons[+el.dataset.b].on()));

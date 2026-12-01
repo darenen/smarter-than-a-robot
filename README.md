@@ -6,6 +6,19 @@ answering trivia, you take the controls of real **DeepMind Control Suite** and
 with reinforcement-learning agents (TD-MPC2, DreamerV3, SAC, TD-MPC) and
 Meta-World's scripted expert on the exact same task.
 
+![Title screen](docs/screenshots/title.jpg)
+
+| A game show round | Meta-World Pick & Place, side view inset |
+|---|---|
+| ![Round 7: Push, against SAC at 1M steps](docs/screenshots/show-round.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| **Watch a robot learn: SAC walker at 500K steps** | **Results, on the published learning curves** |
+| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![Results chart with TD-MPC2, DreamerV3, SAC and TD-MPC curves](docs/screenshots/results.jpg) |
+
+<img src="docs/screenshots/phone.jpg" width="200" align="right" alt="Phone layout with a stick, grip and up/down buttons">
+
+On phones and tablets the game shows on-screen controls (right): a stick for
+the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
+
 ## Modes
 
 - **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000. Each round

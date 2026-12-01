@@ -15,6 +15,10 @@ Meta-World's scripted expert on the exact same task.
   task inside 500 steps. Clearing round 5 banks $25,000, and you can walk away
   before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch the
   Meta-World expert first) and **Second Chance** (retry a lost round).
+- **Daily challenge:** one benchmark a day with the same random seed for
+  everyone, so every player starts from the identical state. Play as often as
+  you like; your best counts, and **Copy result** gives a spoiler-free line to
+  share (score vs the robot, tries, a score bar).
 - **Arcade:** all 38 benchmarks. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it.
@@ -125,8 +129,8 @@ src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping
 src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/render/      three.js renderer built straight from MjModel arrays
-src/game/        episode runner, baselines, show rules, local storage
-src/ui/          learning-curve chart
+src/game/        episode runner, baselines, show rules, daily challenge, local storage
+src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```
 

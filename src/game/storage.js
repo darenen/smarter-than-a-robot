@@ -14,6 +14,7 @@ function load() {
   cache.bests ??= {};
   cache.show ??= { played: 0, bestWinnings: 0, wins: 0 };
   cache.settings ??= {};
+  cache.daily ??= {};
   return cache;
 }
 
@@ -54,4 +55,32 @@ export const getSetting = (k, d) => load().settings[k] ?? d;
 export function setSetting(k, v) {
   load().settings[k] = v;
   save();
+}
+
+// Daily challenge: {[YYYY-MM-DD]: {tries, best}}
+export const getDaily = (key) => load().daily[key] ?? null;
+
+/** Record a daily attempt; returns true if it beat today's best. */
+export function recordDaily(key, r) {
+  const s = load();
+  const prev = s.daily[key];
+  const keep = { suite: r.suite, score: r.score, success: r.success, successStep: r.successStep };
+  let better;
+  if (r.suite === 'dmc') better = !prev || r.score > prev.best.score;
+  else better = !prev || (r.success && (!prev.best.success || r.successStep < prev.best.successStep));
+  s.daily[key] = { tries: (prev?.tries ?? 0) + 1, best: better ? keep : prev.best };
+  save();
+  return better && !!prev;
+}
+
+/** Consecutive days played, ending today or yesterday. */
+export function dailyStreak(todayKey, prevKey) {
+  const d = load().daily;
+  let n = 0;
+  let k = d[todayKey] ? todayKey : prevKey(todayKey);
+  while (d[k]) {
+    n++;
+    k = prevKey(k);
+  }
+  return n;
 }

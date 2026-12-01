@@ -11,6 +11,7 @@ import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
 import { mountTouchControls, prefersTouch } from './ui/touch.js';
+import * as DAILY from './game/daily.js';
 
 let POLICIES = {};
 const nearestCkpt = (taskId, step) => {
@@ -92,7 +93,7 @@ function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
   return `<header class="topbar wrap">
     <a class="brand" href="#/">Smarter than a <span>Robot</span>?</a>
-    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', 'How it works', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', 'How it works', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </header>`;
 }
 
@@ -142,6 +143,7 @@ const routes = {
   arcade: arcadeScreen,
   task: taskScreen,
   show: showIntro,
+  daily: dailyScreen,
   about: aboutScreen,
 };
 function route() {
@@ -166,6 +168,7 @@ function titleScreen() {
           <a class="btn big" href="#/show">Play the game show</a>
           <a class="btn ghost big" href="#/arcade">Arcade: pick any benchmark</a>
         </div>
+        <div class="row title-actions"><a class="daily-link" href="#/daily">${dailyTeaser()}</a></div>
       </div>
       <div class="stats-strip">
         <span><b>${TASKS.length}</b> benchmarks</span>
@@ -332,7 +335,7 @@ async function arcadePlay(task, speed, opponent) {
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null }) {
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null }) {
   stopAttract();
   input.enabled = true;
   setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(task.name)}…</div></div></div>`, { playing: true });
@@ -344,7 +347,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load that benchmark</h2><p class="muted">${esc(e.message)}</p><button class="btn" onclick="history.back()">Back</button></div></div>`, { playing: true });
     return null;
   }
-  const seed = newSeed();
+  const seed = fixedSeed ?? newSeed();
   env.reset(seed);
   const r3 = ensureRenderer();
   setupScene(r3, env);
@@ -457,7 +460,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         overlay.innerHTML = `<div class="modal"><div class="sheet"><h2>Paused</h2><p class="muted">The benchmark is frozen mid-episode.</p><div class="row">
           <button class="btn" id="resume">Resume</button>${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target }).then(resolve); });
+        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed }).then(resolve); });
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
         overlay.querySelector('#resume').focus();
       } else overlay.innerHTML = '';
@@ -563,6 +566,127 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
   </div></div>`, { playing: false });
   $app.querySelectorAll('[data-b]').forEach((el) => el.addEventListener('click', () => buttons[+el.dataset.b].on()));
   $app.querySelector('[data-b]')?.focus();
+}
+
+// ---------------------------------------------------------------------------
+// Daily challenge
+function dailyOpponent(task) {
+  // DMC: the published SAC agent at 100K steps (or the first method with a
+  // curve). Meta-World: SAC at 1M steps, plus the scripted expert's pace.
+  const step = task.suite === 'dmc' ? 100000 : 1000000;
+  const method = ['sac', 'tdmpc2', 'dreamerv3', 'tdmpc'].find((m) => B.curve(task.id, m));
+  if (!method) {
+    // no published curve (point mass): our own SAC, last checkpoint up to 200K
+    const ck = (POLICIES[task.id] ?? []).filter((c) => c.step <= 200000).at(-1);
+    return ck ? { method: 'sac-here', step: ck.step, value: ck.eval_return, name: `${B.METHODS['sac-here'].name} @ ${B.fmtSteps(ck.step)}` } : null;
+  }
+  return { method, step, value: B.scoreAt(task.id, method, step), name: `${B.METHODS[method].name} @ ${B.fmtSteps(step)}`, expertSteps: B.expert(task.id)?.medianSteps };
+}
+
+function dailyTeaser() {
+  const d = DAILY.daily();
+  const t = taskById(d.taskId);
+  const rec = S.getDaily(d.key);
+  const streak = S.dailyStreak(d.key, DAILY.prevKey);
+  return `<span class="eyebrow">DAILY CHALLENGE #${d.n}</span> <b>${esc(t?.name ?? '')}</b>${rec ? ` · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ' · same start for everyone'}${streak > 1 ? ` · ${streak}-day streak` : ''}`;
+}
+
+const untilTomorrow = () => {
+  const m = Math.ceil(DAILY.msUntilTomorrow() / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+};
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+    ta.remove();
+    return ok;
+  }
+}
+
+function dailyShare(d, task) {
+  const rec = S.getDaily(d.key);
+  if (!rec) return '';
+  const opp = dailyOpponent(task);
+  return DAILY.shareText({
+    n: d.n, taskName: task.name, suite: task.suite, best: rec.best, tries: rec.tries,
+    opponent: opp && { value: opp.value, name: opp.name, expertSteps: opp.expertSteps },
+    url: `${location.origin}${location.pathname}#/daily`,
+  });
+}
+
+function dailyScreen() {
+  startAttract();
+  const d = DAILY.daily();
+  const task = taskById(d.taskId);
+  const rec = S.getDaily(d.key);
+  const opp = dailyOpponent(task);
+  const isMw = task.suite === 'metaworld';
+  const streak = S.dailyStreak(d.key, DAILY.prevKey);
+  const bestTxt = !rec ? '' : isMw
+    ? (rec.best.success ? `solved in <span class="you">${rec.best.successStep}</span> steps` : 'not solved yet')
+    : `<span class="you">${Math.round(rec.best.score)}</span> / 1000`;
+  const goal = !opp ? '' : isMw
+    ? `Solve it inside 500 steps. The scripted expert takes ${opp.expertSteps ?? '?'} steps; ${esc(opp.name)} solves it ${Math.round(opp.value * 100)}% of the time.`
+    : `Beat <b class="bot">${Math.round(opp.value)}</b>, what ${esc(opp.name)} scores.`;
+  const share = dailyShare(d, task);
+  setScreen(`${topbar('daily')}<section class="screen"><div class="wrap daily-layout">
+    <div class="round-card">
+      <div class="eyebrow">DAILY CHALLENGE #${d.n} · ${d.key}</div>
+      <h2>${esc(task.name)}</h2>
+      <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}</div>
+      <p class="muted" style="margin:0">${esc(task.blurb)}</p>
+      <div class="panel"><h3>Today's rules</h3>
+        <p>Everyone gets the same benchmark and the same starting state today, so scores compare directly. Play as many times as you like; your best counts.</p>
+        <p>${goal}</p>
+        <p class="small muted">Speed: ${defaultSpeed(task) === 1 ? 'real time' : `${defaultSpeed(task)}×`} · next challenge in ${untilTomorrow()}${streak > 1 ? ` · ${streak}-day streak` : ''}</p>
+      </div>
+      ${rec ? `<div class="panel"><h3>Your best today</h3><p style="margin:0 0 10px">${bestTxt} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}</p><pre class="share" id="share">${esc(share)}</pre></div>` : ''}
+      <div class="row">
+        <button class="btn big" id="play">${rec ? 'Try again' : 'Play today\'s challenge'}</button>
+        ${rec ? '<button class="btn ghost big" id="copy">Copy result</button>' : ''}
+      </div>
+    </div>
+    <div class="panel"><h3>Controls</h3>${controlsTable(task)}</div>
+  </div></section>`);
+  $app.querySelector('#play').addEventListener('click', () => dailyPlay(d, task));
+  $app.querySelector('#copy')?.addEventListener('click', async (e) => {
+    const ok = await copyText(share);
+    e.target.textContent = ok ? 'Copied!' : 'Select and copy above';
+  });
+}
+
+async function dailyPlay(d, task) {
+  if (DAILY.daily().key !== d.key) return dailyScreen(); // the day rolled over
+  const opp = dailyOpponent(task);
+  const r = await playEpisode({ task, speed: defaultSpeed(task), opponent: opp, title: `Daily #${d.n} · ${task.name}`, seed: d.seed });
+  if (!r) return dailyScreen();
+  S.recordResult(task.id, r);
+  const pb = S.recordDaily(d.key, r);
+  const share = dailyShare(d, task);
+  showResult({
+    task, r, opponent: opp, pb,
+    header: `<div class="eyebrow">DAILY CHALLENGE #${d.n}</div>`,
+    buttons: [
+      { label: 'Copy result', primary: true, on: async () => {
+        const ok = await copyText(share);
+        const b = $app.querySelector('[data-b="0"]');
+        if (b) b.textContent = ok ? 'Copied!' : 'Copy failed';
+      } },
+      { label: 'Try again', on: () => dailyPlay(d, task) },
+      { label: 'Back', on: () => dailyScreen() },
+    ],
+  });
 }
 
 // ---------------------------------------------------------------------------

@@ -193,6 +193,14 @@ input[type='range'] { accent-color: var(--robot); }
 @keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 30% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); opacity: 0.0; } }
 .banner { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); font-family: var(--display); font-size: clamp(1.6rem, 5vw, 3rem); color: var(--good); text-shadow: 0 4px 0 #0b5a2a; pointer-events: none; animation: pop 1.6s ease-out both; }
 
+/* ---- daily challenge ------------------------------------------------------------ */
+.daily-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 860px) { .daily-layout { grid-template-columns: 1fr; } }
+.daily-link { display: inline-flex; gap: 8px; align-items: baseline; flex-wrap: wrap; justify-content: center; padding: 10px 16px; border-radius: 12px; border: 1px dashed rgba(255, 204, 51, 0.55); color: var(--text); text-decoration: none; background: rgba(12, 11, 36, 0.55); }
+.daily-link:hover { border-style: solid; }
+.daily-link .eyebrow { margin: 0; }
+.share { margin: 0; padding: 12px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; user-select: all; }
+
 /* ---- touch controls ----------------------------------------------------------- */
 #stage canvas { touch-action: none; }
 .hud.touch-mode .hud-bottom { display: none; }

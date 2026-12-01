@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+__pycache__/
+.venv/
+venv/
+
+# never commit secrets
+.env
+.env.*
+*.pem
+*.key

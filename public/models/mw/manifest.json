@@ -1,0 +1,1415 @@
+{
+ "reach-v3": {
+  "xml": "reach-v3.xml",
+  "assets": [
+   "base.stl",
+   "block.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png",
+   "wood4.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.02,
+   -0.1,
+   0.8,
+   0.05
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.02,
+   0.1,
+   0.9,
+   0.3
+  ],
+  "max_path_length": 500
+ },
+ "button-press-topdown-v3": {
+  "xml": "button-press-topdown-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "pedestal.stl",
+   "stopbot.stl",
+   "stopbutton.stl",
+   "stopbuttonrim.stl",
+   "stopbuttonrod.stl",
+   "stoptop.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4000000059604645,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.8,
+   0.115
+  ],
+  "rand_high": [
+   0.1,
+   0.9,
+   0.115
+  ],
+  "max_path_length": 500
+ },
+ "drawer-close-v3": {
+  "xml": "drawer-close-v3.xml",
+  "assets": [
+   "base.stl",
+   "drawer.stl",
+   "drawercase.stl",
+   "drawerhandle.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.9,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.9,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "drawer-open-v3": {
+  "xml": "drawer-open-v3.xml",
+  "assets": [
+   "base.stl",
+   "drawer.stl",
+   "drawercase.stl",
+   "drawerhandle.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.9,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.9,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "door-open-v3": {
+  "xml": "door-open-v3.xml",
+  "assets": [
+   "base.stl",
+   "door.stl",
+   "door_handle.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "handle_base.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "lock.stl",
+   "lock_base.stl",
+   "metal.png",
+   "metal1.png",
+   "metal2.png",
+   "pedestal.stl",
+   "safe.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   0.0,
+   0.85,
+   0.15
+  ],
+  "rand_high": [
+   0.1,
+   0.95,
+   0.15
+  ],
+  "max_path_length": 500
+ },
+ "window-open-v3": {
+  "xml": "window-open-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "window_base.stl",
+   "window_frame.stl",
+   "window_h_base.stl",
+   "window_h_frame.stl",
+   "windowa_frame.stl",
+   "windowa_glass.stl",
+   "windowa_h_frame.stl",
+   "windowa_h_glass.stl",
+   "windowb_frame.stl",
+   "windowb_glass.stl",
+   "windowb_h_frame.stl",
+   "windowb_h_glass.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4000000059604645,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.7,
+   0.16
+  ],
+  "rand_high": [
+   0.1,
+   0.9,
+   0.16
+  ],
+  "max_path_length": 500
+ },
+ "push-v3": {
+  "xml": "push-v3.xml",
+  "assets": [
+   "base.stl",
+   "block.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png",
+   "wood4.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.02,
+   -0.1,
+   0.8,
+   0.01
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.02,
+   0.1,
+   0.9,
+   0.02
+  ],
+  "max_path_length": 500
+ },
+ "pick-place-v3": {
+  "xml": "pick-place-v3.xml",
+  "assets": [
+   "base.stl",
+   "block.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png",
+   "wood4.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.02,
+   -0.1,
+   0.8,
+   0.05
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.02,
+   0.1,
+   0.9,
+   0.3
+  ],
+  "max_path_length": 500
+ },
+ "faucet-open-v3": {
+  "xml": "faucet-open-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "faucetbase.stl",
+   "faucethandle1.stl",
+   "faucethead.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal2.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4,
+   0.2
+  ],
+  "rand_low": [
+   -0.05,
+   0.8,
+   0.0
+  ],
+  "rand_high": [
+   0.05,
+   0.85,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "coffee-push-v3": {
+  "xml": "coffee-push-v3.xml",
+  "assets": [
+   "base.stl",
+   "body1.stl",
+   "body2.stl",
+   "bodypiece1.stl",
+   "button.stl",
+   "buttonring.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "handle.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "mug.stl",
+   "pedestal.stl",
+   "spout.stl",
+   "spoutconnect.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.55,
+   -0.001,
+   -0.05,
+   0.7,
+   -0.001
+  ],
+  "rand_high": [
+   0.1,
+   0.65,
+   0.001,
+   0.05,
+   0.75,
+   0.001
+  ],
+  "max_path_length": 500
+ },
+ "basketball-v3": {
+  "xml": "basketball-v3.xml",
+  "assets": [
+   "backboard.stl",
+   "backboardsquareinner.stl",
+   "backboardsquareouter.stl",
+   "base.stl",
+   "basketballinner.stl",
+   "basketballouter.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "hoop.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "pedestal.stl",
+   "pole.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.0299,
+   -0.1,
+   0.85,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.0301,
+   0.1,
+   0.9000001,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "peg-insert-side-v3": {
+  "xml": "peg-insert-side-v3.xml",
+  "assets": [
+   "base.stl",
+   "block_inner.stl",
+   "block_outer.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood1.png",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   0.0,
+   0.5,
+   0.02,
+   -0.35,
+   0.4,
+   -0.001
+  ],
+  "rand_high": [
+   0.2,
+   0.7,
+   0.02,
+   -0.25,
+   0.7,
+   0.001
+  ],
+  "max_path_length": 500
+ },
+ "sweep-into-v3": {
+  "xml": "sweep-into-v3.xml",
+  "assets": [
+   "base.stl",
+   "block.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png",
+   "wood4.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.02,
+   -0.001,
+   0.8399,
+   0.0199
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.02,
+   0.001,
+   0.8401,
+   0.0201
+  ],
+  "max_path_length": 500
+ },
+ "plate-slide-v3": {
+  "xml": "plate-slide-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "goal_net.stl",
+   "goal_rim.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "net1_col.stl",
+   "net2_col.stl",
+   "net3_col.stl",
+   "net4_col.stl",
+   "pedestal.stl",
+   "puck.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   0.0,
+   0.6,
+   0.0,
+   -0.1,
+   0.85,
+   0.0
+  ],
+  "rand_high": [
+   0.0,
+   0.6,
+   0.0,
+   0.1,
+   0.9,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "lever-pull-v3": {
+  "xml": "lever-pull-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "lever_axis.stl",
+   "lever_base.stl",
+   "lever_handle.stl",
+   "lever_rod.stl",
+   "lever_rodbase.stl",
+   "metal.png",
+   "metal1.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   -0.15
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4000000059604645,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.7,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.8,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "handle-press-v3": {
+  "xml": "handle-press-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "handle_press_base.stl",
+   "handle_press_col1.stl",
+   "handle_press_col2.stl",
+   "handle_press_col3.stl",
+   "handle_press_grip.stl",
+   "handle_press_lever.stl",
+   "handle_press_trim.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "metal2.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.8,
+   -0.001
+  ],
+  "rand_high": [
+   0.1,
+   0.9,
+   0.001
+  ],
+  "max_path_length": 500
+ },
+ "hammer-v3": {
+  "xml": "hammer-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "hammerblock.stl",
+   "hammerhandle.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "nail.stl",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood1.png",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.4,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.4,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.5,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "assembly-v3": {
+  "xml": "assembly-v3.xml",
+  "assets": [
+   "assembly_peg_handle.stl",
+   "assembly_peg_ring.stl",
+   "assembly_peg_rod.stl",
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   0.0,
+   0.6,
+   0.02,
+   -0.1,
+   0.75,
+   0.1
+  ],
+  "rand_high": [
+   0.0,
+   0.6,
+   0.02,
+   0.1,
+   0.85,
+   0.1
+  ],
+  "max_path_length": 500
+ },
+ "soccer-v3": {
+  "xml": "soccer-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "goal_col1.stl",
+   "goal_col2.stl",
+   "goal_col3.stl",
+   "goal_col4.stl",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "soccer_black.stl",
+   "soccer_frame.stl",
+   "soccer_net.stl",
+   "soccer_white.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6,
+   0.2
+  ],
+  "rand_low": [
+   -0.1,
+   0.6,
+   0.03,
+   -0.1,
+   0.8,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.7,
+   0.03,
+   0.1,
+   0.9,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "dial-turn-v3": {
+  "xml": "dial-turn-v3.xml",
+  "assets": [
+   "base.stl",
+   "dial.stl",
+   "dialhead.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "metal1.png",
+   "pedestal.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.7,
+   0.0
+  ],
+  "rand_high": [
+   0.1,
+   0.8,
+   0.0
+  ],
+  "max_path_length": 500
+ },
+ "shelf-place-v3": {
+  "xml": "shelf-place-v3.xml",
+  "assets": [
+   "base.stl",
+   "eGripperBase.stl",
+   "floor2.png",
+   "head.stl",
+   "l0.stl",
+   "l1.stl",
+   "l2.stl",
+   "l3.stl",
+   "l4.stl",
+   "l5.stl",
+   "l6.stl",
+   "metal.png",
+   "pedestal.stl",
+   "shelf.stl",
+   "shelf_supports.stl",
+   "tablebody.stl",
+   "tabletop.stl",
+   "wood1.png",
+   "wood2.png"
+  ],
+  "frame_skip": 5,
+  "hand_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "hand_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "mocap_low": [
+   -0.5,
+   0.4,
+   0.05
+  ],
+  "mocap_high": [
+   0.5,
+   1.0,
+   0.5
+  ],
+  "action_scale": 0.01,
+  "hand_init_pos": [
+   0.0,
+   0.6000000238418579,
+   0.20000000298023224
+  ],
+  "rand_low": [
+   -0.1,
+   0.5,
+   0.019,
+   -0.1,
+   0.8,
+   0.299
+  ],
+  "rand_high": [
+   0.1,
+   0.6,
+   0.021,
+   0.1,
+   0.9,
+   0.301
+  ],
+  "max_path_length": 500
+ }
+}

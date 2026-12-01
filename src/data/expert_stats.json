@@ -1,0 +1,149 @@
+{
+ "reach-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 45.0,
+  "expert_best_steps": 33,
+  "expert_p90_steps": 58.1,
+  "random_success_rate": 0.05
+ },
+ "button-press-topdown-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 65.0,
+  "expert_best_steps": 58,
+  "expert_p90_steps": 73.1,
+  "random_success_rate": 0.0
+ },
+ "drawer-close-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 79.0,
+  "expert_best_steps": 78,
+  "expert_p90_steps": 79.0,
+  "random_success_rate": 0.15
+ },
+ "drawer-open-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 88.0,
+  "expert_best_steps": 87,
+  "expert_p90_steps": 91.1,
+  "random_success_rate": 0.0
+ },
+ "door-open-v3": {
+  "expert_success_rate": 0.92,
+  "expert_median_steps": 79.0,
+  "expert_best_steps": 73,
+  "expert_p90_steps": 94.0,
+  "random_success_rate": 0.0
+ },
+ "window-open-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 87.0,
+  "expert_best_steps": 75,
+  "expert_p90_steps": 93.2,
+  "random_success_rate": 0.0
+ },
+ "push-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 61.0,
+  "expert_best_steps": 45,
+  "expert_p90_steps": 68.1,
+  "random_success_rate": 0.0
+ },
+ "pick-place-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 53.0,
+  "expert_best_steps": 44,
+  "expert_p90_steps": 58.1,
+  "random_success_rate": 0.0
+ },
+ "faucet-open-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 58.0,
+  "expert_best_steps": 55,
+  "expert_p90_steps": 63.0,
+  "random_success_rate": 0.0
+ },
+ "coffee-push-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 56.0,
+  "expert_best_steps": 51,
+  "expert_p90_steps": 59.0,
+  "random_success_rate": 0.0
+ },
+ "basketball-v3": {
+  "expert_success_rate": 0.92,
+  "expert_median_steps": 93.0,
+  "expert_best_steps": 82,
+  "expert_p90_steps": 106.5,
+  "random_success_rate": 0.0
+ },
+ "peg-insert-side-v3": {
+  "expert_success_rate": 0.96,
+  "expert_median_steps": 77.5,
+  "expert_best_steps": 45,
+  "expert_p90_steps": 93.60000000000001,
+  "random_success_rate": 0.0
+ },
+ "sweep-into-v3": {
+  "expert_success_rate": 0.9,
+  "expert_median_steps": 55.0,
+  "expert_best_steps": 44,
+  "expert_p90_steps": 63.0,
+  "random_success_rate": 0.0
+ },
+ "plate-slide-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 51.0,
+  "expert_best_steps": 48,
+  "expert_p90_steps": 54.0,
+  "random_success_rate": 0.0
+ },
+ "lever-pull-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 80.0,
+  "expert_best_steps": 64,
+  "expert_p90_steps": 86.2,
+  "random_success_rate": 0.0
+ },
+ "handle-press-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 31.0,
+  "expert_best_steps": 12,
+  "expert_p90_steps": 40.1,
+  "random_success_rate": 0.3
+ },
+ "hammer-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 66.5,
+  "expert_best_steps": 59,
+  "expert_p90_steps": 73.1,
+  "random_success_rate": 0.0
+ },
+ "assembly-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 88.5,
+  "expert_best_steps": 83,
+  "expert_p90_steps": 96.0,
+  "random_success_rate": 0.0
+ },
+ "soccer-v3": {
+  "expert_success_rate": 0.92,
+  "expert_median_steps": 78.0,
+  "expert_best_steps": 38,
+  "expert_p90_steps": 111.0,
+  "random_success_rate": 0.05
+ },
+ "dial-turn-v3": {
+  "expert_success_rate": 1.0,
+  "expert_median_steps": 72.0,
+  "expert_best_steps": 65,
+  "expert_p90_steps": 82.0,
+  "random_success_rate": 0.0
+ },
+ "shelf-place-v3": {
+  "expert_success_rate": 0.86,
+  "expert_median_steps": 90.0,
+  "expert_best_steps": 66,
+  "expert_p90_steps": 102.80000000000001,
+  "random_success_rate": 0.0
+ }
+}

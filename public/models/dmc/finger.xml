@@ -1,0 +1,87 @@
+<mujoco model="finger">
+  <compiler angle="radian"/>
+
+  <option timestep="0.01" cone="elliptic" iterations="200">
+    <flag gravity="disable"/>
+  </option>
+
+  <visual>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.8 0.8 0.8" specular="0.1 0.1 0.1"/>
+  </visual>
+
+  <default>
+    <joint axis="0 -1 0"/>
+    <geom solimp="0 0.9 0.01"/>
+    <general ctrlrange="-1 1" ctrllimited="true"/>
+    <default class="finger">
+      <joint damping="2.5" limited="true"/>
+      <site size="0.025 0.03 0.025" type="ellipsoid" group="3" material="site"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" colorspace="auto" name="skybox" builtin="gradient" mark="random" rgb1="0.4 0.6 0.8" rgb2="0 0 0" markrgb="1 1 1" width="800" height="4800"/>
+    <texture type="2d" colorspace="auto" name="grid" builtin="checker" mark="edge" rgb1="0.1 0.2 0.3" rgb2="0.2 0.3 0.4" markrgb="0.2 0.3 0.4" width="300" height="300"/>
+    <material name="grid" texture="grid" texuniform="true" reflectance="0.2"/>
+    <material name="self" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_default" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="effector" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_default" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="decoration" rgba="0.3 0.5 0.7 1"/>
+    <material name="eye" rgba="0 0.2 1 1"/>
+    <material name="target" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_default" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_highlight" rgba="0.6 0.3 0.3 0.4"/>
+    <material name="site" rgba="0.5 0.5 0.5 0.3"/>
+  </asset>
+
+  <worldbody>
+    <geom name="ground" size="0.6 0.2 10" type="plane" material="grid"/>
+    <site name="target" size="0.03" pos="0 0 0.4" material="target"/>
+    <camera name="cam0" quat="0.850651 0.525731 0 0" pos="0 -1 0.8"/>
+    <camera name="cam1" quat="0.707107 0.707107 0 0" pos="0 -1 0.4"/>
+    <light name="light" pos="0 0 2" diffuse="0.6 0.6 0.6" type="directional"/>
+    <body name="proximal" childclass="finger" pos="-0.2 0 0.4">
+      <joint name="proximal" range="-1.91986 1.91986" ref="-1.5708"/>
+      <geom name="proximal_decoration" size="0.034 0.033" quat="0.707107 0.707107 0 0" type="cylinder" material="decoration"/>
+      <geom name="proximal" size="0.03 0.085" pos="0 0 -0.085" type="capsule" material="self"/>
+      <body name="distal" pos="0 0 -0.18">
+        <joint name="distal" range="-1.91986 1.91986"/>
+        <geom name="distal" size="0.028 0.08" pos="0 0 -0.08" type="capsule" contype="0" conaffinity="0" material="self"/>
+        <geom name="fingertip" size="0.03 0.0155" pos="0 0 -0.1455" type="capsule" material="effector"/>
+        <site name="touchtop" pos="0.01 0 -0.17"/>
+        <site name="touchbottom" pos="-0.01 0 -0.17"/>
+      </body>
+    </body>
+    <body name="spinner" pos="0.2 0 0.4">
+      <joint name="hinge" damping="0.5" frictionloss="0.1"/>
+      <geom name="cap1" size="0.04 0.09" pos="0.02 0 0" type="capsule" material="self"/>
+      <geom name="cap2" size="0.04 0.09" pos="-0.02 0 0" type="capsule" material="self"/>
+      <geom name="spinner_decoration" size="0.02 0.045" quat="0.707107 0.707107 0 0" type="cylinder" material="decoration"/>
+      <site name="tip" size="0.02" pos="0 0 0.13" material="target"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="proximal" joint="proximal" gear="30"/>
+    <general name="distal" joint="distal" gear="15"/>
+  </actuator>
+
+  <sensor>
+    <jointpos joint="proximal" name="proximal"/>
+    <jointpos joint="distal" name="distal"/>
+    <jointvel joint="proximal" name="proximal_velocity"/>
+    <jointvel joint="distal" name="distal_velocity"/>
+    <jointvel joint="hinge" name="hinge_velocity"/>
+    <framepos objtype="site" objname="tip" name="tip"/>
+    <framepos objtype="site" objname="target" name="target"/>
+    <framepos objtype="xbody" objname="spinner" name="spinner"/>
+    <touch site="touchtop" name="touchtop"/>
+    <touch site="touchbottom" name="touchbottom"/>
+    <framepos objtype="site" objname="touchtop" name="touchtop_pos"/>
+    <framepos objtype="site" objname="touchbottom" name="touchbottom_pos"/>
+  </sensor>
+</mujoco>

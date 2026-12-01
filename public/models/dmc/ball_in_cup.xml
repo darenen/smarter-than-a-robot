@@ -1,0 +1,70 @@
+<mujoco model="ball in cup">
+  <compiler angle="radian"/>
+
+  <visual>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.8 0.8 0.8" specular="0.1 0.1 0.1"/>
+  </visual>
+
+  <default>
+    <general ctrlrange="-1 1" ctrllimited="true" gear="5"/>
+    <default class="cup">
+      <joint type="slide" stiffness="20" damping="3"/>
+      <geom size="0.008 0 0" type="capsule" material="self"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" colorspace="auto" name="skybox" builtin="gradient" mark="random" rgb1="0.4 0.6 0.8" rgb2="0 0 0" markrgb="1 1 1" width="800" height="4800"/>
+    <texture type="2d" colorspace="auto" name="grid" builtin="checker" mark="edge" rgb1="0.1 0.2 0.3" rgb2="0.2 0.3 0.4" markrgb="0.2 0.3 0.4" width="300" height="300"/>
+    <material name="grid" texture="grid" texuniform="true" reflectance="0.2"/>
+    <material name="self" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_default" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="effector" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_default" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="decoration" rgba="0.3 0.5 0.7 1"/>
+    <material name="eye" rgba="0 0.2 1 1"/>
+    <material name="target" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_default" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_highlight" rgba="0.6 0.3 0.3 0.4"/>
+    <material name="site" rgba="0.5 0.5 0.5 0.3"/>
+  </asset>
+
+  <worldbody>
+    <geom name="ground" size="0.6 0.2 10" type="plane" material="grid"/>
+    <camera name="cam0" quat="0.850651 0.525731 0 0" pos="0 -1 0.8"/>
+    <camera name="cam1" quat="0.707107 0.707107 0 0" pos="0 -1 0.4"/>
+    <light name="light" pos="0 0 2" diffuse="0.6 0.6 0.6" type="directional"/>
+    <body name="cup" childclass="cup" pos="0 0 0.6">
+      <joint name="cup_x" axis="1 0 0"/>
+      <joint name="cup_z"/>
+      <geom name="cup_part_0" size="0.008 0.0375" pos="-0.05 0 -0.0375"/>
+      <geom name="cup_part_1" size="0.008 0.0176777" pos="-0.0375 0 -0.0875" quat="0.92388 0 -0.382683 0"/>
+      <geom name="cup_part_2" size="0.008 0.025" pos="0 0 -0.1" quat="0.707107 0 -0.707107 0"/>
+      <geom name="cup_part_3" size="0.008 0.0176777" pos="0.0375 0 -0.0875" quat="0.382683 0 -0.92388 0"/>
+      <geom name="cup_part_4" size="0.008 0.0375" pos="0.05 0 -0.0375" quat="0 1 0 0"/>
+      <site name="cup" pos="0 0 -0.108"/>
+      <site name="target" size="0.05 0.006 0.05" pos="0 0 -0.05" type="box" group="4"/>
+    </body>
+    <body name="ball" pos="0 0 0.2">
+      <joint name="ball_x" type="slide" axis="1 0 0"/>
+      <joint name="ball_z" type="slide"/>
+      <geom name="ball" size="0.025" material="effector"/>
+      <site name="ball"/>
+    </body>
+  </worldbody>
+
+  <tendon>
+    <spatial name="string" limited="true" range="0 0.3" springlength="0.292">
+      <site site="ball"/>
+      <site site="cup"/>
+    </spatial>
+  </tendon>
+
+  <actuator>
+    <general name="x" joint="cup_x"/>
+    <general name="z" joint="cup_z"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,87 @@
+<mujoco model="planar hopper">
+  <compiler angle="radian"/>
+
+  <option timestep="0.005"/>
+
+  <statistic extent="2" center="0 0 0.5"/>
+
+  <visual>
+    <quality shadowsize="2048"/>
+    <headlight ambient="0.4 0.4 0.4" diffuse="0.8 0.8 0.8" specular="0.1 0.1 0.1"/>
+  </visual>
+
+  <default>
+    <general ctrlrange="-1 1" ctrllimited="true"/>
+    <default class="hopper">
+      <joint armature="0.2" damping="0.05" axis="0 1 0" limited="true"/>
+      <geom type="capsule" material="self"/>
+      <site size="0.05 0.005 0.005" group="3"/>
+    </default>
+    <default class="free">
+      <joint limited="false"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" colorspace="auto" name="skybox" builtin="gradient" mark="random" rgb1="0.4 0.6 0.8" rgb2="0 0 0" markrgb="1 1 1" width="800" height="4800"/>
+    <texture type="2d" colorspace="auto" name="grid" builtin="checker" mark="edge" rgb1="0.1 0.2 0.3" rgb2="0.2 0.3 0.4" markrgb="0.2 0.3 0.4" width="300" height="300"/>
+    <material name="grid" texture="grid" texuniform="true" reflectance="0.2"/>
+    <material name="self" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_default" rgba="0.7 0.5 0.3 1"/>
+    <material name="self_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="effector" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_default" rgba="0.7 0.4 0.2 1"/>
+    <material name="effector_highlight" rgba="0 0.5 0.3 1"/>
+    <material name="decoration" rgba="0.3 0.5 0.7 1"/>
+    <material name="eye" rgba="0 0.2 1 1"/>
+    <material name="target" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_default" rgba="0.6 0.3 0.3 1"/>
+    <material name="target_highlight" rgba="0.6 0.3 0.3 0.4"/>
+    <material name="site" rgba="0.5 0.5 0.5 0.3"/>
+  </asset>
+
+  <worldbody>
+    <geom name="floor" size="50 1 0.2" pos="48 0 0" type="plane" material="grid"/>
+    <camera name="cam0" quat="0.707107 0.707107 0 0" pos="0 -2.8 0.8" mode="trackcom"/>
+    <camera name="back" quat="0.608462 0.477317 -0.391306 -0.49882" pos="-2 -0.2 1.2" mode="trackcom"/>
+    <body name="torso" childclass="hopper" pos="0 0 1">
+      <joint name="rootx" class="free" type="slide" axis="1 0 0"/>
+      <joint name="rootz" class="free" type="slide"/>
+      <joint name="rooty" class="free" axis="0 1 0"/>
+      <geom name="torso" size="0.0653 0.125" pos="0 0 0.075" quat="0 1 0 0"/>
+      <geom name="nose" size="0.03 0.0353553" pos="0.115 0 0.135" quat="0.655202 0 -0.755454 0"/>
+      <light name="top" pos="0 0 2" mode="trackcom"/>
+      <body name="pelvis" pos="0 0 -0.05">
+        <joint name="waist" range="-0.523599 0.523599"/>
+        <geom name="pelvis" size="0.065 0.075" pos="0 0 -0.075"/>
+        <body name="thigh" pos="0 0 -0.2">
+          <joint name="hip" range="-2.96706 0.174533"/>
+          <geom name="thigh" size="0.04 0.165" pos="0 0 -0.165"/>
+          <body name="calf" pos="0 0 -0.33">
+            <joint name="knee" range="0.0872665 2.61799"/>
+            <geom name="calf" size="0.03 0.16" pos="0 0 -0.16"/>
+            <body name="foot" pos="0 0 -0.32">
+              <joint name="ankle" range="-0.785398 0.785398"/>
+              <geom name="foot" size="0.04 0.125" pos="0.045 0 0" quat="0.707107 0 -0.707107 0"/>
+              <site name="touch_toe" pos="0.17 0 0"/>
+              <site name="touch_heel" pos="-0.08 0 0"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="waist" joint="waist" gear="30"/>
+    <general name="hip" joint="hip" gear="40"/>
+    <general name="knee" joint="knee" gear="30"/>
+    <general name="ankle" joint="ankle" gear="10"/>
+  </actuator>
+
+  <sensor>
+    <subtreelinvel body="torso" name="torso_subtreelinvel"/>
+    <touch site="touch_toe" name="touch_toe"/>
+    <touch site="touch_heel" name="touch_heel"/>
+  </sensor>
+</mujoco>

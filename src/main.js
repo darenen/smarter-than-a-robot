@@ -462,7 +462,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">PRACTICE · NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
+      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
       <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${practice ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${practice ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>

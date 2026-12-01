@@ -148,7 +148,11 @@ const routes = {
   daily: dailyScreen,
   about: aboutScreen,
 };
+let cancelEpisode = null; // set while an episode is on screen
 function route() {
+  // Navigating away (e.g. the Back button) abandons the episode: no result
+  // screen pops up later, and its key/touch handlers are removed.
+  cancelEpisode?.();
   const [, name = '', arg] = location.hash.split('/');
   input.enabled = true;
   (routes[name] ?? titleScreen)(arg && decodeURIComponent(arg));
@@ -265,7 +269,7 @@ function taskScreen(id) {
           <div class="field"><label>Speed</label><div class="seg" id="speed">${[0.25, 0.5, 1].map((s) => `<button data-speed="${s}" class="${s === speed ? 'on' : ''}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}</div></div>
           <p class="small muted">Speed only changes how fast time passes for you. The benchmark is identical either way, and scores are counted in control steps.</p>
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
-          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}</div>
+          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}${S.getRun(id) ? '<button class="btn ghost" id="replay">Watch your best run</button>' : ''}</div>
         </div>
         ${task.suite === 'dmc' && POLICIES[id] ? `<div class="panel"><h3>Watch a robot learn</h3>
           <p class="small muted">SAC agents trained for this site on the same benchmark (stable-baselines3, CPU). Pick how much practice it gets, then watch it play live in your browser.</p>
@@ -307,6 +311,17 @@ function taskScreen(id) {
     if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent()) }] });
     else taskScreen(id);
   });
+  $app.querySelector('#replay')?.addEventListener('click', async () => {
+    const run = S.getRun(id);
+    if (!run) return;
+    const r = await playEpisode({ task, speed: run.speed ?? defaultSpeed(task), replay: { actions: run.actions, n: run.n }, seed: run.seed, title: `${task.name} · your best run` });
+    const same = !r || (task.suite === 'dmc' ? Math.abs(r.score - run.score) < 1e-6 : r.success === run.success && r.successStep === run.successStep);
+    if (same) return taskScreen(id);
+    setScreen(`<div class="modal"><div class="sheet"><h2>The replay came out different</h2>
+      <p class="muted">Recorded: ${task.suite === 'dmc' ? Math.round(run.score) : run.success ? `solved in ${run.successStep} steps` : 'not solved'}. Replayed: ${task.suite === 'dmc' ? Math.round(r.score) : r.success ? `solved in ${r.successStep} steps` : 'not solved'}. The physics engine or the site changed since you recorded it, so the same inputs no longer give the same result.</p>
+      <button class="btn" id="ok">Back to benchmark</button></div></div>`);
+    $app.querySelector('#ok').addEventListener('click', () => taskScreen(id));
+  });
   $app.querySelector('#watch')?.addEventListener('click', async () => {
     await playEpisode({ task, speed, autopilot: true, title: `${task.name} · robot demo`, opponent: null });
     taskScreen(id);
@@ -339,13 +354,17 @@ async function arcadePlay(task, speed, opponent) {
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null }) {
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null }) {
+  // `replay` = {actions: Float32Array, n}: play back recorded inputs (your best run)
+  if (replay) autopilot = true;
   stopAttract();
   input.enabled = true;
   setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(task.name)}…</div></div></div>`, { playing: true });
+  const startedAt = location.hash;
   let env;
   try {
     env = await getEnv(task.id);
+    if (location.hash !== startedAt) return new Promise(() => {}); // navigated away while loading
   } catch (e) {
     console.error(e);
     setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load that benchmark</h2><p class="muted">${esc(e.message)}</p><button class="btn" onclick="history.back()">Back</button></div></div>`, { playing: true });
@@ -365,18 +384,18 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
+      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}</div>
       <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">TIME</span><span class="small" id="tlabel"></span></div><div class="bar"><i id="tbar"></i></div></div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
            <div class="line"><span>GRIP</span><span class="grip" id="grip">OPEN</span><span></span></div>`
-        : `<div class="line">${autopilot ? '<span class="bot">ROBOT</span>' : '<span class="you">YOU</span>'}<div class="bar ${autopilot ? 'bot' : 'you'}"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
+        : `<div class="line">${autopilot && !replay ? '<span class="bot">ROBOT</span>' : '<span class="you">YOU</span>'}<div class="bar ${autopilot && !replay ? 'bot' : 'you'}"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            ${goalValue !== null ? `<div class="line"><span class="bot">ROBOT</span><div class="bar bot"><i id="rbar"></i></div><span class="num" id="rnum">0</span></div><div class="small muted">Robot bar = its pace toward ${Math.round(goalValue)}</div>` : ''}`}
       </div>
     </div>
     <div class="hud-bottom">
-      <div class="hud-box hud-keys">${autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
+      <div class="hud-box hud-keys">${replay ? '<span class="k">Replaying your recorded inputs: same seed, same physics, same result.</span>' : autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
       <div class="row" style="align-items:flex-end">${isMw ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
         <div class="hud-box hud-hint"><kbd>Esc</kbd> pause · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
     </div>
@@ -450,6 +469,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const onHide = () => { if (document.hidden && runner?.running && !paused && !finished) togglePause(); };
     document.addEventListener('visibilitychange', onHide);
     const cleanup = () => {
+      cancelEpisode = null;
       unKey();
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pointerdown', onFirstTouch);
@@ -463,6 +483,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       cleanup();
       resolve(val);
     };
+    cancelEpisode = () => {
+      if (finished) return;
+      finished = true;
+      stopRunner();
+      cleanup();
+    };
     const togglePause = () => {
       paused = !paused;
       runner.pause(paused);
@@ -470,23 +496,25 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         overlay.innerHTML = `<div class="modal"><div class="sheet"><h2>Paused</h2><p class="muted">The benchmark is frozen mid-episode.</p><div class="row">
           <button class="btn" id="resume">Resume</button>${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed }).then(resolve); });
+        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay }).then(resolve); });
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
         overlay.querySelector('#resume').focus();
       } else overlay.innerHTML = '';
     };
 
     stopRunner();
-    runner = new EpisodeRunner({
+    const run = (runner = new EpisodeRunner({
       env, renderer: r3, input, speed, autopilot,
+      record: !autopilot,
+      replay: replay && ((t) => Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n))),
       onFrame: updateHud,
       onEnd: (e) => {
         setTimeout(() => {
           stopRunner();
-          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot });
+          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, tape: run.tape, nInputs: env.nInputs });
         }, isMw && e.success ? 1300 : 500);
       },
-    });
+    }));
     runner.show();
     // countdown
     let n = 3;

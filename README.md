@@ -37,6 +37,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   expert do it.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
+- **Replays:** your best run on each benchmark is saved (seed + inputs, a few
+  KB) and can be watched again. The physics is deterministic, so a replay
+  reproduces the score exactly.
 - **Watch a robot learn:** for 12 DMC tasks there are SAC agents trained for
   this site (`tools/train_sac.py`) saved at several budgets (10K to 1M steps).
   Pick a checkpoint and watch it play live. The Meta-World scripted experts

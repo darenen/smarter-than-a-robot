@@ -15,6 +15,7 @@ function load() {
   cache.show ??= { played: 0, bestWinnings: 0, wins: 0 };
   cache.settings ??= {};
   cache.daily ??= {};
+  cache.runs ??= {};
   return cache;
 }
 
@@ -22,14 +23,44 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(cache));
   } catch {
-    /* storage unavailable */
+    // Out of space? Recorded runs are the big part: drop them, keep the rest.
+    if (Object.keys(cache.runs ?? {}).length) {
+      cache.runs = {};
+      save();
+    }
+  }
+}
+
+function f32ToB64(arr) {
+  const bytes = new Uint8Array(Float32Array.from(arr).buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function b64ToF32(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
+
+/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep}. */
+export function getRun(taskId) {
+  const r = load().runs[taskId];
+  if (!r) return null;
+  try {
+    return { ...r, actions: b64ToF32(r.actions) };
+  } catch {
+    return null;
   }
 }
 
 export const getBest = (taskId) => load().bests[taskId] ?? null;
 
 /** Record a result; returns true if it is a new personal best. */
-export function recordResult(taskId, r) {
+export function recordResult(taskId, run) {
+  const { tape, nInputs, ...r } = run;
   const s = load();
   const prev = s.bests[taskId];
   let better;
@@ -38,6 +69,9 @@ export function recordResult(taskId, r) {
   if (!prev && !better) s.bests[taskId] = { ...r, attempts: 1, date: Date.now() };
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
   else s.bests[taskId].attempts = (prev.attempts ?? 0) + 1;
+  if ((better || (!prev && !s.runs[taskId])) && tape?.length && nInputs) {
+    s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep };
+  }
   save();
   return better;
 }

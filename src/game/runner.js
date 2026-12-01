@@ -12,9 +12,12 @@ export class EpisodeRunner {
    * @param {(env:any)=>void} [o.onFrame]
    * @param {(env:any)=>void} [o.onEnd]
    * @param {boolean} [o.autopilot]  let the scripted expert drive (Meta-World)
+   * @param {(t:number)=>number[]} [o.replay]  replay recorded inputs instead
+   * @param {boolean} [o.record]  keep the human's inputs in `tape` (for replays)
    */
   constructor(o) {
-    Object.assign(this, { speed: 1, autopilot: false }, o);
+    Object.assign(this, { speed: 1, autopilot: false, replay: null, record: false }, o);
+    this.tape = this.record ? [] : null;
     this.running = false;
     this.paused = false;
     this.acc = 0;
@@ -70,8 +73,10 @@ export class EpisodeRunner {
       this.acc += dt * this.speed;
       let n = 0;
       while (this.acc >= env.controlDt && !env.done && n < 40) {
-        const a = this.autopilot && env.expertAction ? env.expertAction() : this._human();
+        const a = this.replay ? this.replay(env.t)
+          : this.autopilot && env.expertAction ? env.expertAction() : this._human();
         this.lastAction = a;
+        if (this.tape) this.tape.push(...a);
         env.step(a);
         this.acc -= env.controlDt;
         n++;

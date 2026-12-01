@@ -11,10 +11,11 @@ export class Input {
     this.toggles = new Map();
     this.listeners = [];
     this.enabled = true;
+    this.capture = false; // true while an episode is on screen: swallow arrows/space
     this._onDown = (e) => {
       if (!this.enabled) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (this.capture && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (!e.repeat) {
         for (const fn of this.listeners) fn(e.code, e);
         if (this.controls) {

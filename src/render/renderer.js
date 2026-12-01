@@ -447,7 +447,8 @@ export class MjRenderer {
 
   // ---- per-frame -----------------------------------------------------------
   sync() {
-    const { data } = this.physics;
+    const data = this.physics?.data;
+    if (!data) return; // physics disposed (e.g. evicted from the env cache)
     const m4 = new THREE.Matrix4();
     const gx = data.geom_xpos, gm = data.geom_xmat;
     for (const mesh of this.geomMeshes) {

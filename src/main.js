@@ -8,6 +8,7 @@ import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
 import * as SHOW from './game/show.js';
 import { learningChart } from './ui/chart.js';
+import { sfx } from './ui/sfx.js';
 
 const $app = document.getElementById('app');
 const $stage = document.getElementById('stage');
@@ -47,7 +48,12 @@ function ensureRenderer() {
 }
 
 async function getEnv(taskId) {
-  if (!envCache.has(taskId)) {
+  if (envCache.has(taskId)) {
+    // LRU: move to the back so it's evicted last
+    const p = envCache.get(taskId);
+    envCache.delete(taskId);
+    envCache.set(taskId, p);
+  } else {
     envCache.set(taskId, createEnv(taskId));
     if (envCache.size > 4) {
       const [oldId, oldP] = envCache.entries().next().value;
@@ -65,6 +71,7 @@ function stopRunner() {
 
 function setScreen(html, { playing = false } = {}) {
   $app.classList.toggle('playing', playing);
+  input.capture = playing;
   $app.innerHTML = html;
   $app.scrollTop = 0;
 }
@@ -73,9 +80,16 @@ function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
   return `<header class="topbar wrap">
     <a class="brand" href="#/">Smarter than a <span>Robot</span>?</a>
-    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', 'How it works', 'about')}</nav>
+    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', 'How it works', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </header>`;
 }
+
+$app.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-mute]');
+  if (!m) return;
+  e.preventDefault();
+  m.textContent = sfx.toggle() ? 'Sound off' : 'Sound on';
+});
 
 const isTouchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 
@@ -358,6 +372,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       els.grip.classList.toggle('closed', closed);
       if (e.success && !bannerShown) {
         bannerShown = true;
+        if (!autopilot) sfx.solved();
         overlay.insertAdjacentHTML('beforeend', `<div class="banner">SOLVED IN ${e.successStep} STEPS!</div>`);
       }
     } else {
@@ -419,12 +434,14 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const tick = () => {
       if (finished) return;
       if (n === 0) {
+        sfx.go();
         overlay.innerHTML = '<div class="countdown"><span>GO!</span></div>';
         setTimeout(() => { if (overlay.querySelector('.countdown')) overlay.innerHTML = ''; }, 700);
         runner.play();
         return;
       }
       overlay.innerHTML = `<div class="countdown"><span>${n}</span></div>`;
+      sfx.tick();
       n--;
       setTimeout(tick, 800);
     };
@@ -483,6 +500,8 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
     : v.win === null ? `<div class="verdict">${isMw ? (r.success ? 'Solved!' : 'Time!') : `You scored ${Math.round(r.score)}`}</div>`
     : `<div class="verdict ${v.win ? 'win' : 'lose'}">${v.win ? 'You beat the robot!' : 'The robot wins this one'}</div>`;
   const humanLine = isMw ? (r.success ? 1 : 0) : r.score;
+  if (!r.autopilot && v.win === true) sfx.win();
+  else if (!r.autopilot && v.win === false) sfx.lose();
   setScreen(`<div class="modal"><div class="sheet">
     ${header}
     <div class="row" style="justify-content:space-between"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pb && !r.autopilot ? '<span class="badge" style="background:var(--gold);color:#1b1300">New personal best</span>' : ''}</div>

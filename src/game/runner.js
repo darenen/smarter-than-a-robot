@@ -64,6 +64,7 @@ export class EpisodeRunner {
   _frame(now) {
     this._raf = requestAnimationFrame(this._frame);
     const { env, renderer } = this;
+    if (!env.p?.data) return this.stop();
     if (this.running && !this.paused && !env.done) {
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.acc += dt * this.speed;

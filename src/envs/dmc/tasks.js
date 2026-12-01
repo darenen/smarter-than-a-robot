@@ -29,8 +29,9 @@ function randomizeUntilNoContact(p, rng, maxAttempts = 1000) {
 
 // ---- key helpers for control maps --------------------------------------------
 // Each control entry drives one actuator: keys that push it to -1 / +1, plus
-// an optional gamepad axis.  Labels are what the HUD shows.
-const ctl = (label, neg, pos, pad) => ({ label, neg, pos, pad });
+// an optional gamepad axis (`invert` when the stick's + direction should act
+// like the `neg` keys).  Labels are what the HUD shows.
+const ctl = (label, neg, pos, pad, invert = false) => ({ label, neg, pos, pad, invert });
 
 // ---- tasks -------------------------------------------------------------------
 function cartpole(swingUp) {

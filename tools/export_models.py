@@ -208,6 +208,8 @@ def export_mw():
             "rand_low": rrs.low.tolist(),
             "rand_high": rrs.high.tolist(),
             "max_path_length": int(env.max_path_length),
+            "goal_low": env.goal_space.low.tolist(),
+            "goal_high": env.goal_space.high.tolist(),
         }
 
         # Verify the flattened XML compiles in this mujoco.

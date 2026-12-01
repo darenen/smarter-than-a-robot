@@ -1,0 +1,246 @@
+{
+ "acrobot-swingup": [
+  {
+   "step": 100000,
+   "eval_return": 2.6
+  },
+  {
+   "step": 500000,
+   "eval_return": 2.5
+  },
+  {
+   "step": 1000000,
+   "eval_return": 2.6
+  }
+ ],
+ "cartpole-balance": [
+  {
+   "step": 10000,
+   "eval_return": 326.9
+  },
+  {
+   "step": 30000,
+   "eval_return": 990.6
+  },
+  {
+   "step": 100000,
+   "eval_return": 998.5
+  }
+ ],
+ "cartpole-swingup": [
+  {
+   "step": 10000,
+   "eval_return": 4.7
+  },
+  {
+   "step": 50000,
+   "eval_return": 712.2
+  },
+  {
+   "step": 100000,
+   "eval_return": 814.3
+  },
+  {
+   "step": 200000,
+   "eval_return": 854.6
+  }
+ ],
+ "cheetah-run": [
+  {
+   "step": 50000,
+   "eval_return": 105.9
+  },
+  {
+   "step": 200000,
+   "eval_return": 685.4
+  },
+  {
+   "step": 500000,
+   "eval_return": 801
+  },
+  {
+   "step": 1000000,
+   "eval_return": 859.4
+  }
+ ],
+ "cup-catch": [
+  {
+   "step": 10000,
+   "eval_return": 155.6
+  },
+  {
+   "step": 50000,
+   "eval_return": 957.7
+  },
+  {
+   "step": 200000,
+   "eval_return": 965.9
+  }
+ ],
+ "finger-spin": [
+  {
+   "step": 25000,
+   "eval_return": 0
+  },
+  {
+   "step": 100000,
+   "eval_return": 616.2
+  },
+  {
+   "step": 300000,
+   "eval_return": 909.2
+  }
+ ],
+ "finger-turn-easy": [
+  {
+   "step": 50000,
+   "eval_return": 299.3
+  },
+  {
+   "step": 200000,
+   "eval_return": 197.5
+  },
+  {
+   "step": 500000,
+   "eval_return": 297.1
+  }
+ ],
+ "hopper-hop": [
+  {
+   "step": 100000,
+   "eval_return": 0
+  },
+  {
+   "step": 500000,
+   "eval_return": 197.2
+  },
+  {
+   "step": 1000000,
+   "eval_return": 247.1
+  }
+ ],
+ "hopper-stand": [
+  {
+   "step": 100000,
+   "eval_return": 2.5
+  },
+  {
+   "step": 500000,
+   "eval_return": 469.2
+  },
+  {
+   "step": 1000000,
+   "eval_return": 473
+  }
+ ],
+ "pendulum-swingup": [
+  {
+   "step": 25000,
+   "eval_return": 0
+  },
+  {
+   "step": 100000,
+   "eval_return": 0
+  },
+  {
+   "step": 300000,
+   "eval_return": 5.4
+  },
+  {
+   "step": 1000000,
+   "eval_return": 266.6
+  }
+ ],
+ "point_mass-easy": [
+  {
+   "step": 10000,
+   "eval_return": 0
+  },
+  {
+   "step": 50000,
+   "eval_return": 0
+  },
+  {
+   "step": 200000,
+   "eval_return": 886.7
+  }
+ ],
+ "reacher-easy": [
+  {
+   "step": 25000,
+   "eval_return": 287.3
+  },
+  {
+   "step": 100000,
+   "eval_return": 749.3
+  },
+  {
+   "step": 300000,
+   "eval_return": 972.2
+  }
+ ],
+ "reacher-hard": [
+  {
+   "step": 50000,
+   "eval_return": 0.2
+  },
+  {
+   "step": 200000,
+   "eval_return": 763.3
+  },
+  {
+   "step": 500000,
+   "eval_return": 968.8
+  }
+ ],
+ "walker-run": [
+  {
+   "step": 50000,
+   "eval_return": 39.3
+  },
+  {
+   "step": 200000,
+   "eval_return": 548.8
+  },
+  {
+   "step": 500000,
+   "eval_return": 681.2
+  },
+  {
+   "step": 1000000,
+   "eval_return": 727
+  }
+ ],
+ "walker-stand": [
+  {
+   "step": 25000,
+   "eval_return": 350.6
+  },
+  {
+   "step": 100000,
+   "eval_return": 969.1
+  },
+  {
+   "step": 300000,
+   "eval_return": 977.9
+  }
+ ],
+ "walker-walk": [
+  {
+   "step": 50000,
+   "eval_return": 434.4
+  },
+  {
+   "step": 200000,
+   "eval_return": 717.8
+  },
+  {
+   "step": 500000,
+   "eval_return": 949.9
+  },
+  {
+   "step": 1000000,
+   "eval_return": 949.4
+  }
+ ]
+}

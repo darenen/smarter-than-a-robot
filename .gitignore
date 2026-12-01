@@ -11,3 +11,6 @@ venv/
 .env.*
 *.pem
 *.key
+
+# local editor/agent config
+.claude/

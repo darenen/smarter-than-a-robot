@@ -486,7 +486,7 @@ export class MjRenderer {
     if (this.inset) {
       const W = this.container.clientWidth, H = this.container.clientHeight;
       const w = Math.round(Math.min(W * 0.28, 360)), h = Math.round(w * 0.75);
-      const x = W - w - 16, y = 16;
+      const x = W - w - 16, y = Math.max(16, H - h - 150); // top-right, under the score box
       this.inset.cam.aspect = w / h;
       this.inset.cam.updateProjectionMatrix();
       r.setScissorTest(true);

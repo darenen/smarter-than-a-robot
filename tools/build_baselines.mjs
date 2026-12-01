@@ -43,7 +43,20 @@ for (const task of DMC_TASKS) {
   const xml = fs.readFileSync(here(`../public/models/dmc/${task.domain}.xml`), 'utf8');
   const p = Physics.fromXml(mj, xml);
   const returns = [];
+  const idleReturns = [];
   for (let ep = 0; ep < 5; ep++) {
+    // "do nothing" (zero action) baseline
+    const rngI = new Rng(2000 + ep);
+    p.resetData();
+    task.init(p, rngI);
+    p.forward();
+    let idle = 0;
+    for (let t = 0; t < task.horizon; t++) {
+      for (let i = 0; i < p.model.nu; i++) p.data.ctrl[i] = 0;
+      p.stepLegacy(task.nSubSteps);
+      idle += task.reward(p);
+    }
+    idleReturns.push(idle);
     const rng = new Rng(1000 + ep);
     p.resetData();
     task.init(p, rng);
@@ -58,8 +71,10 @@ for (const task of DMC_TASKS) {
   }
   p.dispose();
   const random = Math.round((returns.reduce((a, b) => a + b, 0) / returns.length) * 10) / 10;
-  out.tasks[task.id] = { suite: 'dmc', random, curves };
-  console.log(`${task.id.padEnd(20)} random=${random.toFixed(1).padStart(6)} methods=${Object.keys(curves).join(',')}`);
+  const idle = Math.round((idleReturns.reduce((a, b) => a + b, 0) / idleReturns.length) * 10) / 10;
+  const idleMax = Math.round(Math.max(...idleReturns) * 10) / 10;
+  out.tasks[task.id] = { suite: 'dmc', random, idle, idleMax, curves };
+  console.log(`${task.id.padEnd(20)} random=${random.toFixed(1).padStart(6)} idle=${idle.toFixed(1).padStart(6)} idleMax=${idleMax.toFixed(1).padStart(6)}`);
 }
 
 const expert = JSON.parse(fs.readFileSync(here('../src/data/expert_stats.json'), 'utf8'));

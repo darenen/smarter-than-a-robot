@@ -45,6 +45,14 @@ export class EpisodeRunner {
     this.last = performance.now();
   }
 
+  /** End the episode now, as if it had run out (no-time-limit play). */
+  finish() {
+    if (!this.running) return;
+    this.running = false;
+    this.paused = false;
+    this.onEnd?.(this.env);
+  }
+
   stop() {
     this.running = false;
     if (this._raf) cancelAnimationFrame(this._raf);

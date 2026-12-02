@@ -152,6 +152,14 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     const floor = Math.max(info(r.task).idleMax ?? 0, info(r.task).random ?? 0);
     check(`${i} target ${tgt} beats doing nothing (${floor.toFixed(0)})`, tgt > floor);
     check(`${i} marks interpolated scores`, !!r.interpolated === (r.method !== 'sac-here' && r.step % 100000 !== 0));
+    // assisted controls: the target must beat pressing nothing with assist on
+    if (task.assist) {
+      const a = SHOW.asPlayed(r, true);
+      const at = SHOW.target(a, 'dmc', policies).value;
+      const idle = SHOW.ASSIST_IDLE_MAX[r.task];
+      check(`${i} assisted target ${at} beats assisted do-nothing (${idle})`, idle !== undefined && at > idle);
+      check(`${i} assisted opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
+    } else check(`${i} has no assisted opponent (no assisted mode)`, !r.assist);
   }
   check('grades climb', SHOW.ROUNDS.every((r, i) => i === 0 || r.grade >= SHOW.ROUNDS[i - 1].grade));
 }

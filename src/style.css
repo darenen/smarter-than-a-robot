@@ -181,6 +181,7 @@ p { line-height: 1.5; }
 .badge { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; }
 .badge.dmc { background: rgba(61, 224, 255, 0.14); color: var(--robot); }
 .badge.metaworld { background: rgba(255, 138, 61, 0.16); color: var(--human); }
+.badge.assisted { background: rgba(74, 222, 128, 0.14); color: var(--good); }
 .pips { color: var(--gold); letter-spacing: 2px; font-size: 0.8rem; }
 .pips .off { color: rgba(255, 255, 255, 0.18); }
 .you { color: var(--human); font-weight: 700; }

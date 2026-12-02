@@ -45,7 +45,11 @@ function b64ToF32(b64) {
   return new Float32Array(bytes.buffer);
 }
 
-/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep}. */
+// Longest run kept as a replay, in stored numbers (steps x inputs): about
+// 1 MB of storage. No-time-limit runs can go on far longer than an episode.
+const MAX_TAPE = 200000;
+
+/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep, endless, assist}. */
 export function getRun(taskId) {
   const r = load().runs[taskId];
   if (!r) return null;
@@ -70,7 +74,8 @@ export function recordResult(taskId, run) {
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
   else s.bests[taskId].attempts = (prev.attempts ?? 0) + 1;
   if ((better || (!prev && !s.runs[taskId])) && tape?.length && nInputs) {
-    s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep };
+    if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, assist: !!r.assist };
+    else if (better) delete s.runs[taskId]; // too long to keep; don't leave an older, worse run as "your best"
   }
   save();
   return better;

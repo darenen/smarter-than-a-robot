@@ -223,6 +223,7 @@ const acrobotSwingup = {
 
 const cheetahRun = {
   domain: 'cheetah',
+  assist: true, // assisted control available (DmcEnv.setAssist)
   nSubSteps: 1,
   init(p, rng) {
     const m = p.model;
@@ -250,6 +251,7 @@ const cheetahRun = {
 function walker(moveSpeed) {
   return {
     domain: 'walker',
+    assist: true,
     nSubSteps: 10,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);
@@ -278,6 +280,7 @@ function walker(moveSpeed) {
 function hopper(hopping) {
   return {
     domain: 'hopper',
+    assist: true,
     nSubSteps: 4,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);

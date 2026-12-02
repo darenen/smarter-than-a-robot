@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { Physics } from '../src/core/physics.js';
 import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { Rng } from '../src/core/rng.js';
+import { DmcEnv, WINDOW } from '../src/envs/dmc/DmcEnv.js';
 
 const mj = await loadMujoco();
 const vectors = JSON.parse(fs.readFileSync(new URL('./testvectors/dmc.json', import.meta.url)));
@@ -79,5 +80,59 @@ for (const [key, vec] of Object.entries(vectors)) {
   for (let t = 0; t < 50; t++) { p.stepLegacy(task.nSubSteps); task.reward(p); }
   p.dispose();
 }
+// --- no-time-limit play and assisted controls (DmcEnv)
+{
+  const check = (name, ok, detail = '') => {
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : `: ${detail}`}`);
+    if (!ok) failures++;
+  };
+  const task = DMC_TASKS.find((t) => t.id === 'walker-walk');
+  const p = Physics.fromXml(mj, fs.readFileSync(new URL('../public/models/dmc/walker.xml', import.meta.url), 'utf8'));
+  const env = new DmcEnv(p, task);
+  const rng = new Rng(5);
+  const inputs = Array.from({ length: 3000 }, () => Array.from({ length: 6 }, () => [-1, 0, 1][Math.floor(rng.uniform(0, 3))]));
+  const play = ({ assist = false, endless = false, steps = 1000, goal = null }) => {
+    env.setAssist(assist);
+    env.setEndless(endless, endless ? steps : undefined);
+    env.goal = goal;
+    env.reset(11);
+    const rewards = [];
+    while (!env.done) rewards.push(env.step(inputs[env.t % inputs.length]));
+    const out = { rewards, score: env.score, t: env.t, ret: env.ret };
+    env.setAssist(false); env.setEndless(false); env.goal = null;
+    return out;
+  };
+  // endless: score = best WINDOW-step stretch
+  const long = play({ endless: true, steps: 3000 });
+  let best = 0;
+  for (let i = 0; i < long.rewards.length; i++) {
+    const s = long.rewards.slice(Math.max(0, i - WINDOW + 1), i + 1).reduce((a, b) => a + b, 0);
+    best = Math.max(best, s);
+  }
+  check('endless score is the best 1000-step stretch', Math.abs(long.score - best) < 1e-6, `${long.score} vs ${best}`);
+  check('endless runs past 1000 steps', long.t === 3000);
+  // the same inputs without endless give the normal return over the first 1000 steps
+  const timed = play({});
+  check('timed play still ends at 1000 steps', timed.t === 1000 && Math.abs(timed.score - long.rewards.slice(0, 1000).reduce((a, b) => a + b, 0)) < 1e-6);
+  // goal: the run ends on the step the best stretch passes it
+  const goal = long.score / 2;
+  const g = play({ endless: true, steps: 3000, goal });
+  check('endless run stops once it beats the goal', g.score > goal && g.t < 3000 && play({ endless: true, steps: g.t - 1 }).score <= goal);
+  // assisted control: deterministic (replays work), and different from raw
+  const a1 = play({ assist: true }), a2 = play({ assist: true });
+  check('assisted runs are deterministic', a1.ret === a2.ret && a1.rewards.length === 1000);
+  check('assisted control differs from raw', Math.abs(a1.ret - timed.ret) > 1e-6);
+  // a walker that is already up stays up when you press nothing
+  env.setAssist(true);
+  env.reset(1);
+  p.resetData();
+  p.forward();
+  for (let i = 0; i < 1000; i++) env.step(new Array(6).fill(0));
+  check('assisted walker holds its standing pose', p.xpos('torso')[2] > 1.2, `torso at ${p.xpos('torso')[2].toFixed(2)} m`);
+  env.setAssist(false);
+  check('acrobot has no assisted mode', !DMC_TASKS.find((t) => t.id === 'acrobot-swingup').assist);
+  p.dispose();
+}
+
 console.log(failures ? `${failures} FAILURES` : 'all DMC reward checks passed');
 process.exit(failures ? 1 : 0);

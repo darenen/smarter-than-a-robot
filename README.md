@@ -21,19 +21,29 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000. Each round
-  pits you against a real checkpoint (algorithm + training steps): a published
-  one, or one of the SAC agents trained for this site.
-  DMC rounds: beat the robot's episode return. Meta-World rounds: solve the
-  task inside 500 steps. Clearing round 5 banks $25,000, and you can walk away
-  before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch the
-  Meta-World expert first) and **Second Chance** (retry a lost round).
+- **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000, all on
+  the DMC bodies (walker, hopper, cheetah, acrobot, humanoid), where every
+  joint is on your keys. Each round pits you against a real checkpoint
+  (algorithm + training steps): a published one, or one of the SAC agents
+  trained for this site, and you must beat its episode return. The robots get
+  stronger as you climb. There's no time limit: your score is your best 1,000
+  steps in a row (the length of the robot's episode), and the round ends once
+  that beats the robot. Choose **Raw** controls (keys push the motors, like the
+  robots' actions) or **Assisted** (keys move each joint's target angle and a
+  controller holds it; where holding a pose alone would score, assisted play
+  faces a stronger robot). Clearing round 5 banks $25,000, and you can walk away
+  before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch a
+  trained robot play the round first) and **Second Chance** (retry a lost
+  round). Meta-World tasks are in the arcade and the daily challenge.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
   share (score vs the robot, tries, a score bar).
 - **Arcade:** all 38 benchmarks, with a tab for each suite (DeepMind Control,
-  Meta-World) and the tasks grouped by what the robot has to do. Pick any algorithm and slide its training
+  Meta-World) and the tasks grouped by what the robot has to do. DeepMind
+  Control tasks have no time limit (best 1,000 steps in a row), and the walker,
+  hopper and cheetah can be played Raw or Assisted, with separate bests and
+  replays. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
@@ -128,8 +138,17 @@ way a keyboard player would (each axis off, held, or held with Shift, and
 
 ```bash
 node tools/sim_human.mjs --speed 0.5 push-v3   # Meta-World scripted expert
-node tools/sim_human_dmc.mjs reacher-hard      # DMC, with the SAC robots
+node tools/sim_human_dmc.mjs walker-walk       # DMC, with the SAC robots
+node tools/sim_simple_dmc.mjs hopper-stand     # DMC, simple strategies (held keys, pumping)
 ```
+
+`sim_simple_dmc.mjs` covers the tasks whose robots can't be played through
+keys (acrobot's SAC never learns it; the humanoid uses five combined inputs).
+
+For assisted play, `node tools/sim_assist.mjs` measures what pressing nothing
+scores with assist on (and over long no-time-limit runs). Those maxima are
+`ASSIST_IDLE_MAX` in `src/game/show.js`, and every assisted target must beat
+them; `npm test` checks this.
 
 ## Regenerating models, test vectors and baselines
 

@@ -1,6 +1,6 @@
 // Unit checks for the game logic that has no physics in it: the daily
 // schedule and share line, saved bests and replays, touch button names, key
-// bindings and the arcade's task groups.
+// bindings, the arcade's task groups and the game show's rounds.
 //   node tools/test_game.mjs
 import { daily, dateKey, prevKey, shareText, EPOCH } from '../src/game/daily.js';
 import { rockerKeys, spoken } from '../src/ui/touch.js';
@@ -8,6 +8,9 @@ import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
 import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
 import { SUITES, groupTasks } from '../src/game/arcade.js';
+import * as SHOW from '../src/game/show.js';
+import { info } from '../src/game/baselines.js';
+import fs from 'node:fs';
 
 // storage.js reads localStorage on first use: give it an in-memory one.
 const mem = new Map();
@@ -133,6 +136,32 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   }
   const extra = { id: 'new-task', suite: 'dmc', name: 'New' };
   check('unlisted task lands in "More"', groupTasks('dmc', [...all, extra]).at(-1).tasks[0] === extra);
+}
+
+// --- game show: locomotion only, every target needs real play
+{
+  const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
+  const LOCO = ['walker', 'hopper', 'cheetah', 'acrobot', 'humanoid'];
+  check('show has 10 rounds', SHOW.ROUNDS.length === 10 && SHOW.LADDER.length === 10);
+  for (const [i, r] of [...SHOW.ROUNDS.map((r, i) => [`round ${i + 1}`, r]), ...SHOW.FINALS.map((r, i) => [`final ${i + 1}`, r])]) {
+    const task = DMC_TASKS.find((t) => t.id === r.task);
+    check(`${i} (${r.task}) is a locomotion task`, !!task && LOCO.includes(task.domain));
+    if (!task) continue;
+    if (r.method === 'sac-here') check(`${i} uses a real trained-here checkpoint`, !!policies[r.task]?.some((c) => c.step === r.step));
+    const tgt = SHOW.target(r, 'dmc', policies).value;
+    const floor = Math.max(info(r.task).idleMax ?? 0, info(r.task).random ?? 0);
+    check(`${i} target ${tgt} beats doing nothing (${floor.toFixed(0)})`, tgt > floor);
+    check(`${i} marks interpolated scores`, !!r.interpolated === (r.method !== 'sac-here' && r.step % 100000 !== 0));
+    // assisted controls: the target must beat pressing nothing with assist on
+    if (task.assist) {
+      const a = SHOW.asPlayed(r, true);
+      const at = SHOW.target(a, 'dmc', policies).value;
+      const idle = SHOW.ASSIST_IDLE_MAX[r.task];
+      check(`${i} assisted target ${at} beats assisted do-nothing (${idle})`, idle !== undefined && at > idle);
+      check(`${i} assisted opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
+    } else check(`${i} has no assisted opponent (no assisted mode)`, !r.assist);
+  }
+  check('grades climb', SHOW.ROUNDS.every((r, i) => i === 0 || r.grade >= SHOW.ROUNDS[i - 1].grade));
 }
 
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');

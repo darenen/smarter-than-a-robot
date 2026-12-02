@@ -39,24 +39,29 @@ const controlsOf = (task) => (task.suite === 'metaworld' ? MW_CONTROLS : task.co
 const suiteName = (s) => (s === 'dmc' ? 'DeepMind Control' : 'Meta-World');
 const defaultSpeed = (task) => (task.suite === 'metaworld' ? 0.5 : 1);
 
-// Raw vs assisted controls (DmcEnv.setAssist). Assisted results are kept apart
-// from raw ones: their own personal bests and replays.
+// Control levels for the legged bodies (DmcEnv.setLevel). Easy and medium
+// results are kept apart from hard ones: their own personal bests and replays.
 const assistable = (task) => task.assist === true;
-const resultKey = (task, assist) => (assist && assistable(task) ? `${task.id}+assist` : task.id);
+const LEVELS = ['easy', 'medium', 'hard'];
+const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const levelOf = (task, level) => (assistable(task) && (level === 'easy' || level === 'medium') ? level : 'hard');
+const resultKey = (task, level) => (levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
+const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'medium');
 const CTRL_NOTE = {
-  raw: 'Raw: each key pushes a motor directly, the same torques the robots control. Let go and the joint goes limp.',
-  assist: 'Assisted: each key moves its joint toward a new angle, and the joint holds that angle when you let go. Same task and scoring, far less flailing.',
+  easy: 'Easy: hold a key and its joint swings that way; let go and it springs back straight. The body also helps keep itself upright, so you can think about stepping.',
+  medium: 'Medium: hold a key and its joint swings that way (Shift: only a little); let go and it springs back straight. Balancing is up to you.',
+  hard: 'Hard: each key pushes a motor directly, the same controls the robots learn with. Let go and the joint goes limp.',
 };
-const ctrlModeHTML = (assist) => `<div class="field"><label>Controls</label><div class="seg" id="ctrlmode"><button data-ctrl="raw" class="${assist ? '' : 'on'}" aria-pressed="${!assist}">Raw</button><button data-ctrl="assist" class="${assist ? 'on' : ''}" aria-pressed="${assist}">Assisted</button></div></div>
-  <p class="small muted" id="ctrlnote">${CTRL_NOTE[assist ? 'assist' : 'raw']}</p>`;
-/** Wire the Raw/Assisted switch; remembers the choice. */
+const ctrlModeHTML = (level) => `<div class="field"><label>Difficulty</label><div class="seg" id="ctrlmode">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
+  <p class="small muted" id="ctrlnote">${CTRL_NOTE[level]}</p>`;
+/** Wire the Easy / Medium / Hard switch; remembers the choice. */
 function wireCtrlMode(onChange) {
-  $app.querySelectorAll('[data-ctrl]').forEach((b) => b.addEventListener('click', () => {
-    const assist = b.dataset.ctrl === 'assist';
-    S.setSetting('assist', assist);
-    $app.querySelectorAll('[data-ctrl]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    $app.querySelector('#ctrlnote').textContent = CTRL_NOTE[b.dataset.ctrl];
-    onChange?.(assist);
+  $app.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => {
+    const level = b.dataset.level;
+    S.setSetting('level', level);
+    $app.querySelectorAll('[data-level]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    $app.querySelector('#ctrlnote').textContent = CTRL_NOTE[level];
+    onChange?.(level);
   }));
 }
 const tipHTML = (id) => (tipFor(id) ? `<p class="tip"><b>Tip</b> ${esc(tipFor(id))}</p>` : '');
@@ -354,15 +359,15 @@ function titleScreen() {
 // ---------------------------------------------------------------------------
 // Arcade: one tab per benchmark suite, tasks grouped inside each tab.
 function arcadeCard(t) {
-  const assistedOnly = !S.getBest(t.id) && S.getBest(`${t.id}+assist`);
-  const mine = S.getBest(t.id) ?? S.getBest(`${t.id}+assist`);
+  const lv = ['hard', 'medium', 'easy'].find((l) => S.getBest(resultKey(t, l)));
+  const mine = lv ? S.getBest(resultKey(t, lv)) : null;
   const best = B.best(t.id);
   const ex = B.expert(t.id);
   let bot = '';
   if (t.suite === 'dmc') bot = best ? `Best robot <span class="bot">${Math.round(best.value)}</span>` : `Random <span class="bot">${Math.round(B.randomScore(t.id))}</span>`;
   else bot = ex ? `Expert <span class="bot">${ex.medianSteps} steps</span>` : '';
   let you = '<span class="muted">not played</span>';
-  if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>${assistedOnly ? ' <span class="muted">(assisted)</span>' : ''}` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
+  if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>${lv && lv !== 'hard' ? ` <span class="muted">(${lv})</span>` : ''}` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
   return `<a class="card${mine ? ' played' : ''}" href="#/task/${encodeURIComponent(t.id)}">
     <div class="meta">${pips(t.difficulty)}${mine ? '<span class="tick" aria-label="played">✓</span>' : ''}</div>
     <h3>${esc(t.name)}</h3>
@@ -449,10 +454,10 @@ function taskScreen(id) {
   if (!methods.includes(method)) method = methods[0];
   let step = Math.min(S.getSetting('step', 100000), method ? B.maxStep(id, method) : 0);
   let speed = S.getSetting(`speed:${task.suite}`, defaultSpeed(task));
-  let assist = assistable(task) && S.getSetting('assist', false);
-  const mine = S.getBest(resultKey(task, assist));
+  let level = levelOf(task, savedLevel());
+  const mine = S.getBest(resultKey(task, level));
   const ex = B.expert(id);
-  const bestLine = (b) => (b ? `Your best${assist ? ' (assisted)' : ''}: <span class="you">${task.suite === 'dmc' ? Math.round(b.score) : b.success ? `solved in ${b.successStep} steps` : 'not solved yet'}</span> (${b.attempts} ${b.attempts === 1 ? 'try' : 'tries'})` : '');
+  const bestLine = (b) => (b ? `Your best${assistable(task) ? ` on ${level}` : ''}: <span class="you">${task.suite === 'dmc' ? Math.round(b.score) : b.success ? `solved in ${b.successStep} steps` : 'not solved yet'}</span> (${b.attempts} ${b.attempts === 1 ? 'try' : 'tries'})` : '');
 
   const robotLine = () => {
     if (!method) return `<p>No published RL curves for this task. Random policy scores <span class="bot">${Math.round(B.randomScore(id))}</span>.</p>`;
@@ -488,11 +493,11 @@ function taskScreen(id) {
         <div class="panel">
           <div class="field"><label>Speed</label><div class="seg" id="speed">${[0.25, 0.5, 1].map((s) => `<button data-speed="${s}" class="${s === speed ? 'on' : ''}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}</div></div>
           <p class="small muted">Speed only changes how fast time passes for you. The benchmark is identical either way, and scores are counted in control steps.</p>
-          ${assistable(task) ? ctrlModeHTML(assist) : ''}
+          ${assistable(task) ? ctrlModeHTML(level) : ''}
           ${task.suite === 'metaworld' ? `<div class="field"><label>Mode</label><div class="seg" id="mode"><button data-mode="timed" class="on" aria-pressed="true">Timed</button><button data-mode="practice" aria-pressed="false">Practice</button></div></div>
           <p class="small muted" id="modenote">${MODE_NOTE.timed}</p>` : ''}
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
-          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}<button class="btn ghost" id="replay" ${S.getRun(resultKey(task, assist)) ? '' : 'hidden'}>Watch your best run</button></div>
+          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}<button class="btn ghost" id="replay" ${S.getRun(resultKey(task, level)) ? '' : 'hidden'}>Watch your best run</button></div>
         </div>
         ${task.suite === 'dmc' && POLICIES[id] ? `<div class="panel"><h3>Watch a robot learn</h3>
           <p class="small muted">SAC agents trained for this site on the same benchmark (stable-baselines3, CPU). Pick how much practice it gets, then watch it play live in your browser.</p>
@@ -532,24 +537,24 @@ function taskScreen(id) {
     $app.querySelector('#modenote').textContent = MODE_NOTE[b.dataset.mode];
     $app.querySelector('#play').textContent = practice ? 'Start practice' : 'Play';
   }));
-  wireCtrlMode((on) => {
-    assist = on;
-    $app.querySelector('#mybest').innerHTML = bestLine(S.getBest(resultKey(task, assist)));
-    $app.querySelector('#replay').hidden = !S.getRun(resultKey(task, assist));
+  wireCtrlMode((l) => {
+    level = levelOf(task, l);
+    $app.querySelector('#mybest').innerHTML = bestLine(S.getBest(resultKey(task, level)));
+    $app.querySelector('#replay').hidden = !S.getRun(resultKey(task, level));
   });
-  $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), assist)));
+  $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), level)));
   $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
     const st = +$app.querySelector('#ck').value;
     const env = await getEnv(id);
     env.policy = await loadPolicy(id, st);
     const r = await playEpisode({ task, speed: 1, autopilot: true, title: `${task.name} · SAC @ ${B.fmtSteps(st)}` });
-    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent(), assist) }] });
+    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent(), level) }] });
     else taskScreen(id);
   });
   $app.querySelector('#replay')?.addEventListener('click', async () => {
-    const run = S.getRun(resultKey(task, assist));
+    const run = S.getRun(resultKey(task, level));
     if (!run) return;
-    const r = await playEpisode({ task, speed: run.speed ?? defaultSpeed(task), replay: { actions: run.actions, n: run.n, endless: run.endless, assist: run.assist }, seed: run.seed, title: `${task.name} · your best run` });
+    const r = await playEpisode({ task, speed: run.speed ?? defaultSpeed(task), replay: { actions: run.actions, n: run.n, endless: run.endless, level: run.level }, seed: run.seed, title: `${task.name} · your best run` });
     const same = !r || (task.suite === 'dmc' ? Math.abs(r.score - run.score) < 1e-6 : r.success === run.success && r.successStep === run.successStep);
     if (same) return taskScreen(id);
     setScreen(`<div class="modal"><div class="sheet"><h2>The replay came out different</h2>
@@ -568,17 +573,17 @@ function episodeSeconds(task) {
   return Math.round(dt * task.horizon);
 }
 
-async function arcadePlay(task, speed, opponent, assist = false) {
+async function arcadePlay(task, speed, opponent, level = 'hard') {
   stopAttract();
-  assist = assist && assistable(task);
+  level = levelOf(task, level);
   // DMC: no time limit (best 1000 steps in a row); Meta-World keeps its 500-step benchmark
-  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc', assist });
+  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc', level });
   if (!r) return taskScreen(task.id);
-  const pb = S.recordResult(resultKey(task, assist), r);
+  const pb = S.recordResult(resultKey(task, level), r);
   showResult({
     task, r, opponent, pb,
     buttons: [
-      { label: 'Play again', primary: true, on: () => arcadePlay(task, speed, opponent, assist) },
+      { label: 'Play again', primary: true, on: () => arcadePlay(task, speed, opponent, level) },
       { label: 'Back to benchmark', on: () => taskScreen(task.id) },
       { label: 'All benchmarks', on: () => goArcade(task.suite) },
     ],
@@ -615,16 +620,16 @@ const fmtDist = (d, unit) => (unit === 'rad' ? `${((Math.max(0, d) * 180) / Math
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, assist = false }) {
-  // `replay` = {actions: Float32Array, n, endless, assist}: play back recorded inputs (your best run)
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard' }) {
+  // `replay` = {actions: Float32Array, n, endless, level}: play back recorded inputs (your best run)
   // `practice` (Meta-World): no step limit, distance readout, nothing recorded
   // `endless` (DMC): no time limit; the score is your best WINDOW steps in a
   //   row, and the run ends once that beats the target (or when you end it)
-  // `assist` (DMC legged bodies): keys move joint targets, see DmcEnv.setAssist
+  // `level` (DMC legged bodies): 'easy' | 'medium' | 'hard', see DmcEnv.setLevel
   if (replay) {
     autopilot = true;
     endless = !!replay.endless;
-    assist = !!replay.assist;
+    level = replay.level ?? 'hard';
   }
   stopAttract();
   input.enabled = true;
@@ -643,7 +648,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const goalValue = target ?? opponent?.value ?? null;
   endless = endless && env.suite === 'dmc';
   env.setPractice?.(practice);
-  env.setAssist?.(assist);
+  env.setLevel?.(level);
   env.setEndless?.(endless, replay ? replay.actions.length / replay.n : Infinity);
   if (env.suite === 'dmc') env.goal = endless && !replay ? goalValue : null;
   env.reset(seed);
@@ -661,7 +666,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? '<span class="you small">ASSISTED CONTROLS</span>' : ''}</div>
+      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
       <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${noLimit ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${noLimit ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
@@ -773,7 +778,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       unTouch?.();
       r3.insetLayout = null;
       env.setPractice?.(false);
-      env.setAssist?.(false);
+      env.setLevel?.('hard');
       env.setEndless?.(false);
       if (env.suite === 'dmc') env.goal = null;
       input.setRemap(null);
@@ -801,7 +806,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
           <button class="btn" id="resume">Resume</button>${canEnd ? '<button class="btn ghost" id="end">End</button>' : ''}${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
         overlay.querySelector('#end')?.addEventListener('click', () => { overlay.innerHTML = ''; paused = false; env.finish(); runner.finish(); });
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, assist }).then(resolve); });
+        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level }).then(resolve); });
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
         asDialog(overlay.querySelector('.modal'));
         overlay.querySelector('#resume').focus();
@@ -828,7 +833,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         }
         setTimeout(() => {
           stopRunner();
-          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, assist: !!e.assist, tape: run.tape, nInputs: env.nInputs });
+          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs });
         }, (isMw && e.success) || beat ? 1300 : 500);
       },
     }));
@@ -908,7 +913,7 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
   else if (!r.autopilot && v.win === false) sfx.lose();
   setScreen(`<div class="modal"><div class="sheet">
     ${header}
-    <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${r.assist ? '<span class="badge assisted">Assisted controls</span>' : ''}</span>${pb && !r.autopilot ? '<span class="badge" style="background:var(--gold);color:#1b1300">New personal best</span>' : ''}</div>
+    <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${r.level && r.level !== 'hard' ? `<span class="badge assisted">${LEVEL_NAME[r.level]} controls</span>` : ''}</span>${pb && !r.autopilot ? '<span class="badge" style="background:var(--gold);color:#1b1300">New personal best</span>' : ''}</div>
     ${title}
     ${r.autopilot ? '' : `<div class="versus">
       <div class="side"><div class="who you">You</div><div class="big-number you">${yours}</div>${isMw ? `<div class="small muted">${r.steps} steps used</div>` : `<div class="small muted">${r.endless ? `best ${WINDOW.toLocaleString('en-US')} steps in a row` : 'out of 1000'}</div>`}</div>
@@ -1070,17 +1075,17 @@ function showIntro() {
   setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
     <div class="round-card">
       <h2>Are you smarter than a robot?</h2>
-      <p>Ten rounds of the hardest thing in robot learning: making a body move. Walker, hopper, cheetah, acrobot and humanoid, every joint on your keys. Each round pits you against a real reinforcement-learning agent at a real checkpoint (algorithm plus training steps), and the robots get stronger as you climb.</p>
+      <p>Ten rounds of the hardest thing in robot learning: making a body move. Walker, cheetah, acrobot and humanoid, every joint on your keys. Each round pits you against a real reinforcement-learning agent at a real checkpoint (algorithm plus training steps), and the robots get stronger as you climb.</p>
       <div class="panel"><h3>Rules</h3><ul class="prose small">
         <li>Score more than the robot. Scores are DeepMind Control returns, out of 1000.</li>
         <li><b>No time limit:</b> your score is your best ${WINDOW.toLocaleString('en-US')} steps in a row (the length of the robot's episode). Beat the robot and the round ends; press <kbd>Esc</kbd> to end it yourself.</li>
-        <li><b>Raw</b> controls push the motors directly, like the robots. <b>Assisted</b> controls hold each joint where you leave it; where that alone would score, you face a stronger robot.</li>
+        <li>Pick a difficulty for the walker and cheetah. <b>Hard</b> pushes the motors directly, like the robots. On <b>Medium</b> a held key swings its joint and letting go springs it back straight; <b>Easy</b> also helps the body stay upright. Where an easier level would let you win by standing still, you face a stronger robot.</li>
         <li>Clear round 5 and <b>${SHOW.money(SHOW.LADDER[SHOW.SAFE_AFTER])}</b> is banked. Lose a round and you leave with what's banked.</li>
         <li>You can walk away with your winnings before any round.</li>
         <li>Three lifelines, one use each: <b>Slow-Mo</b>, <b>Peek</b> (watch a trained robot play the round first) and <b>Second Chance</b>.</li>
         <li>Clear all ten and pick your final against the strongest robots on the board, for ${SHOW.money(SHOW.FINAL_PRIZE)}.</li>
       </ul></div>
-      ${ctrlModeHTML(S.getSetting('assist', false))}
+      ${ctrlModeHTML(savedLevel())}
       ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
       <div class="row"><button class="btn big" id="start">Start the show</button><span class="muted small">Played ${st.played} · won ${st.wins} · best ${SHOW.money(st.bestWinnings)}</span></div>
     </div>
@@ -1088,7 +1093,7 @@ function showIntro() {
   </div></section>`);
   show = null;
   wireCtrlMode();
-  $app.querySelector('#start').addEventListener('click', () => { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; roundIntro(); });
+  $app.querySelector('#start').addEventListener('click', () => { show = { ...SHOW.newShow(), level: savedLevel() }; roundIntro(); });
 }
 
 function roundIntro() {
@@ -1096,8 +1101,9 @@ function roundIntro() {
   const isFinal = show.round === 10;
   if (isFinal && !show.finalChoice) return finalChooser();
   const task = taskById((isFinal ? show.finalChoice : SHOW.ROUNDS[show.round]).task);
-  const assistOn = !!show.assist && assistable(task);
-  const round = SHOW.asPlayed(isFinal ? show.finalChoice : SHOW.ROUNDS[show.round], assistOn);
+  const level = levelOf(task, show.level);
+  const base = isFinal ? show.finalChoice : SHOW.ROUNDS[show.round];
+  const round = SHOW.asPlayed(base, level);
   const tgt = SHOW.target(round, task.suite, POLICIES);
   const prize = isFinal ? SHOW.FINAL_PRIZE : SHOW.LADDER[show.round];
   const slowArmed = show.slowArmed;
@@ -1120,7 +1126,7 @@ function roundIntro() {
       <p class="muted" style="margin:0">${esc(task.blurb)}${round.hook ? ` <i>${esc(round.hook)}</i>` : ''}</p>
       ${tipHTML(task.id)}
       <div class="opponent"><div class="face" aria-hidden="true"></div><div><div class="small muted">YOUR OPPONENT</div><div>${oppLine}</div><div class="small" style="margin-top:4px">To win: ${winLine}</div></div></div>
-      <p class="small" style="margin:0">Controls: <b>${assistOn ? 'Assisted' : 'Raw'}</b>${show.assist && !assistOn ? ' <span class="muted">(this body has no assisted mode)</span>' : ''}${assistOn && (isFinal ? show.finalChoice : SHOW.ROUNDS[show.round]).assist ? ' <span class="muted">(a stronger robot than in Raw: holding a pose alone would score here)</span>' : ''}</p>
+      <p class="small" style="margin:0">Difficulty: <b>${LEVEL_NAME[level]}</b>${level !== show.level ? ' <span class="muted">(this body only has hard controls)</span>' : ''}${base[level] ? ' <span class="muted">(a stronger robot than on Hard: standing still would win against that one)</span>' : ''}</p>
       ${controlsPanel(task)}
       <div><div class="small muted" style="margin-bottom:6px">LIFELINES</div><div class="lifelines">${ll('slowmo')}${ll('peek')}${ll('retry')}</div></div>
       <div class="row">
@@ -1143,10 +1149,10 @@ function roundIntro() {
     roundIntro();
   });
   $app.querySelector('#walk')?.addEventListener('click', () => endShow({ walked: true }));
-  $app.querySelector('#go').addEventListener('click', () => playRound(round, task, tgt, assistOn));
+  $app.querySelector('#go').addEventListener('click', () => playRound(round, task, tgt, level));
 }
 
-async function playRound(round, task, tgt, assist = false) {
+async function playRound(round, task, tgt, level = 'hard') {
   let speed = defaultSpeed(task);
   if (show.slowArmed) {
     speed /= 2;
@@ -1154,9 +1160,9 @@ async function playRound(round, task, tgt, assist = false) {
     show.slowArmed = false;
   }
   const opponent = { method: round.method, step: round.step, value: task.suite === 'dmc' ? tgt.value : tgt.rate };
-  const r = await playEpisode({ task, speed, opponent, title: task.name, target: task.suite === 'dmc' ? tgt.value : null, endless: true, assist });
+  const r = await playEpisode({ task, speed, opponent, title: task.name, target: task.suite === 'dmc' ? tgt.value : null, endless: true, level });
   if (!r) return roundIntro();
-  S.recordResult(resultKey(task, assist), r);
+  S.recordResult(resultKey(task, level), r);
   const win = task.suite === 'dmc' ? r.score > tgt.value : r.success;
   const isFinal = show.round === 10;
   show.history.push({ task: task.id, win, score: r.score, success: r.success });
@@ -1176,7 +1182,7 @@ async function playRound(round, task, tgt, assist = false) {
       header: `<div class="eyebrow">${canRetry ? 'YOU STILL HAVE YOUR SECOND CHANCE' : 'NO LIFELINES LEFT FOR THIS'}</div>`,
       buttons: canRetry
         ? [
-            { label: 'Use Second Chance', primary: true, on: () => { show.lifelines.retry = false; playRound(round, task, tgt, assist); } },
+            { label: 'Use Second Chance', primary: true, on: () => { show.lifelines.retry = false; playRound(round, task, tgt, level); } },
             { label: `Leave with ${SHOW.money(safeAmount())}`, on: () => endShow({ lost: true }) },
           ]
         : [{ label: 'Continue', primary: true, on: () => endShow({ lost: true }) }],
@@ -1188,7 +1194,7 @@ function finalChooser() {
   startAttract();
   const cards = SHOW.FINALS.map((raw, i) => {
     const t = taskById(raw.task);
-    const f = SHOW.asPlayed(raw, !!show.assist && assistable(t));
+    const f = SHOW.asPlayed(raw, levelOf(t, show.level));
     const tgt = SHOW.target(f, t.suite, POLICIES);
     const stat = t.suite === 'dmc' ? `beat <b class="bot">${Math.round(tgt.value)}</b>` : `robot success <b class="bot">${Math.round(tgt.rate * 100)}%</b>`;
     return `<button class="card" data-final="${i}"><div class="meta"><span class="badge ${t.suite}">${t.suite === 'dmc' ? 'DMC' : 'Meta-World'}</span>${pips(t.difficulty)}</div>
@@ -1224,7 +1230,7 @@ function endShow({ walked = false, lost = false, champion = false }) {
   setScreen(`${topbar('show')}<section class="screen"><div class="wrap" style="max-width:760px">${body}
     <div class="row" style="margin-top:20px"><button class="btn big" id="again">Play again</button><a class="btn ghost" href="#/arcade">Practice in the arcade</a></div></div></section>`);
   show = null;
-  $app.querySelector('#again').addEventListener('click', () => { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; roundIntro(); });
+  $app.querySelector('#again').addEventListener('click', () => { show = { ...SHOW.newShow(), level: savedLevel() }; roundIntro(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -1261,7 +1267,7 @@ if (import.meta.env?.DEV) {
     get runner() { return runner; },
     get renderer() { return renderer; },
     /** jump straight to a show round (10 = final) */
-    round(i) { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; show.round = i; if (i === 10) finalChooser(); else roundIntro(); },
+    round(i) { show = { ...SHOW.newShow(), level: savedLevel() }; show.round = i; if (i === 10) finalChooser(); else roundIntro(); },
   };
 }
 // The policy index is tiny; wait for it so pages know which robots exist.

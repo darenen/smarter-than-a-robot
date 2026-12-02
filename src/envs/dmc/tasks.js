@@ -221,9 +221,14 @@ const acrobotSwingup = {
   controls: [ctl('Elbow torque', ['ArrowRight', 'KeyD'], ['ArrowLeft', 'KeyA'], 'lx', true)],
 };
 
+// `assist: true`: easy and medium controls are offered (DmcEnv.setLevel).
+// `balance` (easy only): per joint index, gains on [torso pitch, pitch rate,
+// centre of mass ahead of `foot`, forward speed] added to its target angle.
+// Tuned in tools/sim_levels.mjs: enough to stop a tip, not enough to walk.
 const cheetahRun = {
   domain: 'cheetah',
-  assist: true, // assisted control available (DmcEnv.setAssist)
+  assist: true,
+  balance: { gains: { 0: [1, 0.3] } },
   nSubSteps: 1,
   init(p, rng) {
     const m = p.model;
@@ -252,6 +257,7 @@ function walker(moveSpeed) {
   return {
     domain: 'walker',
     assist: true,
+    balance: { gains: { 0: [-1, -0.3], 3: [-1, -0.3] } },
     nSubSteps: 10,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);
@@ -281,6 +287,10 @@ function hopper(hopping) {
   return {
     domain: 'hopper',
     assist: true,
+    balance: {
+      foot: 'foot',
+      gains: { 0: [0.54, 0.23, 1.47, -0.6], 1: [-1.88, 0.09, -1.18, 0], 2: [0, 0.18, 0, 0], 3: [1.47, 0.49, 3.98, -0.08] },
+    },
     nSubSteps: 4,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);

@@ -80,7 +80,7 @@ for (const [key, vec] of Object.entries(vectors)) {
   for (let t = 0; t < 50; t++) { p.stepLegacy(task.nSubSteps); task.reward(p); }
   p.dispose();
 }
-// --- no-time-limit play and assisted controls (DmcEnv)
+// --- no-time-limit play and control levels (DmcEnv)
 {
   const check = (name, ok, detail = '') => {
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : `: ${detail}`}`);
@@ -91,15 +91,15 @@ for (const [key, vec] of Object.entries(vectors)) {
   const env = new DmcEnv(p, task);
   const rng = new Rng(5);
   const inputs = Array.from({ length: 3000 }, () => Array.from({ length: 6 }, () => [-1, 0, 1][Math.floor(rng.uniform(0, 3))]));
-  const play = ({ assist = false, endless = false, steps = 1000, goal = null }) => {
-    env.setAssist(assist);
+  const play = ({ level = 'hard', endless = false, steps = 1000, goal = null }) => {
+    env.setLevel(level);
     env.setEndless(endless, endless ? steps : undefined);
     env.goal = goal;
     env.reset(11);
     const rewards = [];
     while (!env.done) rewards.push(env.step(inputs[env.t % inputs.length]));
     const out = { rewards, score: env.score, t: env.t, ret: env.ret };
-    env.setAssist(false); env.setEndless(false); env.goal = null;
+    env.setLevel('hard'); env.setEndless(false); env.goal = null;
     return out;
   };
   // endless: score = best WINDOW-step stretch
@@ -118,19 +118,53 @@ for (const [key, vec] of Object.entries(vectors)) {
   const goal = long.score / 2;
   const g = play({ endless: true, steps: 3000, goal });
   check('endless run stops once it beats the goal', g.score > goal && g.t < 3000 && play({ endless: true, steps: g.t - 1 }).score <= goal);
-  // assisted control: deterministic (replays work), and different from raw
-  const a1 = play({ assist: true }), a2 = play({ assist: true });
-  check('assisted runs are deterministic', a1.ret === a2.ret && a1.rewards.length === 1000);
-  check('assisted control differs from raw', Math.abs(a1.ret - timed.ret) > 1e-6);
+  // easy and medium: deterministic (replays work), and unlike each other and hard
+  const m1 = play({ level: 'medium' }), m2 = play({ level: 'medium' });
+  const e1 = play({ level: 'easy' }), e2 = play({ level: 'easy' });
+  check('medium and easy runs are deterministic', m1.ret === m2.ret && e1.ret === e2.ret && m1.rewards.length === 1000);
+  check('hard, medium and easy all play differently', new Set([timed.ret, m1.ret, e1.ret]).size === 3);
+  // from the standing pose, with keys given per step
+  const fromStanding = (level, keysAt, steps, kick = 0) => {
+    env.setLevel(level);
+    env.reset(1);
+    p.resetData();
+    p.data.qvel[p.dofAdr('rooty')] = kick;
+    p.forward();
+    for (let i = 0; i < steps; i++) env.step(keysAt(i));
+  };
+  const knee = () => p.qpos('right_knee');
+  // a held key swings its joint toward that end of its range, Shift about a
+  // third of the way; let go and it springs back straight
+  fromStanding('medium', () => [0, -1, 0, 0, 0, 0], 100);
+  const bent = knee();
+  check('medium: holding a key swings the joint (right knee bends)', bent < -2, `knee at ${bent.toFixed(2)} rad`);
+  fromStanding('medium', () => [0, -0.35, 0, 0, 0, 0], 100);
+  const part = knee();
+  check('medium: Shift swings it about a third of the way', part < -0.6 && part > -1.2, `knee at ${part.toFixed(2)} rad`);
+  fromStanding('medium', (i) => [0, i < 100 ? -1 : 0, 0, 0, 0, 0], 200);
+  check('medium: letting go springs it back straight', knee() > -0.2, `knee at ${knee().toFixed(2)} rad`);
   // a walker that is already up stays up when you press nothing
-  env.setAssist(true);
+  for (const level of ['medium', 'easy']) {
+    fromStanding(level, () => new Array(6).fill(0), 1000);
+    check(`${level}: a standing walker stays up`, p.xpos('torso')[2] > 1.2, `torso at ${p.xpos('torso')[2].toFixed(2)} m`);
+  }
+  // easy's balance: a tip that topples it on medium, it recovers from on easy
+  fromStanding('medium', () => new Array(6).fill(0), 1000, -1);
+  const tippedMedium = p.xpos('torso')[2];
+  fromStanding('easy', () => new Array(6).fill(0), 1000, -1);
+  check('easy: rights itself after a tip that topples it on medium', tippedMedium < 1 && p.xpos('torso')[2] > 1.2, `torso at ${tippedMedium.toFixed(2)} m (medium) vs ${p.xpos('torso')[2].toFixed(2)} m (easy)`);
+  // ... but a walker lying on the ground keeps still instead of flailing
+  env.setLevel('easy');
   env.reset(1);
-  p.resetData();
-  p.forward();
-  for (let i = 0; i < 1000; i++) env.step(new Array(6).fill(0));
-  check('assisted walker holds its standing pose', p.xpos('torso')[2] > 1.2, `torso at ${p.xpos('torso')[2].toFixed(2)} m`);
-  env.setAssist(false);
-  check('acrobot has no assisted mode', !DMC_TASKS.find((t) => t.id === 'acrobot-swingup').assist);
+  let flail = 0;
+  for (let i = 0; i < 1000; i++) {
+    const before = env.joints().map((j) => p.data.qpos[j.q]);
+    env.step(new Array(6).fill(0));
+    if (i >= 800) flail = Math.max(flail, ...env.joints().map((j, k) => Math.abs(p.data.qpos[j.q] - before[k]) / env.controlDt));
+  }
+  check('easy: a fallen walker lies still', p.xpos('torso')[2] < 0.6 && flail < 0.5, `torso at ${p.xpos('torso')[2].toFixed(2)} m, joints up to ${flail.toFixed(2)} rad/s`);
+  env.setLevel('hard');
+  check('acrobot has only hard controls', !DMC_TASKS.find((t) => t.id === 'acrobot-swingup').assist);
   p.dispose();
 }
 

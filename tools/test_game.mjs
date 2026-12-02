@@ -141,7 +141,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- game show: locomotion only, every target needs real play
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  const LOCO = ['walker', 'hopper', 'cheetah', 'acrobot', 'humanoid'];
+  const LOCO = ['walker', 'cheetah', 'acrobot', 'humanoid']; // the hopper is too hard to be fun
   check('show has 10 rounds', SHOW.ROUNDS.length === 10 && SHOW.LADDER.length === 10);
   for (const [i, r] of [...SHOW.ROUNDS.map((r, i) => [`round ${i + 1}`, r]), ...SHOW.FINALS.map((r, i) => [`final ${i + 1}`, r])]) {
     const task = DMC_TASKS.find((t) => t.id === r.task);
@@ -152,14 +152,20 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     const floor = Math.max(info(r.task).idleMax ?? 0, info(r.task).random ?? 0);
     check(`${i} target ${tgt} beats doing nothing (${floor.toFixed(0)})`, tgt > floor);
     check(`${i} marks interpolated scores`, !!r.interpolated === (r.method !== 'sac-here' && r.step % 100000 !== 0));
-    // assisted controls: the target must beat pressing nothing with assist on
-    if (task.assist) {
-      const a = SHOW.asPlayed(r, true);
+    // easy and medium controls: the target must beat pressing nothing at that
+    // level, and on walk/run rounds that need moving, standing still too
+    for (const level of ['medium', 'easy']) {
+      if (!task.assist) {
+        check(`${i} has no ${level} opponent (no ${level} controls)`, !r[level]);
+        continue;
+      }
+      const a = SHOW.asPlayed(r, level);
       const at = SHOW.target(a, 'dmc', policies).value;
-      const idle = SHOW.ASSIST_IDLE_MAX[r.task];
-      check(`${i} assisted target ${at} beats assisted do-nothing (${idle})`, idle !== undefined && at > idle);
-      check(`${i} assisted opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
-    } else check(`${i} has no assisted opponent (no assisted mode)`, !r.assist);
+      const idle = SHOW.IDLE_MAX[level][r.task];
+      check(`${i} ${level} target ${at} beats pressing nothing (${idle})`, idle !== undefined && at > idle);
+      if (r.move) check(`${i} ${level} target ${at} beats standing still (${SHOW.STILL[level][r.task]})`, at > SHOW.STILL[level][r.task]);
+      if (r[level]) check(`${i} ${level} opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
+    }
   }
   check('grades climb', SHOW.ROUNDS.every((r, i) => i === 0 || r.grade >= SHOW.ROUNDS[i - 1].grade));
 }

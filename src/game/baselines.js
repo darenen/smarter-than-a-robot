@@ -1,7 +1,7 @@
 // Robot reference data: published learning curves (mean over 3 seeds),
 // random-policy scores and Meta-World scripted-expert stats.
 
-import data from '../data/baselines.json';
+import data from '../data/baselines.json' with { type: 'json' };
 
 export const METHODS = {
   tdmpc2: { name: 'TD-MPC2', year: 2024, kind: 'model-based', blurb: 'Learns a world model and plans with it. Current state of the art on these suites.' },

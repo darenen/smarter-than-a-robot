@@ -17,11 +17,9 @@ import { tipFor } from './game/tips.js';
 import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 
 let POLICIES = {};
-const nearestCkpt = (taskId, step) => {
-  const list = POLICIES[taskId];
-  if (!list?.length) return null;
-  return list.reduce((a, b) => (Math.abs(b.step - step) < Math.abs(a.step - step) ? b : a));
-};
+
+/** The trained-here checkpoint with the highest score (for Peek). */
+const bestCkpt = (taskId) => POLICIES[taskId]?.reduce((a, b) => (b.eval_return > a.eval_return ? b : a)) ?? null;
 
 const $app = document.getElementById('app');
 const $stage = document.getElementById('stage');
@@ -1007,14 +1005,13 @@ function showIntro() {
   setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
     <div class="round-card">
       <h2>Are you smarter than a robot?</h2>
-      <p>Ten benchmarks stand between you and the final question. Each round pits you against a real reinforcement-learning agent at a real published checkpoint (algorithm plus training steps), using numbers from the TD-MPC2 results release.</p>
+      <p>Ten rounds of the hardest thing in robot learning: making a body move. Walker, hopper, cheetah, acrobot and humanoid, every joint on your keys. Each round pits you against a real reinforcement-learning agent at a real checkpoint (algorithm plus training steps), and the robots get stronger as you climb.</p>
       <div class="panel"><h3>Rules</h3><ul class="prose small">
-        <li><b>DeepMind Control rounds:</b> score more than the robot (episode return out of 1000).</li>
-        <li><b>Meta-World rounds:</b> solve the task within 500 steps. The robot's success rate is shown so you know what you're up against.</li>
+        <li>Score more than the robot. Scores are DeepMind Control episode returns, out of 1000.</li>
         <li>Clear round 5 and <b>${SHOW.money(SHOW.LADDER[SHOW.SAFE_AFTER])}</b> is banked. Lose a round and you leave with what's banked.</li>
         <li>You can walk away with your winnings before any round.</li>
-        <li>Three lifelines, one use each: <b>Slow-Mo</b>, <b>Peek</b> (watch the expert, Meta-World only) and <b>Second Chance</b>.</li>
-        <li>Clear all ten and pick your final: a robot trained for up to 1M steps, for ${SHOW.money(SHOW.FINAL_PRIZE)}.</li>
+        <li>Three lifelines, one use each: <b>Slow-Mo</b>, <b>Peek</b> (watch a trained robot play the round first) and <b>Second Chance</b>.</li>
+        <li>Clear all ten and pick your final against the strongest robots on the board, for ${SHOW.money(SHOW.FINAL_PRIZE)}.</li>
       </ul></div>
       ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
       <div class="row"><button class="btn big" id="start">Start the show</button><span class="muted small">Played ${st.played} · won ${st.wins} · best ${SHOW.money(st.bestWinnings)}</span></div>
@@ -1041,7 +1038,7 @@ function roundIntro() {
     + (round.interpolated ? ' <span class="muted">(Score interpolated between the published 0 and 100K checkpoints.)</span>' : '');
   const ll = (k) => {
     const L = SHOW.LIFELINES[k];
-    const peekOk = task.suite === 'metaworld' || !!POLICIES[task.id];
+    const peekOk = task.suite === 'metaworld' || (bestCkpt(task.id)?.eval_return ?? 0) > tgt.value;
     const usable = show.lifelines[k] && !(k === 'peek' && !peekOk) && k !== 'retry';
     return `<button class="lifeline ${k === 'slowmo' && slowArmed ? 'armed' : ''}" data-ll="${k}" ${usable ? '' : 'disabled'}><b>${L.name}</b><span>${show.lifelines[k] ? L.blurb : 'Used'}</span></button>`;
   };
@@ -1067,7 +1064,7 @@ function roundIntro() {
   $app.querySelector('[data-ll="peek"]')?.addEventListener('click', async () => {
     show.lifelines.peek = false;
     if (task.suite === 'dmc') {
-      const ck = nearestCkpt(task.id, round.step);
+      const ck = bestCkpt(task.id); // a robot that can actually do it, so there's something to learn from
       const env = await getEnv(task.id);
       env.policy = await loadPolicy(task.id, ck.step);
     }

@@ -92,7 +92,7 @@ check('when storage is full, replays go and bests stay', Object.keys(saved.runs)
 // --- touch button names
 const names = (controls) => controls.filter((c) => !c.toggle).flatMap((c) => spoken(c, rockerKeys(c)));
 const walker = DMC_TASKS.find((t) => t.id === 'walker-walk').controls;
-check('walker: "Right hip up" / "Right hip down"', eq(names(walker).slice(0, 2), ['Right hip up', 'Right hip down']), names(walker).join(', '));
+check('walker: "Right hip: forward" / "Right hip: back"', eq(names(walker).slice(0, 2), ['Right hip: forward', 'Right hip: back']), names(walker).join(', '));
 check('cartpole: left/right', eq(names(DMC_TASKS.find((t) => t.id === 'cartpole-swingup').controls), ['Push cart left', 'Push cart right']));
 check('Meta-World: up first, then down', eq(names(MW_CONTROLS).slice(-2), ['Up', 'Down']), names(MW_CONTROLS).join(', '));
 const humanoid = DMC_TASKS.find((t) => t.id === 'humanoid-stand').controls;

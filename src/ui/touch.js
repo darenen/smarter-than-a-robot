@@ -40,7 +40,7 @@ const WORD = { h: ['left', 'right'], v: ['up', 'down'] };
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /**
- * Spoken names for a control's two buttons, e.g. "Right hip up", "Cup left".
+ * Spoken names for a control's two buttons, e.g. "Right hip: forward", "Cup left".
  * Labels like "Cup left / right" name the negative key first; otherwise the
  * button's on-screen direction is used.
  */

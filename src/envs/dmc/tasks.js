@@ -244,12 +244,12 @@ const cheetahRun = {
     });
   },
   controls: [
-    ctl('Back thigh', ['KeyA'], ['KeyQ'], 'ly', true),
-    ctl('Back shin', ['KeyS'], ['KeyW'], 'lx'),
-    ctl('Back foot', ['KeyD'], ['KeyE'], 'lt'),
-    ctl('Front thigh', ['KeyJ'], ['KeyU'], 'ry', true),
-    ctl('Front shin', ['KeyK'], ['KeyI'], 'rx'),
-    ctl('Front foot', ['KeyL'], ['KeyO'], 'rt'),
+    ctl('Back thigh: forward / back', ['KeyA'], ['KeyQ'], 'ly', true),
+    ctl('Back shin: forward / back', ['KeyS'], ['KeyW'], 'lx'),
+    ctl('Back foot: forward / back', ['KeyD'], ['KeyE'], 'lt'),
+    ctl('Front thigh: forward / back', ['KeyJ'], ['KeyU'], 'ry', true),
+    ctl('Front shin: forward / back', ['KeyK'], ['KeyI'], 'rx'),
+    ctl('Front foot: forward / back', ['KeyL'], ['KeyO'], 'rt'),
   ],
 };
 
@@ -273,12 +273,12 @@ function walker(moveSpeed) {
       return (stand * (5 * move + 1)) / 6;
     },
     controls: [
-      ctl('Right hip', ['KeyA'], ['KeyQ'], 'ly', true),
-      ctl('Right knee', ['KeyS'], ['KeyW'], 'lx'),
-      ctl('Right ankle', ['KeyD'], ['KeyE'], 'lt'),
-      ctl('Left hip', ['KeyJ'], ['KeyU'], 'ry', true),
-      ctl('Left knee', ['KeyK'], ['KeyI'], 'rx'),
-      ctl('Left ankle', ['KeyL'], ['KeyO'], 'rt'),
+      ctl('Right hip: back / forward', ['KeyA'], ['KeyQ'], 'ly', true),
+      ctl('Right knee: bend / straighten', ['KeyS'], ['KeyW'], 'lx'),
+      ctl('Right ankle: toes down / toes up', ['KeyD'], ['KeyE'], 'lt'),
+      ctl('Left hip: back / forward', ['KeyJ'], ['KeyU'], 'ry', true),
+      ctl('Left knee: bend / straighten', ['KeyK'], ['KeyI'], 'rx'),
+      ctl('Left ankle: toes down / toes up', ['KeyL'], ['KeyO'], 'rt'),
     ],
   };
 }
@@ -308,10 +308,10 @@ function hopper(hopping) {
       return standing * smallControl;
     },
     controls: [
-      ctl('Waist', ['KeyA'], ['KeyQ'], 'ly', true),
-      ctl('Hip', ['KeyS'], ['KeyW'], 'lx'),
-      ctl('Knee', ['KeyD'], ['KeyE'], 'ry', true),
-      ctl('Ankle', ['KeyF'], ['KeyR'], 'rx'),
+      ctl('Waist: lean back / lean forward', ['KeyA'], ['KeyQ'], 'ly', true),
+      ctl('Hip: forward / back', ['KeyS'], ['KeyW'], 'lx'),
+      ctl('Knee: straighten / bend', ['KeyD'], ['KeyE'], 'ry', true),
+      ctl('Ankle: toes up / toes down', ['KeyF'], ['KeyR'], 'rx'),
     ],
   };
 }

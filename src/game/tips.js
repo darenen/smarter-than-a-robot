@@ -17,7 +17,7 @@ export const TIPS = {
   'acrobot-swingup': 'Only the elbow has a motor. Pump it in time with the swing, like a gymnast on a bar.',
   'cheetah-run': 'Your score is your forward speed. Find a rhythm alternating back and front legs.',
   'walker-stand': 'Get the feet under the body first, then straighten up. Torso height and uprightness are all that count.',
-  'walker-walk': 'Stand tall first: walking only pays while the torso stays high and upright.',
+  'walker-walk': 'Stand tall first: walking only pays while the torso stays high and upright. Then swing one leg forward, then the other, holding Shift for short, steady steps.',
   'walker-run': 'Stand tall first: running only pays while the torso stays high and upright.',
   'hopper-stand': 'Push the torso up and keep it there. Height is what counts.',
   'hopper-hop': 'Stay upright and hop forward. Falling over zeroes the reward.',

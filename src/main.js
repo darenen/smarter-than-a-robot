@@ -75,7 +75,7 @@ const keycaps = (codes, map = null) => codes.map((c) => {
   return k ? `<kbd>${esc(keyLabel(k))}</kbd>` : '<kbd class="unbound" title="No key: it was given to another action">—</kbd>';
 }).join('');
 
-/** Spoken name of each of a control's default keys, e.g. {KeyQ: 'Right hip up'}. */
+/** Spoken name of each of a control's default keys, e.g. {KeyQ: 'Right hip: forward'}. */
 function keyNames(c) {
   if (c.toggle) return { [c.toggle[0]]: c.label.replace(/\s*\(toggle\)/i, '') };
   const k = rockerKeys(c);
@@ -99,7 +99,7 @@ function controlsTable(task, { edit = false } = {}) {
     ? `<p class="small muted" id="kmsg" aria-live="polite">Pick a key, then press the one you want. Esc cancels. These keys apply to ${task.suite === 'metaworld' ? 'every Meta-World task' : `every ${esc(task.domain.replace('_', ' '))} task`}.</p>`
     : task.suite === 'metaworld'
       ? '<p class="small muted">Movement is relative to the camera. Hold <kbd>Shift</kbd> for fine moves. <kbd>C</kbd> switches camera. Gamepad: left stick moves, triggers go up/down, A grips.</p>'
-      : '<p class="small muted">Hold <kbd>Shift</kbd> for 35% power. <kbd>C</kbd> switches camera. Gamepads work too.</p>';
+      : `<p class="small muted">Hold <kbd>Shift</kbd> for 35% power${assistable(task) ? ' (on Easy and Medium: a smaller swing)' : ''}. <kbd>C</kbd> switches camera. Gamepads work too.</p>`;
   return `<div class="controls-list">${rows.join('')}</div>${extra}`;
 }
 
@@ -1126,7 +1126,7 @@ function roundIntro() {
       <p class="muted" style="margin:0">${esc(task.blurb)}${round.hook ? ` <i>${esc(round.hook)}</i>` : ''}</p>
       ${tipHTML(task.id)}
       <div class="opponent"><div class="face" aria-hidden="true"></div><div><div class="small muted">YOUR OPPONENT</div><div>${oppLine}</div><div class="small" style="margin-top:4px">To win: ${winLine}</div></div></div>
-      <p class="small" style="margin:0">Difficulty: <b>${LEVEL_NAME[level]}</b>${level !== show.level ? ' <span class="muted">(this body only has hard controls)</span>' : ''}${base[level] ? ' <span class="muted">(a stronger robot than on Hard: standing still would win against that one)</span>' : ''}</p>
+      <p class="small" style="margin:0">Difficulty: <b>${LEVEL_NAME[level]}</b>${level !== show.level ? ' <span class="muted">(this body only has hard controls)</span>' : ''}${base[level] ? ` <span class="muted">(a stronger robot than on Hard: on ${level === 'easy' ? 'Easy' : 'Medium'}, just standing there could beat that one)</span>` : ''}</p>
       ${controlsPanel(task)}
       <div><div class="small muted" style="margin-bottom:6px">LIFELINES</div><div class="lifelines">${ll('slowmo')}${ll('peek')}${ll('retry')}</div></div>
       <div class="row">

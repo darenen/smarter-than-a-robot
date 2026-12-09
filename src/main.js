@@ -317,6 +317,7 @@ async function startAttract(taskId = null) {
 function stopAttract() {
   attractOn = false;
   attractTask = null;
+  renderer?.setShift(0);
   stopRunner();
 }
 
@@ -336,6 +337,7 @@ function route() {
   // Navigating away (e.g. the Back button) abandons the episode: no result
   // screen pops up later, and its key/touch handlers are removed.
   cancelEpisode?.();
+  renderer?.setShift(0);
   const [, name = '', arg] = location.hash.split('/');
   input.enabled = true;
   (routes[name] ?? homeScreen)(arg && decodeURIComponent(arg));
@@ -344,6 +346,7 @@ window.addEventListener('hashchange', route);
 
 // ---------------------------------------------------------------------------
 // Home: pick a game, press Play. The game's trained robot plays behind the card.
+const wideHome = matchMedia('(min-width: 1000px)');
 function homeScreen() {
   let game = gameById(S.getSetting('game')) ?? GAMES[0];
   let level = savedLevel();
@@ -381,6 +384,8 @@ function homeScreen() {
     const top = robotBoard(t.id, POLICIES)[0];
     $app.querySelector('#io-foot').innerHTML = `${mine ? `Your best${assistable(t) ? ` on ${level}` : ''}: <b class="you">${Math.round(mine.score)}</b> · ` : ''}Top robot: <b class="bot">${Math.round(top.value)}</b> <span class="muted">(${esc(top.name)})</span>`;
     startAttract(t.id);
+    // wide screens: the card sits left and the game's robot walks on the right
+    ensureRenderer().setShift(wideHome.matches ? 0.22 : 0);
   };
   $app.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => {
     game = gameById(b.dataset.game);

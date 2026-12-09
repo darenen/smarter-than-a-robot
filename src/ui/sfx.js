@@ -1,4 +1,4 @@
-// Tiny synthesized game-show sounds (no audio files). Muted state persists.
+// Tiny synthesized game sounds (no audio files). Muted state persists.
 import { getSetting, setSetting } from '../game/storage.js';
 
 let ctx = null;

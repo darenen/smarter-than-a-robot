@@ -412,6 +412,10 @@ kbd.unbound { opacity: 0.5; }
 .io-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 0.9rem; }
 .io-links a { padding: 8px 4px; color: var(--muted); text-decoration: none; }
 .io-links a:hover { color: var(--text); }
+@media (min-width: 1000px) {
+  .screen.clear.io-home { justify-items: start; padding-left: max(40px, 7vw); background: linear-gradient(90deg, rgba(12, 11, 36, 0.8) 0%, rgba(12, 11, 36, 0.45) 50%, rgba(12, 11, 36, 0.05) 100%); }
+  .io-links { width: min(560px, 100%); }
+}
 @media (max-width: 560px) {
   .io-games { grid-template-columns: repeat(3, 1fr); }
   .io-go { flex-direction: column; }

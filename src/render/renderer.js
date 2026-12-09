@@ -45,7 +45,16 @@ export class MjRenderer {
     const h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    if (this.shiftX) this.camera.setViewOffset(w, h, -this.shiftX * w, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Slide the picture right by a fraction of the width (0 = centred), e.g. to clear a menu on the left. */
+  setShift(fx) {
+    if ((this.shiftX ?? 0) === fx) return;
+    this.shiftX = fx;
+    this.resize();
   }
 
   dispose() {

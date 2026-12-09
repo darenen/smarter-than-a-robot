@@ -1,4 +1,4 @@
-// Per-browser progress (best scores, show stats, settings). Everything is
+// Per-browser progress (best scores, replays, settings). Everything is
 // wrapped so private windows / blocked storage just behave like a fresh visit.
 
 const KEY = 'smarter-than-a-robot:v1';
@@ -12,7 +12,6 @@ function load() {
     cache = {};
   }
   cache.bests ??= {};
-  cache.show ??= { played: 0, bestWinnings: 0, wins: 0 };
   cache.settings ??= {};
   cache.daily ??= {};
   cache.runs ??= {};
@@ -79,15 +78,6 @@ export function recordResult(taskId, run) {
   }
   save();
   return better;
-}
-
-export const showStats = () => load().show;
-export function recordShow(winnings, won) {
-  const s = load();
-  s.show.played++;
-  if (won) s.show.wins++;
-  s.show.bestWinnings = Math.max(s.show.bestWinnings, winnings);
-  save();
 }
 
 export const getSetting = (k, d) => load().settings[k] ?? d;

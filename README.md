@@ -1,16 +1,15 @@
 # Are You Smarter Than a Robot?
 
-A game show where the questions are robot-learning benchmarks. Instead of
-answering trivia, you take the controls of real **DeepMind Control Suite** and
-**Meta-World** tasks with your keyboard or gamepad, and your score is compared
-with reinforcement-learning agents (TD-MPC2, DreamerV3, SAC, TD-MPC) and
-Meta-World's scripted expert on the exact same task.
+A browser game where you take the controls of real robot-learning benchmarks
+(**DeepMind Control Suite** and **Meta-World**) with your keyboard or gamepad,
+and climb a live leaderboard of reinforcement-learning agents (TD-MPC2,
+DreamerV3, SAC, TD-MPC) that played the exact same task.
 
-![Title screen](docs/screenshots/title.jpg)
+![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
 
-| A game show round | Meta-World Pick & Place, side view inset |
+| Playing Walk on Easy, climbing the robot leaderboard | Meta-World Pick & Place, side view inset |
 |---|---|
-| ![Round 7: Push, against SAC at 1M steps](docs/screenshots/show-round.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| ![Walker on Easy with the live leaderboard](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
 | **Watch a robot learn: SAC walker at 500K steps** | **Results, on the published learning curves** |
 | ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![Results chart with TD-MPC2, DreamerV3, SAC and TD-MPC curves](docs/screenshots/results.jpg) |
 
@@ -21,19 +20,16 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000, all on
-  the DMC bodies (walker, cheetah, acrobot, humanoid), where every
-  joint is on your keys. Each round pits you against a real checkpoint
-  (algorithm + training steps): a published one, or one of the SAC agents
-  trained for this site, and you must beat its episode return. The robots get
-  stronger as you climb. There's no time limit: your score is your best 1,000
-  steps in a row (the length of the robot's episode), and the round ends once
-  that beats the robot. Pick a difficulty for the walker and cheetah (see
-  **Difficulty** below); where an easier level would let you win by standing
-  still, you face a stronger robot. Clearing round 5 banks $25,000, and you can walk away
-  before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch a
-  trained robot play the round first) and **Second Chance** (retry a lost
-  round). Meta-World tasks are in the arcade and the daily challenge.
+- **Play (home screen):** pick one of five games (Walk, Sprint, Get up, Run,
+  Swing), a difficulty and optionally a name, and press Play. There's no time
+  limit: your score is your best 1,000 steps in a row (the length of the
+  robots' episodes). A leaderboard on the right lists the robots, from each
+  algorithm's published checkpoints (25K, 100K and 500K training steps) and
+  the SAC agents trained for this site down to a random policy, and a toast
+  pops up each time you pass one. Press **R** to restart, **Esc** to end and
+  see your rank, the next robot to beat and how far off it is. The run ends on
+  its own once you top the board. While you pick, the game's best trained
+  robot plays live behind the menu.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
@@ -47,13 +43,17 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
   recorded.
-- **Difficulty** (walker, hopper, cheetah): **Hard** is raw motor control,
-  the same torques the robots learn with; let go and a joint goes limp. On
-  **Medium** a held key swings its joint toward that end of its range (Shift:
-  about a third of the way) and letting go springs it back straight, so a body
-  that is up stays up. **Easy** adds balance help: while the body is roughly
-  upright, its hips (and the hopper's ankle) lean it back toward upright. The
-  acrobot and humanoid only have Hard.
+- **Difficulty** (walker, hopper, cheetah): **Hard** is the real benchmark:
+  raw motor control, the same torques the robots learn with, from the task's
+  random start; let go and a joint goes limp. On **Medium** a held key swings
+  its joint toward that end of its range (Shift: about a third of the way) and
+  letting go springs it back straight. **Easy** has one key pair per leg on the
+  walker and cheetah (each swings a whole leg), balance help, and training
+  wheels: a torque on the torso toward upright that fades out once the body
+  tips past about 40 degrees, so a big stumble still falls. On Easy and Medium,
+  Walk, Run and Sprint start on your feet, and a fall puts you back up where
+  you fell a second later (Get up keeps its random start: getting up is the
+  game). The acrobot and humanoid only have Hard.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
 - **Replays:** your best run on each benchmark is saved (seed + inputs, a few
@@ -130,17 +130,28 @@ it to GitHub Pages on every push to `main` once Pages is set to
 "GitHub Actions" in the repo settings. The link-preview image in `index.html`
 (`og:image`) points at the GitHub Pages URL; change it if you host elsewhere.
 
-## Tuning the show
+## Tuning the games
 
-Rounds live in `src/game/show.js`. Each round is a task plus an
-`(algorithm, training step)` checkpoint, and the target score is read from the
-learning curve (or, for `sac-here`, from `public/policies/index.json`). Keep
-DMC targets above the task's `random` and `idleMax` scores in
-`src/data/baselines.json` so that doing nothing can't win.
+The home-screen games are listed in `src/game/games.js`, which also builds
+each game's robot leaderboard from the learning curves and
+`public/policies/index.json`.
 
-To check that a round is humanly possible, two scripts drive the robots the
-way a keyboard player would (each axis off, held, or held with Shift, and
-150 ms reaction lag at the chosen game speed):
+`node tools/sim_fun.mjs walker-walk [--level easy]` plays a game the way the
+home screen does (no time limit, respawns) with simple simulated players:
+doing nothing, 48 two-leg rhythms (how fast you alternate, how long you hold,
+Shift or not, whether the other leg pushes back) and random key mashing, and
+prints the score spread and falls per minute. With `--search N` it tries
+random Easy settings (balance gains, the cheetah's leg keys, training-wheel
+strength) and ranks them by how well the rhythms do; `--near JSON` searches
+around one. The settings in `src/envs/dmc/tasks.js` came from it. On Walk
+(Easy) the rhythms have a median of 409 with no falls, standing still scores
+167 and the best robots are near 980, so a beginner passes a handful of robots
+in the first minute and the rest take practice. `tools/sim_easy.mjs` searches
+the walker and cheetah leg keys alone.
+
+To check that a benchmark is humanly possible on Hard, two scripts drive the
+robots the way a keyboard player would (each axis off, held, or held with
+Shift, and 150 ms reaction lag at the chosen game speed):
 
 ```bash
 node tools/sim_human.mjs --speed 0.5 push-v3   # Meta-World scripted expert
@@ -150,16 +161,10 @@ node tools/sim_simple_dmc.mjs hopper-stand     # DMC, simple strategies (held ke
 
 `sim_simple_dmc.mjs` covers the tasks whose robots can't be played through
 keys (acrobot's SAC never learns it; the humanoid uses five combined inputs).
-
-For Easy and Medium, `node tools/sim_assist.mjs` measures what pressing
-nothing scores at each level (best of 30 random starts, and long
-no-time-limit runs). Those maxima are `IDLE_MAX` in `src/game/show.js`, and
-`STILL` is what a walker scores standing still once it is up; `npm test`
-checks every Easy and Medium target beats them. `node tools/sim_levels.mjs`
-plays each level with a simple simulated player (a gait, a hop or a get-up
-move as target joint angles, 150 ms lag) and searches its settings, to compare
-the levels: on Walker Walk its best is 718 on Easy and 192 on Medium.
-`sim_human_dmc.mjs --level easy` drives the SAC robots through a level's keys.
+`node tools/sim_assist.mjs` measures what pressing nothing scores at each
+level, `node tools/sim_levels.mjs` compares the levels with a simple
+simulated player, and `sim_human_dmc.mjs --level easy` drives the SAC robots
+through a level's keys.
 
 ## Regenerating models, test vectors and baselines
 
@@ -183,7 +188,7 @@ src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping
 src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/render/      three.js renderer built straight from MjModel arrays
-src/game/        episode runner, baselines, show rules, daily challenge, local storage
+src/game/        episode runner, baselines, home-screen games and leaderboards, daily challenge, local storage
 src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```

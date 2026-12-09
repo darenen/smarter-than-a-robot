@@ -140,7 +140,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  for (const g of G.GAMES) {
+  for (const g of G.GAMES.filter((x) => !x.maze)) {
     const task = DMC_TASKS.find((t) => t.id === g.id);
     check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
@@ -165,6 +165,44 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     const codes = cs.flatMap((c) => [...c.neg, ...c.pos]);
     check(`${t.id}: easy keys are distinct`, new Set(codes).size === codes.length);
   }
+}
+
+// --- Memory Maze: the generator's mazes are sound, the board is the paper's
+{
+  const { MAZE_TASKS, MazeEnv, generateLayout, mazeBoard } = await import('../src/envs/maze/maze.js');
+  const { Rng } = await import('../src/core/rng.js');
+  check('the home screen has a maze game for every size', G.GAMES.some((g) => g.maze) && G.MAZE_SIZES.every((n) => MAZE_TASKS.some((t) => t.id === G.mazeId(n))));
+  for (const task of MAZE_TASKS) {
+    let sound = true;
+    for (let seed = 1; seed <= 25; seed++) {
+      const L = generateLayout(task, new Rng(seed));
+      const open = (r, c) => L.entity[r]?.[c] !== undefined && !/[0-9*]/.test(L.entity[r][c]);
+      const n = L.cells;
+      // outer wall all round, every open cell reachable from a spawn, targets in distinct cells
+      const border = L.entity.every((row, r) => row.every((ch, c) => (r > 0 && c > 0 && r < n - 1 && c < n - 1) || /[0-9]/.test(ch)));
+      const seen = new Set();
+      const stack = [L.spawns[0]];
+      while (stack.length) {
+        const [r, c] = stack.pop();
+        const k = r * n + c;
+        if (seen.has(k) || !open(r, c)) continue;
+        seen.add(k);
+        stack.push([r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]);
+      }
+      const nOpen = L.entity.flat().filter((ch) => !/[0-9*]/.test(ch)).length;
+      const distinct = new Set(L.targets.map(([r, c]) => r * n + c)).size === task.targets;
+      if (!border || seen.size !== nOpen || L.targets.length !== task.targets || !distinct) sound = false;
+    }
+    check(`${task.id}: 25 mazes are walled in, connected, with ${task.targets} targets`, sound);
+    const board = G.robotBoard(task.id, {});
+    check(`${task.id}: board is the paper's, best first`, board[0].name.startsWith('Oracle') && board.some((b) => b.human && b.value === task.human) && board.every((b, i) => i === 0 || b.value <= board[i - 1].value));
+    check(`${task.id}: random robot on the board once measured`, (G.MAZE_RANDOM[task.size] === undefined) !== board.some((b) => b.name === 'Random robot'));
+  }
+  // the six discrete actions: forward rolls (roll ctrl -1), left/right steer -1/+1
+  const D = MazeEnv.discrete;
+  check('maze actions: noop, forward, left, right, combos', [[0, 0], [1, 0], [0, -1], [0, 1], [1, -1], [1, 1]].map(D).map(String).join(' ') === '0,0 -1,0 0,-1 0,1 -1,-1 -1,1');
+  check('maze actions: back does nothing, shift still moves', String(D([-1, 0])) === '0,0' && String(D([0.35, 0.35])) === '-1,1');
+  check('mazeBoard without a random score has no random row', !mazeBoard(MAZE_TASKS[0]).some((b) => b.name === 'Random robot'));
 }
 
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');

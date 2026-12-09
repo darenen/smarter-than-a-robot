@@ -1,13 +1,22 @@
-// The games on the home screen: the DeepMind Control benchmarks that are most
-// fun to play with keys (tools/sim_levels.mjs, tools/sim_easy.mjs), easiest
-// first. Every other benchmark is under "All benchmarks".
+// The games on the home screen: Memory Maze, then the DeepMind Control
+// benchmarks that are most fun to play with keys (tools/sim_levels.mjs,
+// tools/sim_easy.mjs), easiest first. Every other benchmark is under
+// "All benchmarks".
 //
-// A run has no time limit: your score is your best 1,000 steps in a row, and
-// you climb a leaderboard of robots while you play.
+// A DMC run has no time limit: your score is your best 1,000 steps in a row,
+// and you climb a leaderboard of robots while you play. A maze run is the
+// benchmark's fixed-length episode.
 
 import * as B from './baselines.js';
+import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
+
+export const MAZE_SIZES = [9, 11, 13, 15];
+export const mazeId = (n) => `memory-maze-${n}x${n}`;
+// Random robot on each size: tools/sim_maze.mjs, mean of 30 episodes.
+export const MAZE_RANDOM = { 9: 0.23, 11: 0.2 };
 
 export const GAMES = [
+  { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
   { id: 'walker-walk', name: 'Walk', body: 'Walker' },
   { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
   { id: 'walker-stand', name: 'Get up', body: 'Walker' },
@@ -26,6 +35,8 @@ const STEPS = [25000, 100000, 500000];
  * `policies` is public/policies/index.json.
  */
 export function robotBoard(taskId, policies = {}) {
+  const maze = mazeTaskById(taskId);
+  if (maze) return mazeBoard(maze, MAZE_RANDOM[maze.size] ?? null);
   const out = [];
   for (const m of B.METHOD_IDS) {
     if (!B.curve(taskId, m)) continue;

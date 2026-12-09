@@ -50,6 +50,14 @@ export class MjRenderer {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * Square first-person view (Memory Maze): model cameras draw into a centred
+   * square, like the benchmark's 64x64 image, inside a border of `setBorder`'s
+   * colour (the benchmark paints the target colour on the image's edge).
+   */
+  setSquare(on) { this.square = on; this.border = null; }
+  setBorder(rgb) { this.border = rgb; }
+
   /** Slide the picture right by a fraction of the width (0 = centred), e.g. to clear a menu on the left. */
   setShift(fx) {
     if ((this.shiftX ?? 0) === fx) return;
@@ -521,6 +529,36 @@ export class MjRenderer {
 
   render() {
     const r = this.renderer;
+    const W = this.container.clientWidth || 1, H = this.container.clientHeight || 1;
+    const sq = this.square && this.cameraMode.kind === 'model';
+    const aspect = sq ? 1 : W / H;
+    if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
+    if (sq) {
+      const s = Math.max(64, Math.min(W, H));
+      const x = Math.floor((W - s) / 2), y = Math.floor((H - s) / 2);
+      const b = Math.round((s * 2) / 64); // the benchmark's 2 px border on 64 px
+      r.setScissorTest(true);
+      r.setScissor(0, 0, W, H);
+      r.setViewport(0, 0, W, H);
+      r.setClearColor(0x0b0e14, 1);
+      r.clear();
+      if (this.border) {
+        r.setScissor(x, y, s, s);
+        r.setViewport(x, y, s, s);
+        r.setClearColor(new THREE.Color(...this.border.map((v) => v * 0.7)), 1);
+        r.clear();
+      }
+      r.setScissor(x + b, y + b, s - 2 * b, s - 2 * b);
+      r.setViewport(x + b, y + b, s - 2 * b, s - 2 * b);
+      r.render(this.scene, this.camera);
+      r.setScissorTest(false);
+      r.setViewport(0, 0, W, H);
+      r.setClearColor(0x000000, 1);
+      return;
+    }
     r.setScissorTest(false);
     r.render(this.scene, this.camera);
     if (this.inset) {

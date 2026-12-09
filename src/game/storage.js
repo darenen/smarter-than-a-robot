@@ -67,7 +67,7 @@ export function recordResult(taskId, run) {
   const s = load();
   const prev = s.bests[taskId];
   let better;
-  if (r.suite === 'dmc') better = !prev || r.score > prev.score;
+  if (r.suite !== 'metaworld') better = !prev || r.score > prev.score;
   else better = r.success && (!prev?.success || r.successStep < prev.successStep);
   if (!prev && !better) s.bests[taskId] = { ...r, attempts: 1, date: Date.now() };
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
@@ -95,7 +95,7 @@ export function recordDaily(key, r) {
   const prev = s.daily[key];
   const keep = { suite: r.suite, score: r.score, success: r.success, successStep: r.successStep };
   let better;
-  if (r.suite === 'dmc') better = !prev || r.score > prev.best.score;
+  if (r.suite !== 'metaworld') better = !prev || r.score > prev.best.score;
   else better = !prev || (r.success && (!prev.best.success || r.successStep < prev.best.successStep));
   s.daily[key] = { tries: (prev?.tries ?? 0) + 1, best: better ? keep : prev.best };
   save();

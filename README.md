@@ -20,7 +20,15 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Play (home screen):** pick one of five games (Walk, Sprint, Get up, Run,
+- **Maze (home screen):** DeepMind's Memory Maze in first person. Roll a
+  ball through a random maze and touch the coloured ball shown on the border;
+  each catch scores 1 and asks for another colour. The maze stays the same for
+  the whole run, so remembering where things are is the game. Four sizes
+  (9×9 to 15×15, about 3 to 11 minutes). The leaderboard is the paper's:
+  Dreamer, Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the
+  map, and the average human. Robots win on 9×9; from 11×11 up, the human
+  average beats every robot.
+- **Play (home screen):** pick one of five DMC games (Walk, Sprint, Get up, Run,
   Swing), a difficulty and optionally a name, and press Play. There's no time
   limit: your score is your best 1,000 steps in a row (the length of the
   robots' episodes). A leaderboard on the right lists the robots, from each
@@ -95,6 +103,13 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 mass, reacher easy/hard, ball-in-cup, finger spin/turn, acrobot, cheetah run,
 walker stand/walk/run, hopper stand/hop, humanoid stand (5 whole-body
 synergies drive its 21 motors).
+
+**Memory Maze (4):** 9×9, 11×11, 13×13 and 15×15, on the home screen. Rebuilt
+from the memory-maze and dm_control source: LabMaze's generator ported to
+JavaScript, the same rolling-ball walker, 5 ms physics at 4 Hz control, the six
+discrete actions and the touch rule. Played at six moves a second, like the
+benchmark's human player app. `node tools/sim_maze.mjs` measures the random
+robot on each size.
 
 **Meta-World v3 (21):** reach, button-press-topdown, drawer open/close, door
 open, window open, push, pick-place, faucet open, coffee push, basketball,
@@ -187,6 +202,7 @@ node tools/test_obs.mjs             # JS observations vs dm_control
 src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping), rewards, RNG
 src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
+src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
 src/render/      three.js renderer built straight from MjModel arrays
 src/game/        episode runner, baselines, home-screen games and leaderboards, daily challenge, local storage
 src/ui/          learning-curve chart, touch controls, sound

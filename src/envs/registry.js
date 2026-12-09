@@ -9,9 +9,13 @@ import { MW_TASKS } from './metaworld/tasks.js';
 import { SawyerEnv } from './metaworld/sawyer.js';
 import { MW_CONTROLS, MW_CAMERAS, MW_INSET } from './metaworld/controls.js';
 import { gripperDropLine } from '../render/helpers.js';
+import { MAZE_TASKS, MazeEnv, TEXTURE_FILES, mazeTaskById } from './maze/maze.js';
 
 export const TASKS = [...DMC_TASKS, ...MW_TASKS];
 export const taskById = (id) => TASKS.find((t) => t.id === id);
+/** Any playable task, including the Memory Maze games (not in TASKS: they have no learning curves). */
+export const anyTaskById = (id) => taskById(id) ?? mazeTaskById(id);
+export { MAZE_TASKS };
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 const url = (p) => `${BASE}${p}`;
@@ -61,9 +65,13 @@ class MwEnv {
 
 /** Fetch, compile and wrap a benchmark. Resolves to a DmcEnv or MwEnv. */
 export async function createEnv(taskId) {
-  const task = taskById(taskId);
+  const task = anyTaskById(taskId);
   if (!task) throw new Error(`unknown task ${taskId}`);
   const mj = await getMujoco();
+  if (task.suite === 'maze') {
+    const bufs = await Promise.all(TEXTURE_FILES.map((f) => fetchBytes(`models/maze/${f}`)));
+    return new MazeEnv(mj, task, Object.fromEntries(TEXTURE_FILES.map((f, i) => [f, bufs[i]])));
+  }
   if (task.suite === 'dmc') {
     const xml = await fetchText(`models/dmc/${task.domain}.xml`);
     return new DmcEnv(Physics.fromXml(mj, xml), task);
@@ -89,6 +97,11 @@ export function renderOptions(task) {
       inset: MW_INSET,
     };
   }
+  if (task.suite === 'maze') {
+    // first person, as the benchmark sees it; "Above" is for the home screen
+    const half = task.size + 2; // half the arena's width in metres (2 m cells, outer walls included)
+    return { defaultCamera: 'egocentric', showSite: () => false, square: true, freeCams: [{ name: 'Above', pos: [0, -half * 1.75, half * 2.35], target: [0, -half * 0.12, 0], fov: 45 }] };
+  }
   return { defaultCamera: task.camera, showSite: () => true };
 }
 
@@ -98,6 +111,7 @@ export function setupScene(renderer, env) {
   const ro = renderOptions(task);
   renderer.setModel(env.p, ro);
   renderer.setCamera(ro.defaultCamera);
+  renderer.setSquare?.(!!ro.square);
   if (env.suite === 'metaworld') {
     renderer.setInset(ro.inset);
     const h = gripperDropLine(() => env.sawyer.tcpCenter());

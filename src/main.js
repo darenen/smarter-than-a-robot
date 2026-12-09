@@ -1,12 +1,13 @@
 import './style.css';
 import { TASKS, taskById, createEnv, setupScene } from './envs/registry.js';
+import { mazeTaskById } from './envs/maze/maze.js';
 import { MW_CONTROLS } from './envs/metaworld/controls.js';
 import { MjRenderer } from './render/renderer.js';
 import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, robotBoard, boardRows } from './game/games.js';
+import { GAMES, gameById, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
@@ -38,8 +39,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const controlsOf = (task) => (task.suite === 'metaworld' ? MW_CONTROLS : task.controls);
 /** The keys for a task at a control level: easy has its own, shorter map for some bodies. */
 const controlsAt = (task, level = 'hard') => (task.suite === 'metaworld' ? MW_CONTROLS : levelOf(task, level) === 'easy' && task.easy ? task.easy.controls : task.controls);
-const suiteName = (s) => (s === 'dmc' ? 'DeepMind Control' : 'Meta-World');
-const defaultSpeed = (task) => (task.suite === 'metaworld' ? 0.5 : 1);
+const suiteName = (s) => ({ dmc: 'DeepMind Control', maze: 'Memory Maze' }[s] ?? 'Meta-World');
+// Memory Maze's human players stepped it 6 times a second (gui/run_gui.py --fps 6): 1.5x its 4 Hz.
+const defaultSpeed = (task) => ({ metaworld: 0.5, maze: 1.5 }[task.suite] ?? 1);
+/** A score as shown: maze results have a decimal (published means), the rest are whole numbers. */
+const num = (task, v) => (task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
+const mazeMinutes = (t) => Math.round((t.steps / 6 / 60) * 2) / 2;
+const mazeNote = (t) => `Find the ball whose colour is on the border, then the next one. ${t.targets} balls, about ${mazeMinutes(t)} minutes. The maze stays the same all run, so remember where things are.`;
 
 // Control levels for the legged bodies (DmcEnv.setLevel). Easy and medium
 // results are kept apart from hard ones: their own personal bests and replays.
@@ -300,14 +306,18 @@ async function startAttract(taskId = null) {
       if (stale()) return;
       env.setLevel('hard');
     }
-    env.reset(newSeed());
-    setupScene(ensureRenderer(), env);
-    renderer.setInset(null);
-    if (env.suite === 'metaworld') renderer.setCamera('Side');
+    const begin = () => {
+      env.reset(newSeed());
+      setupScene(ensureRenderer(), env);
+      renderer.setInset(null);
+      if (env.suite === 'metaworld') renderer.setCamera('Side');
+      if (env.suite === 'maze') renderer.setCamera('Above'); // a new maze each episode, seen from above
+    };
+    begin();
     stopRunner();
     runner = new EpisodeRunner({
-      env, renderer, input, speed: env.suite === 'dmc' ? 1 : 0.5, autopilot: true,
-      onEnd: () => setTimeout(() => { if (!stale() && runner) { env.reset(newSeed()); runner.play(); } }, 900),
+      env, renderer, input, speed: { dmc: 1, maze: 1.5 }[env.suite] ?? 0.5, autopilot: true,
+      onEnd: () => setTimeout(() => { if (!stale() && runner) { if (env.suite === 'maze') begin(); else env.reset(newSeed()); runner.play(); } }, 900),
     });
     runner.play();
   } catch (e) {
@@ -350,6 +360,7 @@ const wideHome = matchMedia('(min-width: 1000px)');
 function homeScreen() {
   let game = gameById(S.getSetting('game')) ?? GAMES[0];
   let level = savedLevel();
+  let mazeSize = MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0];
   setScreen(`<section class="screen clear io-home">
     <div class="io-card">
       <h1 class="io-title">Smarter than a <span>Robot</span>?</h1>
@@ -365,7 +376,7 @@ function homeScreen() {
     </div>
     <nav class="io-links" aria-label="More"><a href="#/daily">Daily challenge</a><a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </section>`);
-  const task = () => taskById(game.id);
+  const task = () => (game.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(game.id));
   const update = () => {
     const t = task();
     $app.querySelectorAll('[data-game]').forEach((b) => {
@@ -373,16 +384,32 @@ function homeScreen() {
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
     });
-    $app.querySelector('#io-level').innerHTML = assistable(t) ? ctrlModeHTML(level, t) : '<p class="small muted">One motor, so no difficulty levels: pump the swing.</p>';
-    wireCtrlMode((l) => { level = l; update(); }, t);
+    const lv = $app.querySelector('#io-level');
+    if (t.suite === 'maze') {
+      // the maze's "difficulty" is its size, as in the benchmark
+      lv.innerHTML = `<div class="field"><label>Maze size</label><div class="seg" id="mazesize">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === mazeSize ? 'on' : ''}" aria-pressed="${n === mazeSize}">${n}×${n}</button>`).join('')}</div></div>
+        <p class="small muted">${esc(mazeNote(t))}</p>`;
+      lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
+        mazeSize = +b.dataset.size;
+        S.setSetting('mazeSize', mazeSize);
+        update();
+      }));
+    } else {
+      lv.innerHTML = assistable(t) ? ctrlModeHTML(level, t) : '<p class="small muted">One motor, so no difficulty levels: pump the swing.</p>';
+      wireCtrlMode((l) => { level = l; update(); }, t);
+    }
     const ctrls = controlsAt(t, level);
     const km = KEYS.getKeyMap(t);
-    $app.querySelector('#io-keys').innerHTML = ctrls.length <= 2
-      ? ctrls.map((c) => `<span>${keycaps([c.neg[0]], km)}${keycaps([c.pos[0]], km)} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>'
-      : `<details><summary>${ctrls.length} key pairs, one per joint: show keys</summary>${controlsTable(t, { level })}</details>`;
+    $app.querySelector('#io-keys').innerHTML = t.suite === 'maze'
+      ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
+      : ctrls.length <= 2
+        ? ctrls.map((c) => `<span>${keycaps([c.neg[0]], km)}${keycaps([c.pos[0]], km)} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>'
+        : `<details><summary>${ctrls.length} key pairs, one per joint: show keys</summary>${controlsTable(t, { level })}</details>`;
     const mine = S.getBest(resultKey(t, level));
-    const top = robotBoard(t.id, POLICIES)[0];
-    $app.querySelector('#io-foot').innerHTML = `${mine ? `Your best${assistable(t) ? ` on ${level}` : ''}: <b class="you">${Math.round(mine.score)}</b> · ` : ''}Top robot: <b class="bot">${Math.round(top.value)}</b> <span class="muted">(${esc(top.name)})</span>`;
+    const board = robotBoard(t.id, POLICIES);
+    const top = board.find((b) => !b.human && !/^Oracle/.test(b.name));
+    const human = board.find((b) => b.human);
+    $app.querySelector('#io-foot').innerHTML = `${mine ? `Your best${assistable(t) ? ` on ${level}` : ''}: <b class="you">${num(t, mine.score)}</b> · ` : ''}Top robot: <b class="bot">${num(t, top.value)}</b> ${human ? `· Average human: <b>${num(t, human.value)}</b>` : `<span class="muted">(${esc(top.name)})</span>`}`;
     startAttract(t.id);
     // wide screens: the card sits left and the game's robot walks on the right
     ensureRenderer().setShift(wideHome.matches ? 0.22 : 0);
@@ -403,28 +430,36 @@ function homeScreen() {
   $app.querySelector('#play').focus({ preventScroll: true });
 }
 
-/** A home-screen run: no time limit, a live leaderboard of robots, and it ends once you top it. */
+/** Where the maze leaderboard's numbers come from. */
+const mazeAboutHTML = (task) => `<p class="small">The scores are from the Memory Maze paper (Pasukonis, Lillicrap &amp; Hafner, 2022). Each robot trained for 100 million steps${task.extra ? ' (one IMPALA run went on to 400 million)' : ''}, and its score is the average of five training runs. The oracle is handed the map and always takes the shortest path, so it shows the best score possible. The human score is one player's average over ten runs, recorded in the benchmark's own player app (six moves a second by default, as here). The random robot was measured on this site.</p>
+  <p class="small muted">Robots do well on small mazes, but they forget. On 11×11 and bigger, the human beats every robot by a wide margin.</p>`;
+
+/** A home-screen run: a live leaderboard of robots. DMC runs have no time limit and end once you top it; a maze run is the benchmark's episode. */
 async function ioPlay(task, level) {
   stopAttract();
   level = levelOf(task, level);
   const board = robotBoard(task.id, POLICIES);
   const player = S.getSetting('name', '') || 'You';
-  const title = gameById(task.id)?.name ?? task.name;
-  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: true, level, board, player, target: board[0].value });
+  const maze = task.suite === 'maze';
+  const title = maze ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
+  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !maze, level, board, player, target: maze ? null : board[0].value });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   const you = r.score;
   const beaten = board.filter((b) => b.value < you).length;
+  const robotsBeaten = board.filter((b) => b.value < you && !b.human).length;
   const next = [...board].reverse().find((b) => b.value >= you);
+  // a maze score is a whole number of balls against published averages: "1.4 to go" reads fine
+  const toGo = next && (maze ? num(task, Math.max(0.1, next.value - you)) : Math.max(1, Math.ceil(next.value - you)));
   if (!next) sfx.win();
   else if (pb) sfx.solved();
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}${assistable(task) ? ` · ${LEVEL_NAME[level]}` : ''}</div>
     <div class="io-rank">#${board.length - beaten + 1}<span> of ${board.length + 1}</span></div>
-    <p class="io-line">You scored <b class="you">${Math.round(you)}</b>${pb ? ' <span class="badge" style="background:var(--gold);color:#1b1300">New best</span>' : ''}</p>
-    <p>${next ? `${beaten ? `You beat ${beaten} robot${beaten === 1 ? '' : 's'}. ` : ''}Next up: <b class="bot">${esc(next.name)}</b> at ${Math.round(next.value)}, ${Math.max(1, Math.ceil(next.value - you))} to go.` : '<b class="gold">You beat every robot on the board.</b>'}</p>
+    <p class="io-line">You ${maze ? 'found' : 'scored'} <b class="you">${num(task, you)}</b>${maze ? ` ball${you === 1 ? '' : 's'}` : ''}${pb ? ' <span class="badge" style="background:var(--gold);color:#1b1300">New best</span>' : ''}</p>
+    <p>${next ? `${robotsBeaten ? `You beat ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}${board.some((b) => b.human && b.value < you) ? ' and the average human' : ''}. ` : ''}Next up: <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b> at ${num(task, next.value)}, ${toGo} to go.` : '<b class="gold">You beat every robot on the board.</b>'}</p>
     <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button><button class="btn ghost" id="home">Change game</button></div>
-    <details class="io-more"><summary>How the robots compare</summary>${equivHTML(task, r)}</details>
+    <details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>
   </div></div>`);
   const again = $app.querySelector('#again');
   again.addEventListener('click', () => ioPlay(task, level));
@@ -741,11 +776,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const quickRestart = allowRestart && !replay && !autopilot && !playKeys.includes('KeyR') && !('KeyR' in keyMap);
 
   const isMw = env.suite === 'metaworld';
+  const isMaze = env.suite === 'maze';
   const noLimit = practice || endless;
   if (replay || autopilot) board = null;
   const keys = controlsAt(task, env.level).map((c) => c.toggle
     ? `<span class="k">${keycaps(c.toggle, keyMap)} ${esc(c.label)}</span>`
-    : `<span class="k">${keycaps([c.neg[0]], keyMap)}${keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
+    : `<span class="k">${c.neg.length ? keycaps([c.neg[0]], keyMap) : ''}${keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
 
   setScreen(`<div class="hud">
     <div class="hud-top">
@@ -756,6 +792,10 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
            ${practice ? `<div class="line"><span>TO GOAL</span><span class="dist" id="dnum"></span><span></span></div>` : ''}
            <div class="line"><span>GRIP</span><span class="grip" id="grip">OPEN</span><span></span></div>`
+        : isMaze
+          ? `<div class="line"><span class="you">FOUND</span><span></span><span class="num" id="ynum">0</span></div>
+           <div class="line maze-find"><span>FIND</span><span class="maze-ball"><i id="mswatch"></i><b id="mname"></b></span><span></span></div>
+           <div class="small muted">Its colour is on the border too</div>`
         : endless
           ? `<div class="line"><span class="you">BEST</span><div class="bar you"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%" title="The robot's score"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            <div class="line"><span>NOW</span><div class="bar"><i id="wbar"></i></div><span class="num" id="wnum">0</span></div>
@@ -767,8 +807,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     ${board ? '<div class="hud-box hud-board" id="board"></div>' : ''}
     <div class="hud-bottom">
       <div class="hud-box hud-keys">${replay ? '<span class="k">Replaying your recorded inputs: same seed, same physics, same result.</span>' : autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
-      <div class="row" style="align-items:flex-end">${isMw ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
-        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''} · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
+      <div class="row" style="align-items:flex-end">${isMw || isMaze ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
+        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''}${isMaze ? '' : ' · <kbd>C</kbd> camera'}${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>${isMaze ? 'six moves a second, as in the human study' : `speed ${speed === 1 ? 'real time' : speed + '×'}`}</div></div>
     </div>
   </div><div id="overlay"></div>`, { playing: true });
 
@@ -799,19 +839,22 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   let passed = 0;
   const boardEl = $('#board');
   if (boardEl) boardEl.style.top = `${($('.hud-top')?.getBoundingClientRect().bottom ?? 110) + 10}px`;
+  /** Redraw the board; returns true if it showed a "Passed" toast. */
   const drawBoard = (best) => {
-    const v = Math.round(best);
-    if (v === shownBest) return;
+    const v = num(task, best);
+    if (v === shownBest) return false;
     shownBest = v;
     boardEl.innerHTML = '<div class="small muted">LEADERBOARD</div>' + boardRows(board, best, player).map((row) => (row.gap
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
-      : `<div class="brow${row.you ? ' you' : ''}"><span>${esc(row.name)}</span><b>${Math.round(row.value)}</b></div>`)).join('');
+      : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
-    if (below > passed && below < board.length) {
+    const pass = below > passed && below < board.length;
+    if (pass) {
       toast(`Passed ${board[board.length - below].name}`);
       sfx.tick();
     }
     passed = below;
+    return pass;
   };
   const toast = (text) => {
     const ov = $('#overlay');
@@ -821,7 +864,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     setTimeout(() => t.remove(), 1900);
   };
   let shownFalls = 0;
-  const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
+  let shownColor = null;
+  let shownRet = 0;
+  const els = { mswatch: $('#mswatch'), mname: $('#mname'), tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
   let bannerShown = false;
@@ -852,6 +897,20 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         if (!autopilot) sfx.solved();
         overlay.insertAdjacentHTML('beforeend', `<div class="banner">SOLVED IN ${e.successStep} STEPS!</div>`);
       }
+    } else if (isMaze) {
+      els.ynum.textContent = e.ret;
+      const col = e.targetColor;
+      if (col !== shownColor) {
+        shownColor = col;
+        r3.setBorder(col.rgb);
+        els.mswatch.style.background = `rgb(${col.rgb.map((v) => Math.round(v * 255)).join(',')})`;
+        els.mname.textContent = col.name;
+      }
+      const passedOne = board ? drawBoard(e.ret) : false;
+      if (e.ret > shownRet) {
+        shownRet = e.ret;
+        if (!passedOne) { toast('+1'); sfx.tick(); }
+      }
     } else if (endless) {
       els.ybar.style.width = `${e.best / 10}%`;
       els.ynum.textContent = Math.round(e.best);
@@ -878,7 +937,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     let paused = false;
     let finished = false;
     const unKey = input.onKey((code) => {
-      if (code === 'KeyC') r3.cycleCamera();
+      if (code === 'KeyC' && !isMaze) r3.cycleCamera(); // the maze is played first person, like the benchmark
       if (code === 'KeyV' && isMw) r3.setInset(r3.inset ? null : setupInsetDef());
       if (code === 'Escape' && runner && !finished) togglePause();
       if (code === 'KeyR' && quickRestart && !paused && !finished) restart();
@@ -944,7 +1003,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     stopRunner();
     const run = (runner = new EpisodeRunner({
       env, renderer: r3, input, speed, autopilot,
-      record: !autopilot && !practice,
+      record: !autopilot && !practice && !isMaze, // maze runs aren't kept for replay
       // past the end of the tape (the replay diverged): no input
       replay: replay && ((t) => (t < replay.actions.length / replay.n ? Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n)) : new Array(replay.n).fill(0))),
       onFrame: updateHud,
@@ -1199,7 +1258,7 @@ function aboutScreen() {
     <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. For Meta-World, slowing the clock down doesn't change the benchmark: it counts control steps, not seconds.</p>
     <p>The home-screen games were picked with simulated keyboard players (each key off, held, or held with Shift, with a 150 ms reaction delay): they are the benchmarks where a beginner gets somewhere and practice keeps paying off. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
-    <p>MuJoCo and dm_control (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
+    <p>MuJoCo, dm_control and LabMaze (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · Memory Maze (MIT, J. Pasukonis) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
   </div></section>`);
 }
 

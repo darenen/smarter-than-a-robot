@@ -48,21 +48,23 @@ const LEVELS = ['easy', 'medium', 'hard'];
 const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const levelOf = (task, level) => (assistable(task) && (level === 'easy' || level === 'medium') ? level : 'hard');
 const resultKey = (task, level) => (levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
-const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'medium');
-const CTRL_NOTE = {
-  easy: 'Easy: fewer keys. On the walker and cheetah each key pair swings a whole leg; let go and it springs back. The body also helps keep itself upright.',
-  medium: 'Medium: hold a key and its joint swings that way (Shift: only a little); let go and it springs back straight. Balancing is up to you.',
-  hard: 'Hard: each key pushes a motor directly, the same controls the robots learn with. Let go and the joint goes limp.',
-};
-const ctrlModeHTML = (level) => `<div class="field"><label>Difficulty</label><div class="seg" id="ctrlmode">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
-  <p class="small muted" id="ctrlnote">${CTRL_NOTE[level]}</p>`;
+const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
+/** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
+function ctrlNote(level, task) {
+  const respawn = task?.fallen ? ' Fall over and you are back on your feet a second later.' : '';
+  if (level === 'easy') return `Easy: ${task?.easy ? 'one key pair per leg' : 'springy keys'}, and training wheels keep the body upright.${respawn}`;
+  if (level === 'medium') return `Medium: each key swings one joint and springs back when you let go. Balancing is up to you.${respawn}`;
+  return 'Hard: each key pushes a motor directly, the same controls the robots learn with. The real benchmark.';
+}
+const ctrlModeHTML = (level, task) => `<div class="field"><label>Difficulty</label><div class="seg" id="ctrlmode">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
+  <p class="small muted" id="ctrlnote">${ctrlNote(level, task)}</p>`;
 /** Wire the Easy / Medium / Hard switch; remembers the choice. */
-function wireCtrlMode(onChange) {
+function wireCtrlMode(onChange, task) {
   $app.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => {
     const level = b.dataset.level;
     S.setSetting('level', level);
     $app.querySelectorAll('[data-level]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    $app.querySelector('#ctrlnote').textContent = CTRL_NOTE[level];
+    $app.querySelector('#ctrlnote').textContent = ctrlNote(level, task);
     onChange?.(level);
   }));
 }
@@ -368,8 +370,8 @@ function homeScreen() {
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
     });
-    $app.querySelector('#io-level').innerHTML = assistable(t) ? ctrlModeHTML(level) : '<p class="small muted">One motor, so no difficulty levels: pump the swing.</p>';
-    wireCtrlMode((l) => { level = l; update(); });
+    $app.querySelector('#io-level').innerHTML = assistable(t) ? ctrlModeHTML(level, t) : '<p class="small muted">One motor, so no difficulty levels: pump the swing.</p>';
+    wireCtrlMode((l) => { level = l; update(); }, t);
     const ctrls = controlsAt(t, level);
     const km = KEYS.getKeyMap(t);
     $app.querySelector('#io-keys').innerHTML = ctrls.length <= 2
@@ -562,7 +564,7 @@ function taskScreen(id) {
         <div class="panel">
           <div class="field"><label>Speed</label><div class="seg" id="speed">${[0.25, 0.5, 1].map((s) => `<button data-speed="${s}" class="${s === speed ? 'on' : ''}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}</div></div>
           <p class="small muted">Speed only changes how fast time passes for you. The benchmark is identical either way, and scores are counted in control steps.</p>
-          ${assistable(task) ? ctrlModeHTML(level) : ''}
+          ${assistable(task) ? ctrlModeHTML(level, task) : ''}
           ${task.suite === 'metaworld' ? `<div class="field"><label>Mode</label><div class="seg" id="mode"><button data-mode="timed" class="on" aria-pressed="true">Timed</button><button data-mode="practice" aria-pressed="false">Practice</button></div></div>
           <p class="small muted" id="modenote">${MODE_NOTE.timed}</p>` : ''}
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
@@ -612,7 +614,7 @@ function taskScreen(id) {
     if (panel) renderControlsPanel(panel, false);
     $app.querySelector('#mybest').innerHTML = bestLine(S.getBest(resultKey(task, level)));
     $app.querySelector('#replay').hidden = !S.getRun(resultKey(task, level));
-  });
+  }, task);
   $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), level)));
   $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
     const st = +$app.querySelector('#ck').value;
@@ -729,6 +731,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   input.setControls(env.controls ?? env.task.controls);
   const keyMap = KEYS.getKeyMap(task);
   input.setRemap(keyMap);
+  // R restarts at once, unless this game plays with R
+  const playKeys = (env.controls ?? env.task.controls).flatMap((c) => [...(c.neg ?? []), ...(c.pos ?? []), ...(c.toggle ?? [])]);
+  const quickRestart = allowRestart && !replay && !autopilot && !playKeys.includes('KeyR') && !('KeyR' in keyMap);
 
   const isMw = env.suite === 'metaworld';
   const noLimit = practice || endless;
@@ -758,7 +763,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     <div class="hud-bottom">
       <div class="hud-box hud-keys">${replay ? '<span class="k">Replaying your recorded inputs: same seed, same physics, same result.</span>' : autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
       <div class="row" style="align-items:flex-end">${isMw ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
-        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'} · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
+        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''} · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
     </div>
   </div><div id="overlay"></div>`, { playing: true });
 
@@ -798,14 +803,19 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       : `<div class="brow${row.you ? ' you' : ''}"><span>${esc(row.name)}</span><b>${Math.round(row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
     if (below > passed && below < board.length) {
-      const b = board[board.length - below];
-      $('#overlay').insertAdjacentHTML('beforeend', `<div class="toast" role="status">Passed ${esc(b.name)}</div>`);
-      const t = $('#overlay').lastElementChild;
-      setTimeout(() => t.remove(), 1900);
+      toast(`Passed ${board[board.length - below].name}`);
       sfx.tick();
     }
     passed = below;
   };
+  const toast = (text) => {
+    const ov = $('#overlay');
+    ov.querySelector('.toast')?.remove();
+    ov.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(text)}</div>`);
+    const t = ov.lastElementChild;
+    setTimeout(() => t.remove(), 1900);
+  };
+  let shownFalls = 0;
   const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
@@ -844,6 +854,10 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       els.wnum.textContent = Math.round(e.windowRet);
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
       if (board) drawBoard(e.best);
+      if (e.falls > shownFalls) {
+        shownFalls = e.falls;
+        if (!autopilot) toast('Back on your feet');
+      }
     } else {
       els.ybar.style.width = `${e.ret / 10}%`;
       els.ynum.textContent = Math.round(e.ret);
@@ -862,6 +876,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       if (code === 'KeyC') r3.cycleCamera();
       if (code === 'KeyV' && isMw) r3.setInset(r3.inset ? null : setupInsetDef());
       if (code === 'Escape' && runner && !finished) togglePause();
+      if (code === 'KeyR' && quickRestart && !paused && !finished) restart();
     });
     const setupInsetDef = () => ({ name: 'Side', pos: [1.05, 0.68, 0.38], target: [0, 0.68, 0.12], fov: 42 });
     const onHide = () => { if (document.hidden && runner?.running && !paused && !finished) togglePause(); };
@@ -892,6 +907,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       stopRunner();
       cleanup();
     };
+    const restart = () => {
+      stopRunner();
+      cleanup();
+      finished = true;
+      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level, board, player }).then(resolve);
+    };
     let focusBeforePause = null;
     const togglePause = () => {
       paused = !paused;
@@ -903,7 +924,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
           <button class="btn" id="resume">Resume</button>${canEnd ? '<button class="btn ghost" id="end">End</button>' : ''}${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
         overlay.querySelector('#end')?.addEventListener('click', () => { overlay.innerHTML = ''; paused = false; env.finish(); runner.finish(); });
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level }).then(resolve); });
+        overlay.querySelector('#restart')?.addEventListener('click', restart);
         overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
         asDialog(overlay.querySelector('.modal'));
         overlay.querySelector('#resume').focus();

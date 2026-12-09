@@ -227,17 +227,22 @@ const acrobotSwingup = {
 // Tuned in tools/sim_levels.mjs: enough to stop a tip, not enough to walk.
 // `easy` (optional): easy's own, shorter key map. Each entry's `on.pos` /
 // `on.neg` gives the angle (rad, from neutral) it asks of each joint index at
-// a full press (joints left out stay at neutral). Tuned in tools/sim_easy.mjs
-// so that many simple left/right rhythms move the body.
+// a full press (joints left out stay at neutral); `steady` is easy's
+// training wheels (DmcEnv._steady). Tuned in tools/sim_easy.mjs and
+// tools/sim_fun.mjs so that many simple left/right rhythms move the body.
 const easyCtl = (label, neg, pos, pad, invert, on) => ({ ...ctl(label, neg, pos, pad, invert), on });
 const cheetahRun = {
   domain: 'cheetah',
+  // easy/medium endless play respawns a cheetah that has flipped over
+  fallen: (p) => Math.cos(p.qpos('rooty')) < 0,
   assist: true,
-  balance: { gains: { 0: [1, 0.3] } },
+  // easy settings tuned with tools/sim_fun.mjs --search
+  balance: { gains: { 0: [-1.54, -0.46] } },
   easy: {
+    steady: { kp: 220, kd: 22 },
     controls: [
-      easyCtl('Back leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: -0.29, 1: 0.3, 2: -1.5 }, neg: { 0: 0.98, 1: 0.1, 2: 0.78 } }),
-      easyCtl('Front leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: -0.46, 4: -0.57, 5: 0.26 }, neg: { 3: -0.09, 4: 0.05, 5: 0.26 } }),
+      easyCtl('Back leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: -0.45, 1: -0.68, 2: -0.6 }, neg: { 0: 0.65, 1: -0.74, 2: 0.61 } }),
+      easyCtl('Front leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: -0.53, 4: -0.35, 5: -0.65 }, neg: { 3: -0.18, 4: -0.87, 5: 0.39 } }),
     ],
   },
   nSubSteps: 1,
@@ -268,8 +273,15 @@ function walker(moveSpeed) {
   return {
     domain: 'walker',
     assist: true,
-    balance: { gains: { 0: [-1, -0.3], 3: [-1, -0.3] } },
+    // easy/medium endless play respawns a walker that is down (not on Get up,
+    // where getting up is the game)
+    fallen: moveSpeed > 0 ? (p) => p.xpos('torso')[2] < 0.6 : undefined,
+    // tuned with tools/sim_fun.mjs --search: no falls for simple rhythms
+    balance: { gains: { 0: [0.57, -0.13, 0, 0.51], 3: [0.57, -0.13, 0, 0.51], 1: [-0.33, 0, 0, -0.69], 4: [-0.33, 0, 0, -0.69] } },
     easy: {
+      // training wheels: firm when walking; on Get up just enough that the
+      // right rhythm (about a quarter of simple ones) gets you up
+      steady: moveSpeed > 0 ? { kp: 270, kd: 27 } : { kp: 120, kd: 12 },
       controls: [
         easyCtl('Right leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: 0.83, 1: -0.66 }, neg: { 0: -0.07, 1: -0.01 } }),
         easyCtl('Left leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: 0.83, 4: -0.66 }, neg: { 3: -0.07, 4: -0.01 } }),

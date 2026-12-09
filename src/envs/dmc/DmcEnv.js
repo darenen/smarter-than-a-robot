@@ -92,8 +92,13 @@ export class DmcEnv {
     this.seed = seed;
     this.rng = new Rng(seed);
     p.resetData();
-    task.init(p, this.rng);
+    // Easy and medium endless play of a moving task (task.fallen): start on
+    // your feet, and get put back on them after a fall (see _checkFall).
+    this.respawns = this.endless && this.assist && !!task.fallen;
+    if (!this.respawns) task.init(p, this.rng);
     p.forward();
+    this.down = 0; // seconds spent fallen
+    this.falls = 0;
     this.t = 0;
     this.ret = 0;
     this.lastReward = 0;
@@ -132,7 +137,26 @@ export class DmcEnv {
       if (this.windowRet > this.best) this.best = this.windowRet;
     }
     this.t++;
+    if (this.respawns) this._checkFall();
     return r;
+  }
+
+  /** A body that has been down for a second is stood back up where it fell. */
+  _checkFall() {
+    const { p } = this;
+    if (!this.task.fallen(p)) {
+      this.down = 0;
+      return;
+    }
+    this.down += this.controlDt;
+    if (this.down < 1) return;
+    const xa = p.qposAdr('rootx');
+    const x = p.data.qpos[xa];
+    p.resetData();
+    p.data.qpos[xa] = x;
+    p.forward();
+    this.down = 0;
+    this.falls++;
   }
 
   /** Joint angle each input asks for: neutral, or toward an end of the range. */
@@ -157,8 +181,10 @@ export class DmcEnv {
     }
     const { qpos, qvel, ctrl } = p.data;
     const bal = this._bal;
+    const steady = easy?.steady;
     for (let k = 0; k < task.nSubSteps; k++) {
       const lean = bal ? bal.state() : null;
+      if (steady) this._steady(steady);
       for (let i = 0; i < js.length; i++) {
         const j = js[i];
         let tgt = this.targets[i];
@@ -170,6 +196,21 @@ export class DmcEnv {
       }
       p.stepLegacy(1);
     }
+  }
+
+  /**
+   * Easy's training wheels (task.easy.steady = {kp, kd}): a torque on the
+   * torso toward upright. Like the balance it fades out past ~37 degrees of
+   * tilt, so a big stumble still falls and a body on the ground stays there.
+   */
+  _steady({ kp, kd }) {
+    const { p } = this;
+    const d = p.data;
+    this._st ??= { pa: p.qposAdr('rooty'), pv: p.dofAdr('rooty'), i: 6 * p.id('body', 'torso') + 4 };
+    const { pa, pv, i } = this._st;
+    const pitch = Math.atan2(Math.sin(d.qpos[pa]), Math.cos(d.qpos[pa]));
+    const w = Math.max(0, Math.min(1, (Math.cos(pitch) - 0.5) / 0.3));
+    d.xfrc_applied[i] = -w * (kp * pitch + kd * d.qvel[pv]);
   }
 
   /**

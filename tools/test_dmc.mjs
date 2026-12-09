@@ -154,8 +154,9 @@ for (const [key, vec] of Object.entries(vectors)) {
   fromStanding('easy', () => new Array(6).fill(0), 1000, -1);
   check('easy: rights itself after a tip that topples it on medium', tippedMedium < 1 && p.xpos('torso')[2] > 1.2, `torso at ${tippedMedium.toFixed(2)} m (medium) vs ${p.xpos('torso')[2].toFixed(2)} m (easy)`);
   // ... but a walker lying on the ground keeps still instead of flailing
+  // (seed 2 starts it tipped past 80 degrees, so it lands on its side)
   env.setLevel('easy');
-  env.reset(1);
+  env.reset(2);
   let flail = 0;
   for (let i = 0; i < 1000; i++) {
     const before = env.joints().map((j) => p.data.qpos[j.q]);

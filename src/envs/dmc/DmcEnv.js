@@ -1,11 +1,21 @@
 import { Rng } from '../../core/rng.js';
 import { OBS } from './obs.js';
 
-// Assisted control: each input moves its joint's *target angle* (radians per
-// second at full press), and a PD controller drives the motor toward it at
-// the physics rate, so a joint holds its pose when you let go. Gains are in
-// control units (the motor's -1..1 range), the same for every body.
-const ASSIST = { rate: 2.5, kp: 6, kd: 0.25 };
+// Control levels for the legged bodies (task.assist), easiest first:
+//   easy:   fewer keys (task.easy): each moves a whole leg, e.g. "right leg
+//           forward" swings the hip and moves the knee with it. Plus
+//           balance: some joints also lean the body
+//           back toward upright (task.balance), so it doesn't topple while
+//           you step.
+//   medium: while a key is held its joint swings toward that end of its range
+//           (Shift: about a third of the way); let go and it springs back to
+//           straight. A PD controller at the physics rate drives each motor
+//           toward that angle.
+//   hard:   raw: keys push the motors directly, the same controls the robots
+//           learn with.
+// Gains are in control units (the motor's -1..1 range), the same for every body.
+export const LEVELS = ['easy', 'medium', 'hard'];
+const PD = { kp: 6, kd: 0.25 };
 // Endless play scores the best run of this many consecutive steps: the
 // length of a normal episode, so it compares with the robots' returns.
 export const WINDOW = 1000;
@@ -22,19 +32,24 @@ export class DmcEnv {
     this.t = 0;
     this.ret = 0;
     this.lastReward = 0;
-    this.assist = false;
+    this.level = 'hard';
     this.endless = false;
     this.goal = null; // endless play ends once the best stretch beats this
   }
 
   /**
-   * Assisted play is offered for the legged bodies (task.assist: walker,
+   * Easy and medium are offered for the legged bodies (task.assist: walker,
    * hopper, cheetah), whose motors each drive one hinge. Not for the acrobot:
    * with its one motor holding the elbow straight, it is a free pendulum that
    * keeps swinging and scoring on its own.
    */
   get canAssist() {
     return this.task.assist === true && !this.task.mapAction && this.joints().length === this.p.model.nu;
+  }
+
+  /** True when playing easy or medium (keys set joint angles, not torques). */
+  get assist() {
+    return this.level !== 'hard';
   }
 
   /** For each motor: its hinge's qpos/qvel address, range and neutral angle. */
@@ -52,8 +67,15 @@ export class DmcEnv {
     return (this._joints = out);
   }
 
-  setAssist(on) {
-    this.assist = !!on && this.canAssist;
+  /** 'easy' | 'medium' | 'hard'; bodies without assisted modes always play hard. */
+  setLevel(level) {
+    this.level = this.canAssist && (level === 'easy' || level === 'medium') ? level : 'hard';
+    this.nInputs = this.controls.length;
+  }
+
+  /** The key map for the current level: easy has its own, shorter one. */
+  get controls() {
+    return this.level === 'easy' && this.task.easy ? this.task.easy.controls : this.task.controls;
   }
 
   /**
@@ -70,8 +92,13 @@ export class DmcEnv {
     this.seed = seed;
     this.rng = new Rng(seed);
     p.resetData();
-    task.init(p, this.rng);
+    // Easy and medium endless play of a moving task (task.fallen): start on
+    // your feet, and get put back on them after a fall (see _checkFall).
+    this.respawns = this.endless && this.assist && !!task.fallen;
+    if (!this.respawns) task.init(p, this.rng);
     p.forward();
+    this.down = 0; // seconds spent fallen
+    this.falls = 0;
     this.t = 0;
     this.ret = 0;
     this.lastReward = 0;
@@ -79,6 +106,7 @@ export class DmcEnv {
     this.windowRet = 0;
     this.best = 0;
     this.targets = this.assist ? this.joints().map((j) => j.neutral) : null;
+    this._bal = this.level === 'easy' ? this._balance() : null;
   }
 
   get done() {
@@ -109,26 +137,110 @@ export class DmcEnv {
       if (this.windowRet > this.best) this.best = this.windowRet;
     }
     this.t++;
+    if (this.respawns) this._checkFall();
     return r;
   }
 
+  /** A body that has been down for a second is stood back up where it fell. */
+  _checkFall() {
+    const { p } = this;
+    if (!this.task.fallen(p)) {
+      this.down = 0;
+      return;
+    }
+    this.down += this.controlDt;
+    if (this.down < 1) return;
+    const xa = p.qposAdr('rootx');
+    const x = p.data.qpos[xa];
+    p.resetData();
+    p.data.qpos[xa] = x;
+    p.forward();
+    this.down = 0;
+    this.falls++;
+  }
+
+  /** Joint angle each input asks for: neutral, or toward an end of the range. */
   _assistedStep(u) {
     const { p, task } = this;
     const js = this.joints();
-    const dt = this.controlDt;
-    for (let i = 0; i < js.length; i++) {
-      const j = js[i];
-      this.targets[i] = Math.min(j.hi, Math.max(j.lo, this.targets[i] + (u[i] ?? 0) * ASSIST.rate * dt));
-    }
-    const { qpos, qvel, ctrl } = p.data;
-    for (let k = 0; k < task.nSubSteps; k++) {
+    const easy = this.level === 'easy' ? task.easy : null;
+    if (easy) {
+      // each input adds its per-joint angles, scaled by how far it is pressed
+      for (let i = 0; i < js.length; i++) this.targets[i] = js[i].neutral;
+      easy.controls.forEach((c, i) => {
+        const x = Math.max(-1, Math.min(1, u[i] ?? 0));
+        const dir = x > 0 ? c.on.pos : c.on.neg;
+        for (const j in dir) this.targets[j] += Math.abs(x) * dir[j];
+      });
+    } else {
       for (let i = 0; i < js.length; i++) {
         const j = js[i];
-        const c = ASSIST.kp * (this.targets[i] - qpos[j.q]) - ASSIST.kd * qvel[j.v];
+        const x = Math.max(-1, Math.min(1, u[i] ?? 0));
+        this.targets[i] = j.neutral + x * (x > 0 ? j.hi - j.neutral : j.neutral - j.lo);
+      }
+    }
+    const { qpos, qvel, ctrl } = p.data;
+    const bal = this._bal;
+    const steady = easy?.steady;
+    for (let k = 0; k < task.nSubSteps; k++) {
+      const lean = bal ? bal.state() : null;
+      if (steady) this._steady(steady);
+      for (let i = 0; i < js.length; i++) {
+        const j = js[i];
+        let tgt = this.targets[i];
+        tgt = Math.min(j.hi, Math.max(j.lo, tgt));
+        const g = bal?.gains[i];
+        if (g) tgt += g[0] * lean[0] + g[1] * lean[1] + (g[2] ?? 0) * lean[2] + (g[3] ?? 0) * lean[3];
+        const c = PD.kp * (tgt - qpos[j.q]) - PD.kd * qvel[j.v];
         ctrl[i] = Math.max(-1, Math.min(1, c));
       }
       p.stepLegacy(1);
     }
+  }
+
+  /**
+   * Easy's training wheels (task.easy.steady = {kp, kd}): a torque on the
+   * torso toward upright. Like the balance it fades out past ~37 degrees of
+   * tilt, so a big stumble still falls and a body on the ground stays there.
+   */
+  _steady({ kp, kd }) {
+    const { p } = this;
+    const d = p.data;
+    this._st ??= { pa: p.qposAdr('rooty'), pv: p.dofAdr('rooty'), i: 6 * p.id('body', 'torso') + 4 };
+    const { pa, pv, i } = this._st;
+    const pitch = Math.atan2(Math.sin(d.qpos[pa]), Math.cos(d.qpos[pa]));
+    const w = Math.max(0, Math.min(1, (Math.cos(pitch) - 0.5) / 0.3));
+    d.xfrc_applied[i] = -w * (kp * pitch + kd * d.qvel[pv]);
+  }
+
+  /**
+   * Easy-level balance (task.balance): each listed joint's target also moves
+   * by gains . [torso pitch, pitch rate, centre of mass ahead of the foot,
+   * forward speed], so a body that is up rights itself a little without input.
+   */
+  _balance() {
+    const b = this.task.balance;
+    if (!b) return null;
+    const { p } = this;
+    const pa = p.qposAdr('rooty'), pv = p.dofAdr('rooty'), xv = p.dofAdr('rootx');
+    const torso = p.id('body', 'torso');
+    const foot = b.foot ? p.id('geom', b.foot) : -1;
+    const s = [0, 0, 0, 0];
+    return {
+      gains: b.gains,
+      // fades out past ~37 degrees of tilt (gone by 60), so a body lying on
+      // the ground keeps still instead of flailing itself upright
+      state() {
+        const d = p.data;
+        const pitch = Math.atan2(Math.sin(d.qpos[pa]), Math.cos(d.qpos[pa]));
+        const w = Math.max(0, Math.min(1, (Math.cos(pitch) - 0.5) / 0.3));
+        s[0] = w * pitch;
+        s[1] = w * d.qvel[pv];
+        s[2] = foot < 0 ? 0 : w * (d.subtree_com[3 * torso] - d.geom_xpos[3 * foot]);
+        s[3] = w * d.qvel[xv];
+        return s;
+      },
+    };
   }
 
   /** Action from an attached trained policy (see game/policy.js), if any. */

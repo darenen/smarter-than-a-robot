@@ -8,8 +8,7 @@ import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
 import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
 import { SUITES, groupTasks } from '../src/game/arcade.js';
-import * as SHOW from '../src/game/show.js';
-import { info } from '../src/game/baselines.js';
+import * as G from '../src/game/games.js';
 import fs from 'node:fs';
 
 // storage.js reads localStorage on first use: give it an in-memory one.
@@ -92,7 +91,7 @@ check('when storage is full, replays go and bests stay', Object.keys(saved.runs)
 // --- touch button names
 const names = (controls) => controls.filter((c) => !c.toggle).flatMap((c) => spoken(c, rockerKeys(c)));
 const walker = DMC_TASKS.find((t) => t.id === 'walker-walk').controls;
-check('walker: "Right hip up" / "Right hip down"', eq(names(walker).slice(0, 2), ['Right hip up', 'Right hip down']), names(walker).join(', '));
+check('walker: "Right hip: forward" / "Right hip: back"', eq(names(walker).slice(0, 2), ['Right hip: forward', 'Right hip: back']), names(walker).join(', '));
 check('cartpole: left/right', eq(names(DMC_TASKS.find((t) => t.id === 'cartpole-swingup').controls), ['Push cart left', 'Push cart right']));
 check('Meta-World: up first, then down', eq(names(MW_CONTROLS).slice(-2), ['Up', 'Down']), names(MW_CONTROLS).join(', '));
 const humanoid = DMC_TASKS.find((t) => t.id === 'humanoid-stand').controls;
@@ -138,30 +137,34 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   check('unlisted task lands in "More"', groupTasks('dmc', [...all, extra]).at(-1).tasks[0] === extra);
 }
 
-// --- game show: locomotion only, every target needs real play
+// --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  const LOCO = ['walker', 'hopper', 'cheetah', 'acrobot', 'humanoid'];
-  check('show has 10 rounds', SHOW.ROUNDS.length === 10 && SHOW.LADDER.length === 10);
-  for (const [i, r] of [...SHOW.ROUNDS.map((r, i) => [`round ${i + 1}`, r]), ...SHOW.FINALS.map((r, i) => [`final ${i + 1}`, r])]) {
-    const task = DMC_TASKS.find((t) => t.id === r.task);
-    check(`${i} (${r.task}) is a locomotion task`, !!task && LOCO.includes(task.domain));
+  for (const g of G.GAMES) {
+    const task = DMC_TASKS.find((t) => t.id === g.id);
+    check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
-    if (r.method === 'sac-here') check(`${i} uses a real trained-here checkpoint`, !!policies[r.task]?.some((c) => c.step === r.step));
-    const tgt = SHOW.target(r, 'dmc', policies).value;
-    const floor = Math.max(info(r.task).idleMax ?? 0, info(r.task).random ?? 0);
-    check(`${i} target ${tgt} beats doing nothing (${floor.toFixed(0)})`, tgt > floor);
-    check(`${i} marks interpolated scores`, !!r.interpolated === (r.method !== 'sac-here' && r.step % 100000 !== 0));
-    // assisted controls: the target must beat pressing nothing with assist on
-    if (task.assist) {
-      const a = SHOW.asPlayed(r, true);
-      const at = SHOW.target(a, 'dmc', policies).value;
-      const idle = SHOW.ASSIST_IDLE_MAX[r.task];
-      check(`${i} assisted target ${at} beats assisted do-nothing (${idle})`, idle !== undefined && at > idle);
-      check(`${i} assisted opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
-    } else check(`${i} has no assisted opponent (no assisted mode)`, !r.assist);
+    const board = G.robotBoard(g.id, policies);
+    check(`${g.name}: leaderboard has robots, best first`, board.length >= 5 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
+    check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
   }
-  check('grades climb', SHOW.ROUNDS.every((r, i) => i === 0 || r.grade >= SHOW.ROUNDS[i - 1].grade));
+  // rows: short boards in full; long ones keep the top three, you and your neighbours
+  const board = Array.from({ length: 12 }, (_, i) => ({ name: `R${i}`, value: 1000 - 80 * i }));
+  check('rank: above everyone is #1', G.rankOf(board, 2000) === 1 && G.rankOf(board, -1) === 13);
+  const rows = G.boardRows(board, 300, 'Me');
+  check('long board keeps the top three and you', rows.slice(0, 3).map((r) => r.name).join() === 'R0,R1,R2' && rows.some((r) => r.you && r.name === 'Me'));
+  const yi = rows.findIndex((r) => r.you);
+  check('you sit between your neighbours', rows[yi - 1].value >= 300 && rows[yi + 1].value < 300 && rows.some((r) => r.gap));
+  check('short board is shown whole', G.boardRows(board.slice(0, 5), 300).length === 6);
+  // easy key maps: fewer keys, only real joints, no key used twice
+  for (const t of DMC_TASKS.filter((x) => x.easy)) {
+    const nu = t.controls.length;
+    const cs = t.easy.controls;
+    check(`${t.id}: easy has fewer keys`, cs.length < nu);
+    check(`${t.id}: easy keys drive real joints`, cs.every((c) => [...Object.keys(c.on.pos), ...Object.keys(c.on.neg)].every((j) => +j >= 0 && +j < nu)));
+    const codes = cs.flatMap((c) => [...c.neg, ...c.pos]);
+    check(`${t.id}: easy keys are distinct`, new Set(codes).size === codes.length);
+  }
 }
 
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');

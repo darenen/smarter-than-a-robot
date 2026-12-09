@@ -2,7 +2,9 @@
 // trained SAC robot, but through a keyboard (each motor is a key pair that is
 // up, held, or held with Shift) and with human reaction lag. If even this
 // tireless player can't reach a round's target, the round is suspect.
-//   node tools/sim_human_dmc.mjs [--delay 150] [--episodes 5] [task ...]
+// With --level easy|medium the same keys go through that control level
+// (DmcEnv.setLevel): a person pressing what the robot would press.
+//   node tools/sim_human_dmc.mjs [--delay 150] [--episodes 5] [--level hard] [task ...]
 import loadMujoco from '@mujoco/mujoco';
 import fs from 'node:fs';
 import { Physics } from '../src/core/physics.js';
@@ -20,6 +22,8 @@ const opt = (name, def) => {
   args.splice(i, 2);
   return v;
 };
+const li = args.indexOf('--level');
+const level = li < 0 ? 'hard' : args.splice(li, 2)[1];
 const delayMs = opt('--delay', 150);
 const episodes = opt('--episodes', 5);
 const only = args;
@@ -63,6 +67,8 @@ for (const id of Object.keys(index)) {
   const p = Physics.fromXml(mj, fs.readFileSync(new URL(`../public/models/dmc/${task.domain}.xml`, import.meta.url), 'utf8'));
   const env = new DmcEnv(p, task);
   env.policy = new MlpPolicy(ck);
+  env.setLevel(level);
+  if (level !== 'hard' && !env.assist) continue; // no easy/medium for this body
   const cols = [['robot', { delaySteps: 0 }], ['keys', { quantize: true, delaySteps: 0 }]];
   for (const sp of [1, 0.5]) {
     const delaySteps = Math.round((delayMs / 1000) * sp / env.controlDt);
@@ -74,6 +80,6 @@ for (const id of Object.keys(index)) {
     const rets = Array.from({ length: episodes }, (_, e) => run(env, 500 + e, v)).sort((a, b) => a - b);
     return `${name} ${rets[rets.length >> 1].toFixed(0)} (best ${rets.at(-1).toFixed(0)})`;
   });
-  console.log(`${id.padEnd(18)} ${ck.step / 1000}K  ${out.join(' | ')}`);
+  console.log(`${id.padEnd(18)} ${level === 'hard' ? '' : level + ' '}${ck.step / 1000}K  ${out.join(' | ')}`);
   p.dispose();
 }

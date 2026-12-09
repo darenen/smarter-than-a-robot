@@ -1,4 +1,4 @@
-// Per-browser progress (best scores, show stats, settings). Everything is
+// Per-browser progress (best scores, replays, settings). Everything is
 // wrapped so private windows / blocked storage just behave like a fresh visit.
 
 const KEY = 'smarter-than-a-robot:v1';
@@ -12,7 +12,6 @@ function load() {
     cache = {};
   }
   cache.bests ??= {};
-  cache.show ??= { played: 0, bestWinnings: 0, wins: 0 };
   cache.settings ??= {};
   cache.daily ??= {};
   cache.runs ??= {};
@@ -49,7 +48,7 @@ function b64ToF32(b64) {
 // 1 MB of storage. No-time-limit runs can go on far longer than an episode.
 const MAX_TAPE = 200000;
 
-/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep, endless, assist}. */
+/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep, endless, level}. */
 export function getRun(taskId) {
   const r = load().runs[taskId];
   if (!r) return null;
@@ -74,20 +73,11 @@ export function recordResult(taskId, run) {
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
   else s.bests[taskId].attempts = (prev.attempts ?? 0) + 1;
   if ((better || (!prev && !s.runs[taskId])) && tape?.length && nInputs) {
-    if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, assist: !!r.assist };
+    if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, level: r.level ?? 'hard' };
     else if (better) delete s.runs[taskId]; // too long to keep; don't leave an older, worse run as "your best"
   }
   save();
   return better;
-}
-
-export const showStats = () => load().show;
-export function recordShow(winnings, won) {
-  const s = load();
-  s.show.played++;
-  if (won) s.show.wins++;
-  s.show.bestWinnings = Math.max(s.show.bestWinnings, winnings);
-  save();
 }
 
 export const getSetting = (k, d) => load().settings[k] ?? d;

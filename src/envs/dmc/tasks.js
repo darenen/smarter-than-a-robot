@@ -221,9 +221,30 @@ const acrobotSwingup = {
   controls: [ctl('Elbow torque', ['ArrowRight', 'KeyD'], ['ArrowLeft', 'KeyA'], 'lx', true)],
 };
 
+// `assist: true`: easy and medium controls are offered (DmcEnv.setLevel).
+// `balance` (easy only): per joint index, gains on [torso pitch, pitch rate,
+// centre of mass ahead of `foot`, forward speed] added to its target angle.
+// Tuned in tools/sim_levels.mjs: enough to stop a tip, not enough to walk.
+// `easy` (optional): easy's own, shorter key map. Each entry's `on.pos` /
+// `on.neg` gives the angle (rad, from neutral) it asks of each joint index at
+// a full press (joints left out stay at neutral); `steady` is easy's
+// training wheels (DmcEnv._steady). Tuned in tools/sim_easy.mjs and
+// tools/sim_fun.mjs so that many simple left/right rhythms move the body.
+const easyCtl = (label, neg, pos, pad, invert, on) => ({ ...ctl(label, neg, pos, pad, invert), on });
 const cheetahRun = {
   domain: 'cheetah',
-  assist: true, // assisted control available (DmcEnv.setAssist)
+  // easy/medium endless play respawns a cheetah that has flipped over
+  fallen: (p) => Math.cos(p.qpos('rooty')) < 0,
+  assist: true,
+  // easy settings tuned with tools/sim_fun.mjs --search
+  balance: { gains: { 0: [-1.54, -0.46] } },
+  easy: {
+    steady: { kp: 220, kd: 22 },
+    controls: [
+      easyCtl('Back leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: -0.45, 1: -0.68, 2: -0.6 }, neg: { 0: 0.65, 1: -0.74, 2: 0.61 } }),
+      easyCtl('Front leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: -0.53, 4: -0.35, 5: -0.65 }, neg: { 3: -0.18, 4: -0.87, 5: 0.39 } }),
+    ],
+  },
   nSubSteps: 1,
   init(p, rng) {
     const m = p.model;
@@ -239,12 +260,12 @@ const cheetahRun = {
     });
   },
   controls: [
-    ctl('Back thigh', ['KeyA'], ['KeyQ'], 'ly', true),
-    ctl('Back shin', ['KeyS'], ['KeyW'], 'lx'),
-    ctl('Back foot', ['KeyD'], ['KeyE'], 'lt'),
-    ctl('Front thigh', ['KeyJ'], ['KeyU'], 'ry', true),
-    ctl('Front shin', ['KeyK'], ['KeyI'], 'rx'),
-    ctl('Front foot', ['KeyL'], ['KeyO'], 'rt'),
+    ctl('Back thigh: forward / back', ['KeyA'], ['KeyQ'], 'ly', true),
+    ctl('Back shin: forward / back', ['KeyS'], ['KeyW'], 'lx'),
+    ctl('Back foot: forward / back', ['KeyD'], ['KeyE'], 'lt'),
+    ctl('Front thigh: forward / back', ['KeyJ'], ['KeyU'], 'ry', true),
+    ctl('Front shin: forward / back', ['KeyK'], ['KeyI'], 'rx'),
+    ctl('Front foot: forward / back', ['KeyL'], ['KeyO'], 'rt'),
   ],
 };
 
@@ -252,6 +273,20 @@ function walker(moveSpeed) {
   return {
     domain: 'walker',
     assist: true,
+    // easy/medium endless play respawns a walker that is down (not on Get up,
+    // where getting up is the game)
+    fallen: moveSpeed > 0 ? (p) => p.xpos('torso')[2] < 0.6 : undefined,
+    // tuned with tools/sim_fun.mjs --search: no falls for simple rhythms
+    balance: { gains: { 0: [0.57, -0.13, 0, 0.51], 3: [0.57, -0.13, 0, 0.51], 1: [-0.33, 0, 0, -0.69], 4: [-0.33, 0, 0, -0.69] } },
+    easy: {
+      // training wheels: firm when walking; on Get up just enough that the
+      // right rhythm (about a quarter of simple ones) gets you up
+      steady: moveSpeed > 0 ? { kp: 270, kd: 27 } : { kp: 120, kd: 12 },
+      controls: [
+        easyCtl('Right leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: 0.83, 1: -0.66 }, neg: { 0: -0.07, 1: -0.01 } }),
+        easyCtl('Left leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: 0.83, 4: -0.66 }, neg: { 3: -0.07, 4: -0.01 } }),
+      ],
+    },
     nSubSteps: 10,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);
@@ -267,12 +302,12 @@ function walker(moveSpeed) {
       return (stand * (5 * move + 1)) / 6;
     },
     controls: [
-      ctl('Right hip', ['KeyA'], ['KeyQ'], 'ly', true),
-      ctl('Right knee', ['KeyS'], ['KeyW'], 'lx'),
-      ctl('Right ankle', ['KeyD'], ['KeyE'], 'lt'),
-      ctl('Left hip', ['KeyJ'], ['KeyU'], 'ry', true),
-      ctl('Left knee', ['KeyK'], ['KeyI'], 'rx'),
-      ctl('Left ankle', ['KeyL'], ['KeyO'], 'rt'),
+      ctl('Right hip: back / forward', ['KeyA'], ['KeyQ'], 'ly', true),
+      ctl('Right knee: bend / straighten', ['KeyS'], ['KeyW'], 'lx'),
+      ctl('Right ankle: toes down / toes up', ['KeyD'], ['KeyE'], 'lt'),
+      ctl('Left hip: back / forward', ['KeyJ'], ['KeyU'], 'ry', true),
+      ctl('Left knee: bend / straighten', ['KeyK'], ['KeyI'], 'rx'),
+      ctl('Left ankle: toes down / toes up', ['KeyL'], ['KeyO'], 'rt'),
     ],
   };
 }
@@ -281,6 +316,10 @@ function hopper(hopping) {
   return {
     domain: 'hopper',
     assist: true,
+    balance: {
+      foot: 'foot',
+      gains: { 0: [0.54, 0.23, 1.47, -0.6], 1: [-1.88, 0.09, -1.18, 0], 2: [0, 0.18, 0, 0], 3: [1.47, 0.49, 3.98, -0.08] },
+    },
     nSubSteps: 4,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);
@@ -298,10 +337,10 @@ function hopper(hopping) {
       return standing * smallControl;
     },
     controls: [
-      ctl('Waist', ['KeyA'], ['KeyQ'], 'ly', true),
-      ctl('Hip', ['KeyS'], ['KeyW'], 'lx'),
-      ctl('Knee', ['KeyD'], ['KeyE'], 'ry', true),
-      ctl('Ankle', ['KeyF'], ['KeyR'], 'rx'),
+      ctl('Waist: lean back / lean forward', ['KeyA'], ['KeyQ'], 'ly', true),
+      ctl('Hip: forward / back', ['KeyS'], ['KeyW'], 'lx'),
+      ctl('Knee: straighten / bend', ['KeyD'], ['KeyE'], 'ry', true),
+      ctl('Ankle: toes up / toes down', ['KeyF'], ['KeyR'], 'rx'),
     ],
   };
 }

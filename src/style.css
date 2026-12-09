@@ -384,3 +384,65 @@ kbd.unbound { opacity: 0.5; }
   .kbtn { min-height: 36px; min-width: 40px; }
   input[type='range'] { height: 32px; }
 }
+
+/* ---- home: one card, one big action; the game's robot plays behind it ---- */
+.io-home { display: grid; place-items: center; align-content: center; gap: 14px; padding: 24px 16px; }
+.io-card { width: min(560px, 100%); display: grid; gap: 18px; text-align: center; padding: clamp(22px, 4vw, 34px); background: rgba(12, 11, 36, 0.84); border: 1px solid var(--line); border-radius: 22px; backdrop-filter: blur(8px); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
+.io-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 6vw, 2.5rem); line-height: 1.05; }
+.io-title span { color: var(--robot); }
+.io-sub { margin: 0; color: var(--muted); }
+.io-games { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.io-game { display: grid; gap: 2px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); color: var(--text); font: inherit; cursor: pointer; }
+.io-game b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; }
+.io-game span { font-size: 0.75rem; color: var(--muted); }
+.io-game:hover { border-color: rgba(255, 255, 255, 0.3); }
+.io-game.on { background: var(--ink-3); border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.io-game:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.io-level { display: grid; justify-items: center; gap: 4px; }
+.io-level .field { margin: 0; justify-items: center; }
+.io-level p { margin: 0; max-width: 44ch; }
+.io-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: var(--muted); font-size: 0.9rem; }
+.io-keys details { text-align: left; width: 100%; }
+.io-keys summary { cursor: pointer; text-align: center; }
+.io-go { display: flex; gap: 10px; }
+.io-name { flex: 1; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); color: var(--text); font: inherit; font-size: 1.05rem; }
+.io-name:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.io-go .btn { min-width: 140px; }
+.io-foot { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.io-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 0.9rem; }
+.io-links a { padding: 8px 4px; color: var(--muted); text-decoration: none; }
+.io-links a:hover { color: var(--text); }
+@media (min-width: 1000px) {
+  .screen.clear.io-home { justify-items: start; padding-left: max(40px, 7vw); background: linear-gradient(90deg, rgba(12, 11, 36, 0.8) 0%, rgba(12, 11, 36, 0.45) 50%, rgba(12, 11, 36, 0.05) 100%); }
+  .io-links { width: min(560px, 100%); }
+}
+@media (max-width: 560px) {
+  .io-games { grid-template-columns: repeat(3, 1fr); }
+  .io-go { flex-direction: column; }
+}
+
+/* ---- in-run leaderboard and "passed a robot" toasts ---- */
+.hud-board { position: absolute; right: 12px; top: 120px; width: 240px; display: grid; gap: 1px; font-size: 0.85rem; padding: 8px 10px; }
+.brow { display: flex; justify-content: space-between; gap: 10px; padding: 3px 6px; border-radius: 6px; }
+.brow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.brow b { color: var(--robot); font-variant-numeric: tabular-nums; }
+.brow.you { background: rgba(255, 138, 61, 0.18); }
+.brow.you span, .brow.you b { color: var(--human); font-weight: 700; }
+.brow.gap { justify-content: center; padding: 0; color: var(--muted); }
+.toast { position: fixed; left: 50%; top: 28%; transform: translateX(-50%); padding: 10px 18px; border: 1px solid var(--human); border-radius: 999px; background: rgba(12, 11, 36, 0.92); color: var(--text); font-weight: 700; white-space: nowrap; pointer-events: none; animation: toast 1.8s ease-out both; }
+@keyframes toast {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -12px); }
+}
+@media (max-width: 560px) { .hud-board { width: 180px; font-size: 0.75rem; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation-duration: 0.01s; animation-delay: 1.7s; } }
+
+/* ---- run result ---- */
+.io-result { text-align: center; }
+.io-rank { font-family: var(--display); font-size: clamp(2.6rem, 10vw, 4rem); line-height: 1; color: var(--gold); }
+.io-rank span { font-size: 0.4em; color: var(--muted); }
+.io-line { font-size: 1.15rem; margin: 0; }
+.io-more { text-align: left; margin-top: 6px; }
+.io-more summary { cursor: pointer; color: var(--muted); text-align: center; }

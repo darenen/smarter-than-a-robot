@@ -2,8 +2,11 @@ import { Rng } from '../../core/rng.js';
 import { OBS } from './obs.js';
 
 // Control levels for the legged bodies (task.assist), easiest first:
-//   easy:   medium, plus balance: some joints also lean the body back toward
-//           upright (task.balance), so it doesn't topple while you step.
+//   easy:   fewer keys (task.easy): each moves a whole leg, e.g. "right leg
+//           forward" swings the hip and moves the knee with it. Plus
+//           balance: some joints also lean the body
+//           back toward upright (task.balance), so it doesn't topple while
+//           you step.
 //   medium: while a key is held its joint swings toward that end of its range
 //           (Shift: about a third of the way); let go and it springs back to
 //           straight. A PD controller at the physics rate drives each motor
@@ -67,6 +70,12 @@ export class DmcEnv {
   /** 'easy' | 'medium' | 'hard'; bodies without assisted modes always play hard. */
   setLevel(level) {
     this.level = this.canAssist && (level === 'easy' || level === 'medium') ? level : 'hard';
+    this.nInputs = this.controls.length;
+  }
+
+  /** The key map for the current level: easy has its own, shorter one. */
+  get controls() {
+    return this.level === 'easy' && this.task.easy ? this.task.easy.controls : this.task.controls;
   }
 
   /**
@@ -130,10 +139,21 @@ export class DmcEnv {
   _assistedStep(u) {
     const { p, task } = this;
     const js = this.joints();
-    for (let i = 0; i < js.length; i++) {
-      const j = js[i];
-      const x = Math.max(-1, Math.min(1, u[i] ?? 0));
-      this.targets[i] = j.neutral + x * (x > 0 ? j.hi - j.neutral : j.neutral - j.lo);
+    const easy = this.level === 'easy' ? task.easy : null;
+    if (easy) {
+      // each input adds its per-joint angles, scaled by how far it is pressed
+      for (let i = 0; i < js.length; i++) this.targets[i] = js[i].neutral;
+      easy.controls.forEach((c, i) => {
+        const x = Math.max(-1, Math.min(1, u[i] ?? 0));
+        const dir = x > 0 ? c.on.pos : c.on.neg;
+        for (const j in dir) this.targets[j] += Math.abs(x) * dir[j];
+      });
+    } else {
+      for (let i = 0; i < js.length; i++) {
+        const j = js[i];
+        const x = Math.max(-1, Math.min(1, u[i] ?? 0));
+        this.targets[i] = j.neutral + x * (x > 0 ? j.hi - j.neutral : j.neutral - j.lo);
+      }
     }
     const { qpos, qvel, ctrl } = p.data;
     const bal = this._bal;
@@ -142,6 +162,7 @@ export class DmcEnv {
       for (let i = 0; i < js.length; i++) {
         const j = js[i];
         let tgt = this.targets[i];
+        tgt = Math.min(j.hi, Math.max(j.lo, tgt));
         const g = bal?.gains[i];
         if (g) tgt += g[0] * lean[0] + g[1] * lean[1] + (g[2] ?? 0) * lean[2] + (g[3] ?? 0) * lean[3];
         const c = PD.kp * (tgt - qpos[j.q]) - PD.kd * qvel[j.v];

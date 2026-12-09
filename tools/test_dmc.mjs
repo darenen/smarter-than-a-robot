@@ -163,7 +163,14 @@ for (const [key, vec] of Object.entries(vectors)) {
     if (i >= 800) flail = Math.max(flail, ...env.joints().map((j, k) => Math.abs(p.data.qpos[j.q] - before[k]) / env.controlDt));
   }
   check('easy: a fallen walker lies still', p.xpos('torso')[2] < 0.6 && flail < 0.5, `torso at ${p.xpos('torso')[2].toFixed(2)} m, joints up to ${flail.toFixed(2)} rad/s`);
+  // easy's own key map: two key pairs, a whole leg each
+  env.setLevel('easy');
+  check('easy walker has 2 inputs (hard has 6)', env.nInputs === 2 && env.controls.length === 2);
+  fromStanding('easy', () => [1, 0], 20);
+  const q = (n) => p.qpos(n);
+  check('easy: Q swings the right leg forward', q('right_hip') > 0.25 && Math.abs(q('left_hip')) < 0.2, `hips ${q('right_hip').toFixed(2)} / ${q('left_hip').toFixed(2)}`);
   env.setLevel('hard');
+  check('hard walker has 6 inputs again', env.nInputs === 6);
   check('acrobot has only hard controls', !DMC_TASKS.find((t) => t.id === 'acrobot-swingup').assist);
   p.dispose();
 }

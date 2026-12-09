@@ -225,10 +225,21 @@ const acrobotSwingup = {
 // `balance` (easy only): per joint index, gains on [torso pitch, pitch rate,
 // centre of mass ahead of `foot`, forward speed] added to its target angle.
 // Tuned in tools/sim_levels.mjs: enough to stop a tip, not enough to walk.
+// `easy` (optional): easy's own, shorter key map. Each entry's `on.pos` /
+// `on.neg` gives the angle (rad, from neutral) it asks of each joint index at
+// a full press (joints left out stay at neutral). Tuned in tools/sim_easy.mjs
+// so that many simple left/right rhythms move the body.
+const easyCtl = (label, neg, pos, pad, invert, on) => ({ ...ctl(label, neg, pos, pad, invert), on });
 const cheetahRun = {
   domain: 'cheetah',
   assist: true,
   balance: { gains: { 0: [1, 0.3] } },
+  easy: {
+    controls: [
+      easyCtl('Back leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: -0.29, 1: 0.3, 2: -1.5 }, neg: { 0: 0.98, 1: 0.1, 2: 0.78 } }),
+      easyCtl('Front leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: -0.46, 4: -0.57, 5: 0.26 }, neg: { 3: -0.09, 4: 0.05, 5: 0.26 } }),
+    ],
+  },
   nSubSteps: 1,
   init(p, rng) {
     const m = p.model;
@@ -258,6 +269,12 @@ function walker(moveSpeed) {
     domain: 'walker',
     assist: true,
     balance: { gains: { 0: [-1, -0.3], 3: [-1, -0.3] } },
+    easy: {
+      controls: [
+        easyCtl('Right leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: 0.83, 1: -0.66 }, neg: { 0: -0.07, 1: -0.01 } }),
+        easyCtl('Left leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: 0.83, 4: -0.66 }, neg: { 3: -0.07, 4: -0.01 } }),
+      ],
+    },
     nSubSteps: 10,
     init(p, rng) {
       randomizeLimitedAndRotationalJoints(p, rng);

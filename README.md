@@ -27,9 +27,19 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   (9×9 to 15×15, about 3 to 11 minutes). The leaderboard is the paper's:
   Dreamer, Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the
   map, and the average human. Robots win on 9×9; from 11×11 up, the human
-  average beats every robot.
-- **Play (home screen):** pick one of five DMC games (Walk, Sprint, Get up, Run,
-  Swing), a difficulty and optionally a name, and press Play. There's no time
+  average beats every robot. Afterwards the result card shows the whole maze
+  from above. On phones: turn buttons under the left thumb, a big forward
+  button under the right.
+- **Catch and Reach (home screen):** the two short DMC games a person can
+  win: swing a cup to catch a ball on a string (ball-in-cup catch), and put a
+  two-link arm's tip on a target (reacher easy). These keep the benchmark's
+  own 20-second episode, so getting there fast is the whole game. Catch skips
+  the starts (about 1 in 5) where the ball drops into the cup with no help, so
+  a win always takes a catch. `node tools/sim_catch_reach.mjs` plays them with
+  simple lagged players to check they're winnable (cartpole balance isn't at
+  real time, so it's not on the home screen).
+- **Play (home screen):** pick one of the five movement games (Walk, Sprint,
+  Get up, Run, Swing), a difficulty and optionally a name, and press Play. There's no time
   limit: your score is your best 1,000 steps in a row (the length of the
   robots' episodes). A leaderboard on the right lists the robots, from each
   algorithm's published checkpoints (25K, 100K and 500K training steps) and
@@ -44,7 +54,10 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   share (score vs the robot, tries, a score bar).
 - **Arcade:** all 38 benchmarks, with a tab for each suite (DeepMind Control,
   Meta-World) and the tasks grouped by what the robot has to do. DeepMind
-  Control tasks have no time limit (best 1,000 steps in a row), and the walker,
+  Control tasks have no time limit (best 1,000 steps in a row), except the
+  reach-and-hold ones (ball in cup, reacher, point mass, finger turn), which
+  keep the benchmark's 1,000-step episode: with no time limit you could reach
+  the target once and wait out a perfect score. The walker,
   hopper and cheetah can be played on Easy, Medium or Hard, with separate bests
   and replays. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World

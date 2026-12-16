@@ -1,6 +1,6 @@
 // Scores of simple robots on Memory Maze, for the leaderboard's "Random
 // robot" row and as a sanity check of the port (the paper gives no random
-// score). Usage: node tools/sim_maze.mjs [episodes=20] [sizes=9,11,13,15]
+// score). Usage: node tools/sim_maze.mjs [episodes=20] [sizes=9,11,13,15] [policies=random,wander]
 //   random: one of the six discrete actions, uniformly, every step
 //   wander: roll ahead, turn away from walls (the home screen's ball)
 
@@ -11,12 +11,13 @@ import { Rng } from '../src/core/rng.js';
 
 const episodes = +(process.argv[2] ?? 20);
 const sizes = (process.argv[3] ?? '9,11,13,15').split(',').map(Number);
+const policies = (process.argv[4] ?? 'random,wander').split(',');
 const mj = await loadMujoco();
 const assets = Object.fromEntries(TEXTURE_FILES.map((f) => [f, new Uint8Array(fs.readFileSync(new URL(`../public/models/maze/${f}`, import.meta.url)))]));
 const ACTIONS = [[0, 0], [1, 0], [0, -1], [0, 1], [1, -1], [1, 1]];
 
 for (const task of MAZE_TASKS.filter((t) => sizes.includes(t.size))) {
-  for (const policy of ['random', 'wander']) {
+  for (const policy of policies) {
     const scores = [];
     for (let ep = 0; ep < episodes; ep++) {
       const env = new MazeEnv(mj, task, assets);

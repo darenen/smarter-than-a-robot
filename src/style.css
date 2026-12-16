@@ -309,6 +309,11 @@ input[type='range'] { accent-color: var(--robot); }
 
 /* ---- modal / results -------------------------------------------------------- */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 7, 24, 0.72); backdrop-filter: blur(4px); pointer-events: auto; overflow: auto; }
+.modal.reveal { background: rgba(8, 7, 24, 0.3); backdrop-filter: none; }
+@media (min-width: 1000px) {
+  .modal.reveal { justify-items: start; padding-left: max(40px, 7vw); }
+  .modal.reveal .sheet { width: min(520px, 100%); }
+}
 .modal .sheet { width: min(760px, 100%); background: linear-gradient(180deg, #1b1848, #110f30); border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 .verdict { font-family: var(--display); font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1; margin: 4px 0 10px; }
 .verdict.win { color: var(--good); text-shadow: 0 4px 0 #0b5a2a; }
@@ -391,7 +396,7 @@ kbd.unbound { opacity: 0.5; }
 .io-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 6vw, 2.5rem); line-height: 1.05; }
 .io-title span { color: var(--robot); }
 .io-sub { margin: 0; color: var(--muted); }
-.io-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.io-games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .io-game { display: grid; gap: 2px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); color: var(--text); font: inherit; cursor: pointer; }
 .io-game b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; }
 .io-game span { font-size: 0.75rem; color: var(--muted); }
@@ -417,7 +422,9 @@ kbd.unbound { opacity: 0.5; }
   .io-links { width: min(560px, 100%); }
 }
 @media (max-width: 560px) {
-  .io-games { grid-template-columns: repeat(3, 1fr); }
+  .io-game { padding: 10px 2px; }
+  .io-game b { font-size: 0.85rem; }
+  .io-game span { font-size: 0.68rem; }
   .io-go { flex-direction: column; }
 }
 
@@ -440,7 +447,12 @@ kbd.unbound { opacity: 0.5; }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -12px); }
 }
-@media (max-width: 560px) { .hud-board { width: 180px; font-size: 0.75rem; } }
+/* phones: just the robot above you, you and the one below, under the view (it would cover the maze) */
+@media (max-width: 560px) {
+  .hud-board { top: auto !important; bottom: 128px; left: 50%; right: auto; transform: translateX(-50%); width: min(260px, 70vw); font-size: 0.75rem; padding: 6px 8px; }
+  .hud-board > .small, .hud-board .brow.gap { display: none; }
+  .hud-board .brow:not(.you):not(:has(+ .brow.you)):not(.brow.you + .brow) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .toast { animation-duration: 0.01s; animation-delay: 1.7s; } }
 
 /* ---- run result ---- */

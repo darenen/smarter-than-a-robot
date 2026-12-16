@@ -1,11 +1,13 @@
 // The games on the home screen: Memory Maze, then the DeepMind Control
 // benchmarks that are most fun to play with keys (tools/sim_levels.mjs,
-// tools/sim_easy.mjs), easiest first. Every other benchmark is under
-// "All benchmarks".
+// tools/sim_easy.mjs, tools/sim_catch_reach.mjs), easiest first. Every other
+// benchmark is under "All benchmarks".
 //
-// A DMC run has no time limit: your score is your best 1,000 steps in a row,
-// and you climb a leaderboard of robots while you play. A maze run is the
-// benchmark's fixed-length episode.
+// A walking or swinging run has no time limit: your score is your best 1,000
+// steps in a row, and you climb a leaderboard of robots while you play. Maze,
+// Catch and Reach are the benchmark's fixed-length episode (task.episodic).
+// `note`: one line under the game's buttons on the home screen.
+// `fairStart`: skip starts that score with no input at all (see fairSeed in main.js).
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
@@ -13,15 +15,17 @@ import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
 export const MAZE_SIZES = [9, 11, 13, 15];
 export const mazeId = (n) => `memory-maze-${n}x${n}`;
 // Random robot on each size: tools/sim_maze.mjs, mean of 30 episodes.
-export const MAZE_RANDOM = { 9: 0.23, 11: 0.2 };
+export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 
 export const GAMES = [
   { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
+  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup to catch the ball, then keep it in. 20 seconds, like the robots: you score every step the ball is in the cup, so catch it fast. No freebies: starts where the ball drops in by itself are skipped.' },
+  { id: 'reacher-easy', name: 'Reach', body: 'Arm', note: 'Put the arm\'s tip on the red target and keep it there. 20 seconds, like the robots: you score every step you\'re on it.' },
   { id: 'walker-walk', name: 'Walk', body: 'Walker' },
   { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
   { id: 'walker-stand', name: 'Get up', body: 'Walker' },
   { id: 'walker-run', name: 'Run', body: 'Walker' },
-  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot' },
+  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot', note: 'One motor, so no difficulty levels: pump the swing.' },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;

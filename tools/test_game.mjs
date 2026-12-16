@@ -147,7 +147,12 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     const board = G.robotBoard(g.id, policies);
     check(`${g.name}: leaderboard has robots, best first`, board.length >= 5 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
     check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
+    // without difficulty levels the home screen shows the game's own note instead
+    if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
+    check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
   }
+  // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
+  for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
   // rows: short boards in full; long ones keep the top three, you and your neighbours
   const board = Array.from({ length: 12 }, (_, i) => ({ name: `R${i}`, value: 1000 - 80 * i }));
   check('rank: above everyone is #1', G.rankOf(board, 2000) === 1 && G.rankOf(board, -1) === 13);
@@ -196,7 +201,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${task.id}: 25 mazes are walled in, connected, with ${task.targets} targets`, sound);
     const board = G.robotBoard(task.id, {});
     check(`${task.id}: board is the paper's, best first`, board[0].name.startsWith('Oracle') && board.some((b) => b.human && b.value === task.human) && board.every((b, i) => i === 0 || b.value <= board[i - 1].value));
-    check(`${task.id}: random robot on the board once measured`, (G.MAZE_RANDOM[task.size] === undefined) !== board.some((b) => b.name === 'Random robot'));
+    check(`${task.id}: random robot on the board`, board.some((b) => b.name === 'Random robot'));
   }
   // the six discrete actions: forward rolls (roll ctrl -1), left/right steer -1/+1
   const D = MazeEnv.discrete;

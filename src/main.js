@@ -93,6 +93,10 @@ function keyNames(c) {
   return { [k.a]: na, [k.b]: nb };
 }
 
+/** A key pair in reading order (left before right, down before up), whichever way it turns the joint. */
+const RIGHTISH = new Set(['ArrowRight', 'KeyD', 'KeyL', 'ArrowUp', 'KeyW', 'KeyI']);
+const pairKeys = (c) => (RIGHTISH.has(c.neg[0]) && !RIGHTISH.has(c.pos[0]) ? [c.pos[0], c.neg[0]] : [c.neg[0], c.pos[0]]);
+
 function controlsTable(task, { edit = false, level = savedLevel() } = {}) {
   const map = KEYS.getKeyMap(task);
   const cap = (c, code) => {
@@ -103,7 +107,7 @@ function controlsTable(task, { edit = false, level = savedLevel() } = {}) {
   const rows = controlsAt(task, level).map((c) =>
     c.toggle
       ? `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.toggle[0])}</span></div>`
-      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.neg[0])} / ${cap(c, c.pos[0])}</span></div>`,
+      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${pairKeys(c).map((k) => cap(c, k)).join(' / ')}</span></div>`,
   );
   const extra = edit
     ? `<p class="small muted" id="kmsg" aria-live="polite">Pick a key, then press the one you want. Esc cancels. These keys apply to ${task.suite === 'metaworld' ? 'every Meta-World task' : `every ${esc(task.domain.replace('_', ' '))} task`}.</p>`
@@ -395,7 +399,7 @@ function homeScreen() {
         update();
       }));
     } else {
-      lv.innerHTML = assistable(t) ? ctrlModeHTML(level, t) : '<p class="small muted">One motor, so no difficulty levels: pump the swing.</p>';
+      lv.innerHTML = assistable(t) ? ctrlModeHTML(level, t) : `<p class="small muted">${esc(game.note ?? '')}</p>`;
       wireCtrlMode((l) => { level = l; update(); }, t);
     }
     const ctrls = controlsAt(t, level);
@@ -403,7 +407,7 @@ function homeScreen() {
     $app.querySelector('#io-keys').innerHTML = t.suite === 'maze'
       ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
       : ctrls.length <= 2
-        ? ctrls.map((c) => `<span>${keycaps([c.neg[0]], km)}${keycaps([c.pos[0]], km)} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>'
+        ? ctrls.map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>'
         : `<details><summary>${ctrls.length} key pairs, one per joint: show keys</summary>${controlsTable(t, { level })}</details>`;
     const mine = S.getBest(resultKey(t, level));
     const board = robotBoard(t.id, POLICIES);
@@ -430,19 +434,55 @@ function homeScreen() {
   $app.querySelector('#play').focus({ preventScroll: true });
 }
 
+/** After a maze run: the whole maze from above behind the result card, so you can see where everything was. */
+function revealMaze() {
+  const r3 = ensureRenderer();
+  r3.setSquare(false);
+  r3.setCamera('Above');
+  r3.setShift(wideHome.matches ? 0.22 : 0);
+  r3.render();
+  $app.querySelector('.modal')?.classList.add('reveal');
+}
+
 /** Where the maze leaderboard's numbers come from. */
 const mazeAboutHTML = (task) => `<p class="small">The scores are from the Memory Maze paper (Pasukonis, Lillicrap &amp; Hafner, 2022). Each robot trained for 100 million steps${task.extra ? ' (one IMPALA run went on to 400 million)' : ''}, and its score is the average of five training runs. The oracle is handed the map and always takes the shortest path, so it shows the best score possible. The human score is one player's average over ten runs, recorded in the benchmark's own player app (six moves a second by default, as here). The random robot was measured on this site.</p>
   <p class="small muted">Robots do well on small mazes, but they forget. On 11×11 and bigger, the human beats every robot by a wide margin.</p>`;
 
-/** A home-screen run: a live leaderboard of robots. DMC runs have no time limit and end once you top it; a maze run is the benchmark's episode. */
+/**
+ * A start where doing nothing scores (about 1 in 5 cup-catch starts drop the
+ * ball straight into the cup) would hand you a win for free, so a fairStart
+ * game skips them: each candidate seed is played with no input for 3 s of
+ * simulated time. That makes your run a little harder than the robots'
+ * average, which counts those free episodes. Null for other games.
+ */
+async function fairSeed(task) {
+  if (!gameById(task.id)?.fairStart) return null;
+  const env = await getEnv(task.id);
+  const idle = new Array(env.nInputs).fill(0);
+  let seed = newSeed();
+  for (let tries = 0; tries < 30; tries++, seed = newSeed()) {
+    env.reset(seed);
+    let scored = false;
+    for (let t = 0; t < Math.round(3 / env.controlDt) && !scored; t++) {
+      env.step(idle);
+      scored = env.lastReward > 0;
+    }
+    if (!scored) break;
+  }
+  return seed;
+}
+
+/** A home-screen run: a live leaderboard of robots. Walking and swinging runs have no time limit and end once you top it; maze, catch and reach runs are the benchmark's episode. */
 async function ioPlay(task, level) {
   stopAttract();
   level = levelOf(task, level);
   const board = robotBoard(task.id, POLICIES);
   const player = S.getSetting('name', '') || 'You';
   const maze = task.suite === 'maze';
+  const episodic = maze || !!task.episodic;
   const title = maze ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
-  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !maze, level, board, player, target: maze ? null : board[0].value });
+  const seed = await fairSeed(task).catch(() => null);
+  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   const you = r.score;
@@ -461,6 +501,7 @@ async function ioPlay(task, level) {
     <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button><button class="btn ghost" id="home">Change game</button></div>
     <details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>
   </div></div>`);
+  if (maze) revealMaze();
   const again = $app.querySelector('#again');
   again.addEventListener('click', () => ioPlay(task, level));
   $app.querySelector('#home').addEventListener('click', () => (location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
@@ -586,7 +627,9 @@ function taskScreen(id) {
         <h2 style="margin:10px 0 8px">${esc(task.name)}</h2>
         <p class="muted">${esc(task.blurb)}</p>
         ${tipHTML(id)}
-        <div class="panel"><h3>How you're scored</h3>${task.suite === 'dmc'
+        <div class="panel"><h3>How you're scored</h3>${task.episodic
+          ? `<p>The benchmark's own episode: ${WINDOW.toLocaleString('en-US')} control steps (${episodeSeconds(task)} s of simulated time), each paying a reward between 0 and 1 from the original dm_control reward function. Your score is the total, out of 1000, the number RL papers report. Steps before you reach the target score nothing, so be quick.</p>`
+          : task.suite === 'dmc'
           ? `<p>No time limit. Every control step pays a reward between 0 and 1 from the original dm_control reward function, and your score is your best ${WINDOW.toLocaleString('en-US')} steps in a row (${episodeSeconds(task)} s of simulated time), out of 1000: the same length as the robots' episodes, so it's the number RL papers report. Beat the robot and the run ends; or press <kbd>Esc</kbd> and End whenever you like.</p>`
           : `<p>You have 500 steps (6.25 s of simulated time) to satisfy Meta-World's success check. The scripted expert policy needs a median of <b>${ex?.medianSteps ?? '?'}</b> steps. A random policy solves it ${Math.round((B.randomScore(id) ?? 0) * 100)}% of the time.</p>`}
           <p id="mybest">${bestLine(mine)}</p>
@@ -689,8 +732,8 @@ function episodeSeconds(task) {
 async function arcadePlay(task, speed, opponent, level = 'hard') {
   stopAttract();
   level = levelOf(task, level);
-  // DMC: no time limit (best 1000 steps in a row); Meta-World keeps its 500-step benchmark
-  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc', level });
+  // DMC: no time limit (best 1000 steps in a row), except reach-and-hold tasks; Meta-World keeps its 500-step benchmark
+  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc' && !task.episodic, level });
   if (!r) return taskScreen(task.id);
   const pb = S.recordResult(resultKey(task, level), r);
   showResult({
@@ -781,7 +824,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   if (replay || autopilot) board = null;
   const keys = controlsAt(task, env.level).map((c) => c.toggle
     ? `<span class="k">${keycaps(c.toggle, keyMap)} ${esc(c.label)}</span>`
-    : `<span class="k">${c.neg.length ? keycaps([c.neg[0]], keyMap) : ''}${keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
+    : `<span class="k">${c.neg.length ? pairKeys(c).map((k) => keycaps([k], keyMap)).join('') : keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
 
   setScreen(`<div class="hud">
     <div class="hud-top">
@@ -827,7 +870,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const addTouch = () => {
     if (unTouch || autopilot) return;
     $('.hud').classList.add('touch-mode');
-    unTouch = mountTouchControls($('.hud'), input, env.controls ?? env.task.controls, { metaworld: isMw });
+    unTouch = mountTouchControls($('.hud'), input, env.controls ?? env.task.controls, { metaworld: isMw, camera: !isMaze, fine: !isMaze });
     placeInset();
   };
   if (touchSeen || prefersTouch()) addTouch();
@@ -848,9 +891,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
       : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
-    const pass = below > passed && below < board.length;
+    const pass = below > passed && (below < board.length || !endless);
     if (pass) {
-      toast(`Passed ${board[board.length - below].name}`);
+      toast(below < board.length ? `Passed ${board[board.length - below].name}` : 'Top of the board!');
       sfx.tick();
     }
     passed = below;
@@ -930,6 +973,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         els.rnum.textContent = Math.round(goalValue * frac);
       }
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
+      if (board) drawBoard(e.ret);
     }
   };
 

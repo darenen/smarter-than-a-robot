@@ -389,6 +389,9 @@ const humanoidStand = {
 
 // ---- registry ----------------------------------------------------------------
 const T = (id, name, base, meta) => ({ id, suite: 'dmc', name, ...base, ...meta });
+// `episodic: true`: a fixed target to reach and hold. With no time limit you
+// could reach it once and wait out a perfect 1,000 steps, so these keep the
+// benchmark's own episode: 1,000 steps, and reaching the target fast is the game.
 
 export const DMC_TASKS = [
   T('cartpole-balance', 'Cartpole Balance', cartpole(false), {
@@ -405,19 +408,19 @@ export const DMC_TASKS = [
   }),
   T('point_mass-easy', 'Point Mass', pointMassEasy, {
     blurb: 'Drive the ball onto the target and keep it there. Small controls score a little more.',
-    difficulty: 1, horizon: 1000, camera: 'fixed',
+    difficulty: 1, horizon: 1000, camera: 'fixed', episodic: true,
   }),
   T('reacher-easy', 'Reacher Easy', reacher(0.05), {
     blurb: 'Two-link arm. Put the fingertip on the (big) target and hold it.',
-    difficulty: 1, horizon: 1000, camera: 'fixed',
+    difficulty: 1, horizon: 1000, camera: 'fixed', episodic: true,
   }),
   T('reacher-hard', 'Reacher Hard', reacher(0.015), {
     blurb: 'Same arm, tiny target. Precision torque control.',
-    difficulty: 3, horizon: 1000, camera: 'fixed',
+    difficulty: 3, horizon: 1000, camera: 'fixed', episodic: true,
   }),
   T('cup-catch', 'Ball in Cup', ballInCupCatch, {
     blurb: 'A ball on a string hangs from a cup. Swing the cup to catch the ball inside it.',
-    difficulty: 2, horizon: 1000, camera: 'cam0',
+    difficulty: 2, horizon: 1000, camera: 'cam0', episodic: true,
   }),
   T('finger-spin', 'Finger Spin', fingerSpin, {
     blurb: 'Flick the free-spinning hinge with the finger. You score every step it spins fast enough (clockwise).',
@@ -425,7 +428,7 @@ export const DMC_TASKS = [
   }),
   T('finger-turn-easy', 'Finger Turn', fingerTurn(0.07), {
     blurb: 'Rotate the hinge until its tip touches the red target, then hold it there.',
-    difficulty: 3, horizon: 1000, camera: 'cam0',
+    difficulty: 3, horizon: 1000, camera: 'cam0', episodic: true,
   }),
   T('acrobot-swingup', 'Acrobot Swing-up', acrobotSwingup, {
     blurb: 'Only the elbow has a motor. Pump energy into the double pendulum until the tip reaches the target overhead.',

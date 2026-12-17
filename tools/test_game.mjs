@@ -1,6 +1,8 @@
 // Unit checks for the game logic that has no physics in it: the daily
-// schedule and share line, saved bests and replays, touch button names, key
-// bindings, the arcade's task groups and the game show's rounds.
+// schedule and share line, saved bests, replays and score history, touch
+// button names, key bindings, the arcade's task groups, the home screen's
+// games and leaderboards, the Memory Maze generator, and the result card's
+// chart of your recent runs.
 //   node tools/test_game.mjs
 import { daily, dateKey, prevKey, shareText, EPOCH } from '../src/game/daily.js';
 import { rockerKeys, spoken } from '../src/ui/touch.js';
@@ -70,6 +72,18 @@ check('first unsolved MW run is saved for replay', S.getRun('push-v3')?.success 
 check('solving beats not solving', S.recordResult('push-v3', mwRun(true, 120)) === true);
 check('fewer steps beats more', S.recordResult('push-v3', mwRun(true, 90)) === true && S.recordResult('push-v3', mwRun(true, 95)) === false);
 check('MW replay is the fastest solve', S.getRun('push-v3').successStep === 90);
+check('history keeps every DMC score in order, Meta-World none', eq(S.getHistory('cartpole-swingup'), [100, 50]) && eq(S.getHistory('push-v3'), []));
+check('a maze trail is not saved with the best', (S.recordResult('memory-maze-9x9', { suite: 'maze', score: 2, trail: { path: [[0, 0]], finds: [] } }), !('trail' in S.getBest('memory-maze-9x9'))));
+for (let i = 0; i < 40; i++) S.recordResult('walker-walk', { suite: 'dmc', score: i });
+check('history keeps the last 30 runs', S.getHistory('walker-walk').length === 30 && S.getHistory('walker-walk')[29] === 39);
+
+// --- the result card's chart of your recent runs
+const { runsChart } = await import('../src/ui/chart.js');
+check('runs chart needs two runs', runsChart([5]) === '');
+const near = runsChart([500, 900], { next: { name: 'Robot', value: 958 } });
+check('runs chart: a close robot is a dashed line', near.includes('class="next"') && (near.match(/<rect/g) ?? []).length === 2);
+const far = runsChart([1, 4], { next: { name: 'IMPALA', value: 23.4 }, fmt: String });
+check('runs chart: a far-off robot is only named', !far.includes('class="next"') && far.includes('next: IMPALA at 23.4'));
 
 // --- daily records and streak
 check('first daily try is not a "new best"', S.recordDaily('2026-12-01', { suite: 'dmc', score: 10 }) === false);

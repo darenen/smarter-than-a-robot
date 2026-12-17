@@ -28,8 +28,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   Dreamer, Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the
   map, and the average human. Robots win on 9×9; from 11×11 up, the human
   average beats every robot. Afterwards the result card shows the whole maze
-  from above. On phones: turn buttons under the left thumb, a big forward
-  button under the right.
+  from above with your path drawn in (pale blue at the start to gold at the
+  end) and a ring where you found each ball. On phones: turn buttons under
+  the left thumb, a big forward button under the right.
 - **Catch and Reach (home screen):** the two short DMC games a person can
   win: swing a cup to catch a ball on a string (ball-in-cup catch), and put a
   two-link arm's tip on a target (reacher easy). These keep the benchmark's
@@ -48,6 +49,12 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   see your rank, the next robot to beat and how far off it is. The run ends on
   its own once you top the board. While you pick, the game's best trained
   robot plays live behind the menu.
+- **Your progress (home screen):** each game's button shows your place on its
+  board once you've played it (★ at #1). While you play, your best so far is
+  on the leaderboard too, with a "New best!" toast when you pass it. The
+  result card shows your recent scores against the next robot, **Watch
+  replay** plays back the run you just did (same seed and inputs, so the same
+  score), and **Copy result** copies a line to share.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
@@ -100,8 +107,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     step at which success fires, and the ported scripted expert's success step
     all match Python exactly.
   - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
-    schedule and share line, saved bests and replays, key bindings, touch
-    button names, and the arcade's task groups.
+    schedule and share line, saved bests, replays and score history, key
+    bindings, touch button names, the arcade's task groups, the home
+    leaderboards, the maze generator, and the recent-runs chart.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the

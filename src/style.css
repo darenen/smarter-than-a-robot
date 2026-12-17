@@ -237,7 +237,7 @@ input[type='range'] { accent-color: var(--robot); }
 .bar.bot > i { background: linear-gradient(90deg, #a6f3ff, var(--robot)); }
 .bar.goal > i { background: linear-gradient(90deg, #b6ffcb, var(--good)); }
 .bar .mark { position: absolute; top: -3px; bottom: -3px; width: 3px; background: var(--gold); border-radius: 2px; }
-.hud-score { min-width: 230px; display: grid; gap: 6px; }
+.hud-score { min-width: 230px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .hud-score .line { display: grid; grid-template-columns: 64px 1fr 52px; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; }
 .hud-score .num { text-align: right; font-family: var(--display); font-weight: 400; font-size: 0.95rem; }
 .hud-bottom { position: absolute; left: 12px; bottom: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; }
@@ -273,6 +273,12 @@ input[type='range'] { accent-color: var(--robot); }
 /* ---- touch controls ----------------------------------------------------------- */
 #stage canvas { touch-action: none; }
 .hud.touch-mode .hud-bottom { display: none; }
+/* maze on wide screens: HUD in the columns either side of the square view */
+.hud.maze-sides .hud-top { right: auto; width: calc(var(--side) - 24px); flex-direction: column; align-items: stretch; gap: 8px; }
+.hud.maze-sides .hud-title { max-width: none; }
+.hud.maze-sides .hud-time, .hud.maze-sides .hud-score { min-width: 0; width: 100%; flex: none; }
+.hud.maze-sides .hud-board { top: 12px !important; right: 12px; width: calc(var(--side) - 24px); }
+.hud.maze-sides .hud-keys, .hud.maze-sides .hud-hint { max-width: calc(var(--side) - 24px); }
 .touch { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tcluster { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: flex-end; }
 .tcluster.left { left: max(14px, env(safe-area-inset-left)); }
@@ -441,10 +447,10 @@ kbd.unbound { opacity: 0.5; }
 }
 
 /* ---- in-run leaderboard and "passed a robot" toasts ---- */
-.hud-board { position: absolute; right: 12px; top: 120px; width: 240px; display: grid; gap: 1px; font-size: 0.85rem; padding: 8px 10px; }
+.hud-board { position: absolute; right: 12px; top: 120px; width: 240px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; font-size: 0.85rem; padding: 8px 10px; }
 .brow { display: flex; justify-content: space-between; gap: 10px; padding: 3px 6px; border-radius: 6px; }
-.brow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.brow b { color: var(--robot); font-variant-numeric: tabular-nums; }
+.brow span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.brow b { flex: none; color: var(--robot); font-variant-numeric: tabular-nums; }
 .brow.you { background: rgba(255, 138, 61, 0.18); }
 .brow.you span, .brow.you b { color: var(--human); font-weight: 700; }
 .brow.gap { justify-content: center; padding: 0; color: var(--muted); }
@@ -471,6 +477,12 @@ kbd.unbound { opacity: 0.5; }
 
 /* ---- run result ---- */
 .io-result { text-align: center; }
+.runs-wrap { margin: 4px auto 14px; width: min(280px, 100%); }
+.runs { width: 100%; height: auto; display: block; }
+.runs rect { fill: rgba(255, 138, 61, 0.35); }
+.runs rect.now { fill: var(--human); }
+.runs .next { stroke: var(--robot); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.runs-wrap figcaption { margin-top: 4px; }
 .io-extra { display: flex; justify-content: center; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .linkish { background: none; border: 0; padding: 0; color: var(--robot); cursor: pointer; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
 .linkish:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }

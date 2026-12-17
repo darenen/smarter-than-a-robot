@@ -53,3 +53,29 @@ export function learningChart(taskId, { suite, human = null, opponent = null, ma
   const legend = methods.map((m) => `<span class="legend-item"><i style="background:${METHOD_COLORS[m]}"></i>${METHODS[m].name}</span>`).join('');
   return `<figure class="chart-wrap">${svg}<figcaption class="legend">${legend}${human !== null && human !== undefined ? '<span class="legend-item"><i class="human"></i>You</span>' : ''}${opponent ? '<span class="legend-item"><i class="opp"></i>Opponent</span>' : ''}${mark ? `<span class="legend-item"><i class="mark"></i>${mark.label}</span>` : ''}</figcaption></figure>`;
 }
+
+/**
+ * Your recent scores on one game as bars, oldest left, this run highlighted,
+ * with the next robot to pass ({name, value}) as a dashed line when it's
+ * within reach (up to twice your best), otherwise just named underneath.
+ * `fmt` formats a score for labels.
+ */
+export function runsChart(scores, { next = null, fmt = (v) => String(Math.round(v)), width = 280, height = 64 } = {}) {
+  if (scores.length < 2) return '';
+  const best = Math.max(...scores);
+  const lineNext = !!next && next.value <= best * 2;
+  const top = Math.max(best, lineNext ? next.value : 0, 1e-9) * 1.08;
+  const pad = { l: 2, r: 2, t: 6, b: 4 };
+  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
+  const slot = W / scores.length, bw = Math.max(2, Math.min(18, slot * 0.7));
+  const Y = (v) => pad.t + H - (Math.max(0, v) / top) * H;
+  let svg = `<svg class="runs" viewBox="0 0 ${width} ${height}" role="img" aria-label="Your last ${scores.length} scores, oldest first: ${scores.map(fmt).join(', ')}${next ? `. Next robot: ${next.name} at ${fmt(next.value)}` : ''}">`;
+  scores.forEach((v, i) => {
+    const x = pad.l + slot * i + (slot - bw) / 2, y = Y(v);
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, pad.t + H - y).toFixed(1)}" rx="2" class="${i === scores.length - 1 ? 'now' : ''}"/>`;
+  });
+  if (lineNext) svg += `<line x1="${pad.l}" x2="${pad.l + W}" y1="${Y(next.value).toFixed(1)}" y2="${Y(next.value).toFixed(1)}" class="next"/>`;
+  svg += '</svg>';
+  const nextTxt = !next ? '' : lineNext ? ` · <span class="bot">- - -</span> ${next.name}` : ` · next: ${next.name} at ${fmt(next.value)}`;
+  return `<figure class="runs-wrap">${svg}<figcaption class="small muted">Your last ${scores.length} runs · best ${fmt(best)}${nextTxt}</figcaption></figure>`;
+}

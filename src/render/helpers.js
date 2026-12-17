@@ -33,7 +33,9 @@ export function gripperDropLine(getPoint) {
  * Where you went (Memory Maze, after a run): a flat ribbon along `path`
  * ([[x, y], ...], metres) that fades from pale blue at the start to gold at
  * the end, a white ring where you started, and a ring in each ball's colour
- * where you found it (`finds`: [{x, y, rgb}]).
+ * where you found it (`finds`: [{x, y, rgb, i}], i = index into path).
+ * `group.userData.show(f)` draws only the first fraction f of the path (and
+ * the rings it has reached), for animating it in.
  */
 export function trailMarks(path, finds = [], { width = 0.32, z = 0.06 } = {}) {
   const group = new THREE.Group();
@@ -62,12 +64,20 @@ export function trailMarks(path, finds = [], { width = 0.32, z = 0.06 } = {}) {
     geo.setIndex(idx);
     group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
-  const ring = (x, y, rgb, r = 0.55) => {
+  const rings = [];
+  const ring = (x, y, rgb, at, r = 0.55) => {
     const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb), side: THREE.DoubleSide }));
     m.position.set(x, y, z + 0.01);
     group.add(m);
+    rings.push({ m, at });
   };
-  if (n) ring(path[0][0], path[0][1], [1, 1, 1], 0.45);
-  for (const f of finds) ring(f.x, f.y, f.rgb);
+  if (n) ring(path[0][0], path[0][1], [1, 1, 1], 0, 0.45);
+  for (const f of finds) ring(f.x, f.y, f.rgb, f.i ?? 0);
+  const ribbon = group.children[0]?.isMesh && n >= 2 ? group.children[0] : null;
+  group.userData.show = (f) => {
+    const upto = Math.max(0, Math.min(1, f)) * (n - 1); // path index reached
+    ribbon?.geometry.setDrawRange(0, Math.floor(upto) * 6);
+    for (const { m, at } of rings) m.visible = at <= upto;
+  };
   return group;
 }

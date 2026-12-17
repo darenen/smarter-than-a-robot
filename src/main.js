@@ -9,7 +9,7 @@ import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
 import { GAMES, gameById, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
-import { learningChart } from './ui/chart.js';
+import { learningChart, runsChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
 import { mountTouchControls, prefersTouch, rockerKeys, spoken } from './ui/touch.js';
@@ -462,8 +462,10 @@ function revealMaze(task, trail) {
   if (!sheet || !r3.physics?.data) return;
   sheet.parentElement.classList.add('reveal');
   r3.setSquare(false);
-  if (trail?.path.length) r3.addHelper(trailMarks(trail.path, trail.finds), () => {});
-  const arena = 2 * (task.size + 2); // metres across, outer walls included
+  const marks = trail?.path.length ? r3.addHelper(trailMarks(trail.path, trail.finds), () => {}) : null;
+  // metres across, outer walls included, plus 15%: the tilt makes the near side
+  // bigger and the wall tops are closer to the camera than the floor
+  const arena = 2 * (task.size + 2) * 1.15;
   const tilt = 0.18; // radians off vertical, so the walls still look like walls
   let fitting = false;
   const fit = () => {
@@ -479,9 +481,23 @@ function revealMaze(task, trail) {
     r3.render();
     fitting = false;
   };
-  fit();
   r3.onResize = fit; // resizing clears the canvas: draw it again
-  unReveal = () => { r3.onResize = null; unReveal = null; };
+  // draw the path in over a couple of seconds (at once if you'd rather not have motion)
+  let raf = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (marks && !still) {
+    const t0 = performance.now(), ms = Math.min(2600, 900 + 6 * trail.path.length);
+    const grow = (now) => {
+      const f = (now - t0) / ms;
+      marks.userData.show(1 - (1 - Math.min(1, f)) ** 2); // eases out
+      r3.render();
+      raf = f < 1 ? requestAnimationFrame(grow) : 0;
+    };
+    marks.userData.show(0);
+    raf = requestAnimationFrame(grow);
+  }
+  fit();
+  unReveal = () => { cancelAnimationFrame(raf); r3.onResize = null; unReveal = null; };
 }
 
 /** Where the maze leaderboard's numbers come from. */
@@ -546,6 +562,7 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
     <div class="io-rank">#${board.length - beaten + 1}<span> of ${board.length + 1}</span></div>
     <p class="io-line">You ${maze ? 'found' : 'scored'} <b class="you">${num(task, you)}</b>${maze ? ` ball${you === 1 ? '' : 's'}` : ''}${pb ? ' <span class="badge" style="background:var(--gold);color:#1b1300">New best</span>' : ''}</p>
     <p>${next ? `${robotsBeaten ? `You beat ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}${board.some((b) => b.human && b.value < you) ? ' and the average human' : ''}. ` : ''}Next up: <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b> at ${num(task, next.value)}, ${toGo} to go.` : '<b class="gold">You beat every robot on the board.</b>'}</p>
+    ${runsChart(S.getHistory(resultKey(task, level)), { next: next && { name: esc(next.name), value: next.value }, fmt: (v) => num(task, v) })}
     <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Watch replay</button>' : ''}<button class="btn ghost" id="home">Change game</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
     <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
@@ -931,6 +948,16 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     r3.insetLayout = { side: unTouch ? 'left' : 'right', top, bottom };
   };
   addEventListener('resize', placeInset);
+  // Maze on a wide screen: the view is a centred square, so the HUD moves into
+  // the columns beside it (title, clock and score left; the board right)
+  const fitSides = () => {
+    if (!isMaze) return;
+    const side = (innerWidth - Math.min(innerWidth, innerHeight)) / 2;
+    $('.hud').classList.toggle('maze-sides', side >= 190);
+    $('.hud').style.setProperty('--side', `${Math.floor(side)}px`);
+  };
+  fitSides();
+  addEventListener('resize', fitSides);
   let unTouch = null;
   const addTouch = () => {
     if (unTouch || autopilot) return;
@@ -1026,7 +1053,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       const passedOne = board ? drawBoard(e.ret) : false;
       if (e.ret > shownRet) {
         shownRet = e.ret;
-        if (at && shownColor) trail.finds.push({ ...at, rgb: shownColor.rgb }); // the ball you just found
+        if (at && shownColor) trail.finds.push({ ...at, rgb: shownColor.rgb, i: trail.path.length - 1 }); // the ball you just found
         if (!passedOne) { toast('+1'); sfx.tick(); }
       }
       const col = e.targetColor;
@@ -1077,6 +1104,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pointerdown', onFirstTouch);
       removeEventListener('resize', placeInset);
+      removeEventListener('resize', fitSides);
       unTouch?.();
       r3.insetLayout = null;
       env.setPractice?.(false);

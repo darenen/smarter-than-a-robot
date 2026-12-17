@@ -63,7 +63,7 @@ export const getBest = (taskId) => load().bests[taskId] ?? null;
 
 /** Record a result; returns true if it is a new personal best. */
 export function recordResult(taskId, run) {
-  const { tape, nInputs, ...r } = run;
+  const { tape, nInputs, trail, ...r } = run; // trail: a maze run's path, only drawn on its result
   const s = load();
   const prev = s.bests[taskId];
   let better;

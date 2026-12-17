@@ -58,14 +58,15 @@ export const rankOf = (board, you) => board.filter((b) => b.value >= you).length
 
 /**
  * The rows to show: everything when the board is short, otherwise the top
- * three, then the robots just above you, you, and the one below.
- * Rows are {name, value, you?} or {gap: true}.
+ * three, then the robots just above you, you, and the one below, plus any
+ * row marked `mine` (your best so far).
+ * Rows are {name, value, you?, mine?} or {gap: true}.
  */
 export function boardRows(board, you, name = 'You', max = 9) {
   const r = rankOf(board, you) - 1; // your index once inserted
   const all = [...board.slice(0, r), { name, value: you, you: true }, ...board.slice(r)];
   if (all.length <= max) return all;
-  const keep = new Set([0, 1, 2, r - 3, r - 2, r - 1, r, r + 1].filter((i) => i >= 0 && i < all.length));
+  const keep = new Set([0, 1, 2, r - 3, r - 2, r - 1, r, r + 1, all.findIndex((x) => x.mine)].filter((i) => i >= 0 && i < all.length));
   const rows = [];
   for (let i = 0; i < all.length; i++) {
     if (keep.has(i)) rows.push(all[i]);

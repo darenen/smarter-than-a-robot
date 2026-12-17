@@ -186,6 +186,7 @@ p { line-height: 1.5; }
 .pips .off { color: rgba(255, 255, 255, 0.18); }
 .you { color: var(--human); font-weight: 700; }
 .bot { color: var(--robot); font-weight: 700; }
+.gold { color: var(--gold); font-weight: 700; }
 
 /* ---- task page --------------------------------------------------------------- */
 .task-layout { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; align-items: start; }
@@ -310,6 +311,10 @@ input[type='range'] { accent-color: var(--robot); }
 /* ---- modal / results -------------------------------------------------------- */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 7, 24, 0.72); backdrop-filter: blur(4px); pointer-events: auto; overflow: auto; }
 .modal.reveal { background: rgba(8, 7, 24, 0.3); backdrop-filter: none; }
+/* narrow screens: the card at the bottom, the maze map above it */
+@media (max-width: 999px) { .modal.reveal { align-items: end; } }
+.io-trail { margin: 10px 0 0; }
+.trail-a { color: #9fdcff; }
 @media (min-width: 1000px) {
   .modal.reveal { justify-items: start; padding-left: max(40px, 7vw); }
   .modal.reveal .sheet { width: min(520px, 100%); }
@@ -354,8 +359,11 @@ input[type='range'] { accent-color: var(--robot); }
 .prose li { margin: 6px 0; line-height: 1.5; }
 
 @media (max-width: 560px) {
-  .hud-top { flex-direction: column; }
-  .hud-time, .hud-score { min-width: 0; width: 100%; flex: none; }
+  /* title and clock share a row, the score box gets the next: keeps the maze's square view clear */
+  .hud-top { flex-wrap: wrap; }
+  .hud-title { flex: 0 1 auto; max-width: 58%; }
+  .hud-time { min-width: 0; flex: 1 1 120px; }
+  .hud-score { min-width: 0; flex: 1 1 100%; }
   .hud-keys { max-width: 100%; }
   .versus { grid-template-columns: 1fr; }
 }
@@ -397,12 +405,16 @@ kbd.unbound { opacity: 0.5; }
 .io-title span { color: var(--robot); }
 .io-sub { margin: 0; color: var(--muted); }
 .io-games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.io-game { display: grid; gap: 2px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); color: var(--text); font: inherit; cursor: pointer; }
+.io-game { position: relative; display: grid; gap: 2px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); color: var(--text); font: inherit; cursor: pointer; }
 .io-game b { font-family: var(--display); font-weight: 400; font-size: 0.95rem; }
 .io-game span { font-size: 0.75rem; color: var(--muted); }
 .io-game:hover { border-color: rgba(255, 255, 255, 0.3); }
 .io-game.on { background: var(--ink-3); border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .io-game:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* your place on that game's board, once played */
+.io-pill { position: absolute; top: -8px; right: -4px; padding: 1px 6px; border-radius: 999px; background: var(--ink-3); border: 1px solid var(--line); color: var(--text); font: 700 0.68rem/1.4 var(--body); font-style: normal; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+.io-pill.top { background: var(--gold); color: #1b1300; border-color: var(--gold); }
+.io-pill[hidden] { display: none; }
 .io-level { display: grid; justify-items: center; gap: 4px; }
 .io-level .field { margin: 0; justify-items: center; }
 .io-level p { margin: 0; max-width: 44ch; }
@@ -437,6 +449,8 @@ kbd.unbound { opacity: 0.5; }
 .brow.you span, .brow.you b { color: var(--human); font-weight: 700; }
 .brow.gap { justify-content: center; padding: 0; color: var(--muted); }
 .brow.human span, .brow.human b { color: var(--text); }
+.brow.mine { outline: 1px dashed rgba(255, 138, 61, 0.55); outline-offset: -1px; }
+.brow.mine span, .brow.mine b { color: #ffb27d; }
 /* Memory Maze: the ball to find next */
 .hud-score .maze-find .maze-ball { display: inline-flex; align-items: center; gap: 8px; text-transform: capitalize; font-family: var(--display); font-weight: 400; font-size: 0.95rem; }
 .maze-ball i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
@@ -447,18 +461,22 @@ kbd.unbound { opacity: 0.5; }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -12px); }
 }
-/* phones: just the robot above you, you and the one below, under the view (it would cover the maze) */
+/* phones: just the robot above you, you, the one below and your best so far, under the view (it would cover the maze) */
 @media (max-width: 560px) {
   .hud-board { top: auto !important; bottom: 128px; left: 50%; right: auto; transform: translateX(-50%); width: min(260px, 70vw); font-size: 0.75rem; padding: 6px 8px; }
   .hud-board > .small, .hud-board .brow.gap { display: none; }
-  .hud-board .brow:not(.you):not(:has(+ .brow.you)):not(.brow.you + .brow) { display: none; }
+  .hud-board .brow:not(.you):not(.mine):not(:has(+ .brow.you)):not(.brow.you + .brow) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation-duration: 0.01s; animation-delay: 1.7s; } }
 
 /* ---- run result ---- */
 .io-result { text-align: center; }
+.io-extra { display: flex; justify-content: center; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.linkish { background: none; border: 0; padding: 0; color: var(--robot); cursor: pointer; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
+.linkish:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 .io-rank { font-family: var(--display); font-size: clamp(2.6rem, 10vw, 4rem); line-height: 1; color: var(--gold); }
 .io-rank span { font-size: 0.4em; color: var(--muted); }
 .io-line { font-size: 1.15rem; margin: 0; }
 .io-more { text-align: left; margin-top: 6px; }
+.io-more[open] { flex-basis: 100%; order: 2; }
 .io-more summary { cursor: pointer; color: var(--muted); text-align: center; }

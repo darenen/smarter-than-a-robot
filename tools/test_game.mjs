@@ -161,6 +161,10 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   const yi = rows.findIndex((r) => r.you);
   check('you sit between your neighbours', rows[yi - 1].value >= 300 && rows[yi + 1].value < 300 && rows.some((r) => r.gap));
   check('short board is shown whole', G.boardRows(board.slice(0, 5), 300).length === 6);
+  // your best so far (a `mine` row) stays in view even when it's far from you
+  const withMine = [...board, { name: 'Your best', value: 900 - 80 * 5 + 1, mine: true }].sort((a, b) => b.value - a.value);
+  const low = G.boardRows(withMine, -1, 'Me');
+  check('your best stays on a long board', low.some((r) => r.mine) && low.some((r) => r.you));
   // easy key maps: fewer keys, only real joints, no key used twice
   for (const t of DMC_TASKS.filter((x) => x.easy)) {
     const nu = t.controls.length;

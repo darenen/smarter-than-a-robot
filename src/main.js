@@ -3,11 +3,12 @@ import { TASKS, taskById, createEnv, setupScene } from './envs/registry.js';
 import { mazeTaskById } from './envs/maze/maze.js';
 import { MW_CONTROLS } from './envs/metaworld/controls.js';
 import { MjRenderer } from './render/renderer.js';
+import { trailMarks } from './render/helpers.js';
 import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
+import { GAMES, gameById, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
@@ -223,6 +224,7 @@ function stopRunner() {
 }
 
 function setScreen(html, { playing = false } = {}) {
+  unReveal?.();
   $app.classList.toggle('playing', playing);
   input.capture = playing;
   $app.innerHTML = html;
@@ -369,7 +371,7 @@ function homeScreen() {
     <div class="io-card">
       <h1 class="io-title">Smarter than a <span>Robot</span>?</h1>
       <p class="io-sub">Robots needed thousands of tries to learn to move. Take the controls and climb past them.</p>
-      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g) => `<button class="io-game" role="radio" aria-checked="false" data-game="${g.id}"><b>${esc(g.name)}</b><span>${esc(g.body)}</span></button>`).join('')}</div>
+      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g) => `<button class="io-game" role="radio" aria-checked="false" data-game="${g.id}"><b>${esc(g.name)}</b><span>${esc(g.body)}</span><i class="io-pill" hidden></i></button>`).join('')}</div>
       <div class="io-level" id="io-level"></div>
       <div class="io-keys" id="io-keys"></div>
       <div class="io-go">
@@ -380,13 +382,27 @@ function homeScreen() {
     </div>
     <nav class="io-links" aria-label="More"><a href="#/daily">Daily challenge</a><a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </section>`);
-  const task = () => (game.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(game.id));
+  const taskOf = (g) => (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(g.id));
+  const task = () => taskOf(game);
   const update = () => {
     const t = task();
     $app.querySelectorAll('[data-game]').forEach((b) => {
-      const on = b.dataset.game === game.id;
+      const g = gameById(b.dataset.game);
+      const on = g === game;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
+      // your place on that game's board (at the chosen level or maze size), once you've played it
+      const gt = taskOf(g);
+      const best = S.getBest(resultKey(gt, level));
+      const pill = b.querySelector('.io-pill');
+      pill.hidden = !best;
+      if (best) {
+        const bd = robotBoard(gt.id, POLICIES);
+        const rank = rankOf(bd, best.score);
+        pill.textContent = rank === 1 ? '#1 ★' : `#${rank}`;
+        pill.classList.toggle('top', rank === 1);
+        pill.title = `Your best${assistable(gt) ? ` on ${level}` : ''}: #${rank} of ${bd.length + 1}`;
+      }
     });
     const lv = $app.querySelector('#io-level');
     if (t.suite === 'maze') {
@@ -434,14 +450,38 @@ function homeScreen() {
   $app.querySelector('#play').focus({ preventScroll: true });
 }
 
-/** After a maze run: the whole maze from above behind the result card, so you can see where everything was. */
-function revealMaze() {
+/**
+ * After a maze run: the whole maze from (almost) straight above, fitted into
+ * the screen beside the result card (under it on narrow screens), with the
+ * path you rolled and a ring where you found each ball.
+ */
+let unReveal = null;
+function revealMaze(task, trail) {
   const r3 = ensureRenderer();
+  const sheet = $app.querySelector('.modal .sheet');
+  if (!sheet || !r3.physics?.data) return;
+  sheet.parentElement.classList.add('reveal');
   r3.setSquare(false);
-  r3.setCamera('Above');
-  r3.setShift(wideHome.matches ? 0.22 : 0);
-  r3.render();
-  $app.querySelector('.modal')?.classList.add('reveal');
+  if (trail?.path.length) r3.addHelper(trailMarks(trail.path, trail.finds), () => {});
+  const arena = 2 * (task.size + 2); // metres across, outer walls included
+  const tilt = 0.18; // radians off vertical, so the walls still look like walls
+  let fitting = false;
+  const fit = () => {
+    if (fitting) return;
+    fitting = true;
+    const W = innerWidth, H = innerHeight, box = sheet.getBoundingClientRect();
+    const side = wideHome.matches;
+    const a = side ? { x0: box.right, x1: W, y0: 0, y1: H } : { x0: 0, x1: W, y0: 0, y1: Math.max(box.top, H * 0.3) };
+    const px = Math.max(120, Math.min(a.x1 - a.x0, a.y1 - a.y0) - 32);
+    const d = (arena * H) / (2 * Math.tan((45 * Math.PI) / 360) * px);
+    r3.setShift(((a.x0 + a.x1) / 2 - W / 2) / W, ((a.y0 + a.y1) / 2 - H / 2) / H);
+    r3.setCamera({ pos: [0, -d * Math.sin(tilt), d * Math.cos(tilt)], target: [0, 0, 0], fov: 45 });
+    r3.render();
+    fitting = false;
+  };
+  fit();
+  r3.onResize = fit; // resizing clears the canvas: draw it again
+  unReveal = () => { r3.onResize = null; unReveal = null; };
 }
 
 /** Where the maze leaderboard's numbers come from. */
@@ -482,28 +522,52 @@ async function ioPlay(task, level) {
   const episodic = maze || !!task.episodic;
   const title = maze ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
   const seed = await fairSeed(task).catch(() => null);
-  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed });
+  const prev = S.getBest(resultKey(task, level))?.score ?? 0;
+  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
+  ioResult({ task, level, board, title, r, pb, fresh: true });
+}
+
+/** The home-screen result card; `fresh` is false when you come back to it from watching the replay. */
+function ioResult({ task, level, board, title, r, pb, fresh }) {
+  const maze = task.suite === 'maze';
   const you = r.score;
   const beaten = board.filter((b) => b.value < you).length;
   const robotsBeaten = board.filter((b) => b.value < you && !b.human).length;
   const next = [...board].reverse().find((b) => b.value >= you);
   // a maze score is a whole number of balls against published averages: "1.4 to go" reads fine
   const toGo = next && (maze ? num(task, Math.max(0.1, next.value - you)) : Math.max(1, Math.ceil(next.value - you)));
-  if (!next) sfx.win();
-  else if (pb) sfx.solved();
+  if (fresh && !next) sfx.win();
+  else if (fresh && pb) sfx.solved();
+  const canReplay = !maze && r.tape?.length > 0;
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}${assistable(task) ? ` · ${LEVEL_NAME[level]}` : ''}</div>
     <div class="io-rank">#${board.length - beaten + 1}<span> of ${board.length + 1}</span></div>
     <p class="io-line">You ${maze ? 'found' : 'scored'} <b class="you">${num(task, you)}</b>${maze ? ` ball${you === 1 ? '' : 's'}` : ''}${pb ? ' <span class="badge" style="background:var(--gold);color:#1b1300">New best</span>' : ''}</p>
     <p>${next ? `${robotsBeaten ? `You beat ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}${board.some((b) => b.human && b.value < you) ? ' and the average human' : ''}. ` : ''}Next up: <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b> at ${num(task, next.value)}, ${toGo} to go.` : '<b class="gold">You beat every robot on the board.</b>'}</p>
-    <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button><button class="btn ghost" id="home">Change game</button></div>
-    <details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>
+    <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Watch replay</button>' : ''}<button class="btn ghost" id="home">Change game</button></div>
+    ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
+    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
   </div></div>`);
-  if (maze) revealMaze();
+  if (maze) revealMaze(task, r.trail);
   const again = $app.querySelector('#again');
   again.addEventListener('click', () => ioPlay(task, level));
+  $app.querySelector('#share').addEventListener('click', async (e) => {
+    const place = `#${board.length - beaten + 1} of ${board.length + 1}`;
+    const text = `${place} on ${title} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} points`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
+    const url = `${location.origin}${location.pathname}`;
+    const b = e.currentTarget;
+    if (navigator.share && isTouchOnly()) {
+      try { await navigator.share({ text, url }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+    }
+    b.textContent = (await copyText(`${text} ${url}`)) ? 'Copied!' : 'Copy failed';
+  });
+  $app.querySelector('#watch')?.addEventListener('click', async () => {
+    // the run you just played: same start, same inputs, same physics
+    await playEpisode({ task, speed: r.speed, seed: r.seed, title: `${title} · your run`, replay: { actions: Float32Array.from(r.tape), n: r.nInputs, endless: r.endless, level: r.level } });
+    ioResult({ task, level, board, title, r, pb, fresh: false });
+  });
   $app.querySelector('#home').addEventListener('click', () => (location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
   again.focus();
 }
@@ -776,13 +840,14 @@ const fmtDist = (d, unit) => (unit === 'rad' ? `${((Math.max(0, d) * 180) / Math
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard', board = null, player = 'You' }) {
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard', board = null, player = 'You', myBest = null }) {
   // `replay` = {actions: Float32Array, n, endless, level}: play back recorded inputs (your best run)
   // `practice` (Meta-World): no step limit, distance readout, nothing recorded
   // `endless` (DMC): no time limit; the score is your best WINDOW steps in a
   //   row, and the run ends once that beats the target (or when you end it)
   // `level` (DMC legged bodies): 'easy' | 'medium' | 'hard', see DmcEnv.setLevel
-  // `board` (endless): robots [{name, value}], best first, shown as a live leaderboard
+  // `board`: robots [{name, value}], best first, shown as a live leaderboard
+  // `myBest`: your best score so far, shown on that board as "Your best"
   if (replay) {
     autopilot = true;
     endless = !!replay.endless;
@@ -828,7 +893,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
+      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
       <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${noLimit ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${noLimit ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
@@ -880,24 +945,30 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   // live leaderboard: redrawn when your score changes; a toast for each robot you pass
   let shownBest = -1;
   let passed = 0;
+  let pbShown = false;
   const boardEl = $('#board');
   if (boardEl) boardEl.style.top = `${($('.hud-top')?.getBoundingClientRect().bottom ?? 110) + 10}px`;
-  /** Redraw the board; returns true if it showed a "Passed" toast. */
+  // your best so far rides along on the board, but isn't a robot to pass
+  const shownBoard = board && myBest !== null ? [...board, { name: 'Your best', value: myBest, mine: true }].sort((a, b) => b.value - a.value) : board;
+  /** Redraw the board; returns true if it showed a toast (a robot passed, or your best). */
   const drawBoard = (best) => {
     const v = num(task, best);
     if (v === shownBest) return false;
     shownBest = v;
-    boardEl.innerHTML = '<div class="small muted">LEADERBOARD</div>' + boardRows(board, best, player).map((row) => (row.gap
+    boardEl.innerHTML = '<div class="small muted">LEADERBOARD</div>' + boardRows(shownBoard, best, player).map((row) => (row.gap
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
-      : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
+      : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}${row.mine ? ' mine' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
     const pass = below > passed && (below < board.length || !endless);
-    if (pass) {
-      toast(below < board.length ? `Passed ${board[board.length - below].name}` : 'Top of the board!');
+    const pb = !pbShown && myBest !== null && best > myBest;
+    if (pb) pbShown = true;
+    if (pass || pb) {
+      const msg = pass ? (below < board.length ? `Passed ${board[board.length - below].name}` : 'Top of the board!') : '';
+      toast(msg && pb ? `${msg} · new best!` : msg || 'New best!');
       sfx.tick();
     }
     passed = below;
-    return pass;
+    return pass || pb;
   };
   const toast = (text) => {
     const ov = $('#overlay');
@@ -909,6 +980,15 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   let shownFalls = 0;
   let shownColor = null;
   let shownRet = 0;
+  // maze: where you rolled and where you found each ball, drawn on the map afterwards
+  const trail = isMaze && !autopilot ? { path: [], finds: [] } : null;
+  const notePose = () => {
+    const { x, y } = env.pose();
+    const last = trail.path.at(-1);
+    if (!last || Math.hypot(x - last[0], y - last[1]) > 0.2) trail.path.push([x, y]);
+    return { x, y };
+  };
+  if (trail) notePose();
   const els = { mswatch: $('#mswatch'), mname: $('#mname'), tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
@@ -942,17 +1022,19 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       }
     } else if (isMaze) {
       els.ynum.textContent = e.ret;
+      const at = trail ? notePose() : null;
+      const passedOne = board ? drawBoard(e.ret) : false;
+      if (e.ret > shownRet) {
+        shownRet = e.ret;
+        if (at && shownColor) trail.finds.push({ ...at, rgb: shownColor.rgb }); // the ball you just found
+        if (!passedOne) { toast('+1'); sfx.tick(); }
+      }
       const col = e.targetColor;
       if (col !== shownColor) {
         shownColor = col;
         r3.setBorder(col.rgb);
         els.mswatch.style.background = `rgb(${col.rgb.map((v) => Math.round(v * 255)).join(',')})`;
         els.mname.textContent = col.name;
-      }
-      const passedOne = board ? drawBoard(e.ret) : false;
-      if (e.ret > shownRet) {
-        shownRet = e.ret;
-        if (!passedOne) { toast('+1'); sfx.tick(); }
       }
     } else if (endless) {
       els.ybar.style.width = `${e.best / 10}%`;
@@ -1019,7 +1101,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       stopRunner();
       cleanup();
       finished = true;
-      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level, board, player }).then(resolve);
+      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level, board, player, myBest }).then(resolve);
     };
     let focusBeforePause = null;
     const togglePause = () => {
@@ -1059,7 +1141,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         }
         setTimeout(() => {
           stopRunner();
-          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs });
+          if (trail) notePose();
+          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs, trail });
         }, (isMw && e.success) || beat ? 1300 : 500);
       },
     }));

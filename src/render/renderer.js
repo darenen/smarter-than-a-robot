@@ -45,9 +45,10 @@ export class MjRenderer {
     const h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    if (this.shiftX) this.camera.setViewOffset(w, h, -this.shiftX * w, 0, w, h);
+    if (this.shiftX || this.shiftY) this.camera.setViewOffset(w, h, -(this.shiftX ?? 0) * w, -(this.shiftY ?? 0) * h, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    this.onResize?.(); // a still picture (nothing rendering each frame) redraws itself here
   }
 
   /**
@@ -58,10 +59,11 @@ export class MjRenderer {
   setSquare(on) { this.square = on; this.border = null; }
   setBorder(rgb) { this.border = rgb; }
 
-  /** Slide the picture right by a fraction of the width (0 = centred), e.g. to clear a menu on the left. */
-  setShift(fx) {
-    if ((this.shiftX ?? 0) === fx) return;
+  /** Slide the picture right (and down) by a fraction of the width (height), 0 = centred, e.g. to clear a menu. */
+  setShift(fx, fy = 0) {
+    if ((this.shiftX ?? 0) === fx && (this.shiftY ?? 0) === fy) return;
     this.shiftX = fx;
+    this.shiftY = fy;
     this.resize();
   }
 
@@ -144,10 +146,11 @@ export class MjRenderer {
     return { forward: f, right: [f[1], -f[0]] };
   }
 
-  /** Select camera by index into cameraList or by model camera name. */
+  /** Select camera by index into cameraList, by name, or a one-off free camera {pos, target, fov}. */
   setCamera(sel) {
     let cam;
-    if (typeof sel === 'number') cam = this.cameraList[sel % this.cameraList.length];
+    if (typeof sel === 'object') cam = { kind: 'free', name: 'Custom', ...sel };
+    else if (typeof sel === 'number') cam = this.cameraList[sel % this.cameraList.length];
     else cam = this.cameraList.find((c) => c.name === sel) ?? this.cameraList[0];
     this.cameraMode = cam;
     this.cameraIndex = this.cameraList.indexOf(cam);
@@ -513,7 +516,11 @@ export class MjRenderer {
       this.camera.matrix.copy(m4);
       this.camera.matrixWorld.copy(m4);
       this.camera.matrixWorldInverse.copy(m4).invert();
-      const fovy = this.physics.model.cam_fovy[i];
+      let fovy = this.physics.model.cam_fovy[i];
+      // portrait screens (phones): open the view up, or the body fills the
+      // whole height and the HUD and touch buttons cover its head and feet
+      const asp = this.camera.aspect;
+      if (asp < 1) fovy = (360 / PI) * Math.atan(Math.tan((fovy * PI) / 360) / Math.max(asp, 0.5));
       if (this.camera.fov !== fovy) { this.camera.fov = fovy; this.camera.updateProjectionMatrix(); }
     } else if (cm.kind === 'orbit') {
       this.controls.update();

@@ -8,6 +8,11 @@
 // Catch and Reach are the benchmark's fixed-length episode (task.episodic).
 // `note`: one line under the game's buttons on the home screen.
 // `fairStart`: skip starts that score with no input at all (see fairSeed in main.js).
+// `speed`: game speed when it isn't real time. Balance (cartpole swing-up)
+// runs at half speed: the pole falls in about a third of a second, quicker
+// than a person reacts. tools/sim_human_dmc.mjs puts a lagged keyboard player
+// at about 300 at real time and 660 at half speed. The benchmark counts
+// control steps, not seconds, so the score means the same either way.
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
@@ -21,6 +26,7 @@ export const GAMES = [
   { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
   { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup to catch the ball, then keep it in. 20 seconds, like the robots: you score every step the ball is in the cup, so catch it fast. No freebies: starts where the ball drops in by itself are skipped.' },
   { id: 'reacher-easy', name: 'Reach', body: 'Arm', note: 'Put the arm\'s tip on the red target and keep it there. 20 seconds, like the robots: you score every step you\'re on it.' },
+  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it balanced on top. Half speed, so you can react in time: the benchmark counts steps, not seconds.' },
   { id: 'walker-walk', name: 'Walk', body: 'Walker' },
   { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
   { id: 'walker-stand', name: 'Get up', body: 'Walker' },

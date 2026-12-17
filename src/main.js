@@ -380,7 +380,7 @@ function homeScreen() {
       </div>
       <p class="io-foot" id="io-foot"></p>
     </div>
-    <nav class="io-links" aria-label="More"><a href="#/daily">Daily challenge</a><a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </section>`);
   const taskOf = (g) => (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(g.id));
   const task = () => taskOf(game);
@@ -539,7 +539,7 @@ async function ioPlay(task, level) {
   const title = maze ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
   const seed = await fairSeed(task).catch(() => null);
   const prev = S.getBest(resultKey(task, level))?.score ?? 0;
-  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
+  const r = await playEpisode({ task, speed: gameById(task.id)?.speed ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   ioResult({ task, level, board, title, r, pb, fresh: true });
@@ -572,7 +572,7 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   again.addEventListener('click', () => ioPlay(task, level));
   $app.querySelector('#share').addEventListener('click', async (e) => {
     const place = `#${board.length - beaten + 1} of ${board.length + 1}`;
-    const text = `${place} on ${title} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} points`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
+    const text = `${place} on ${title}${assistable(task) ? ` (${LEVEL_NAME[level]})` : ''} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} points`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
     const url = `${location.origin}${location.pathname}`;
     const b = e.currentTarget;
     if (navigator.share && isTouchOnly()) {
@@ -1280,13 +1280,12 @@ function dailyOpponent(task) {
   return { method, step, value: B.scoreAt(task.id, method, step), name: `${B.METHODS[method].name} @ ${B.fmtSteps(step)}`, expertSteps: B.expert(task.id)?.medianSteps };
 }
 
-function dailyTeaser() {
+/** The home screen's link to the daily challenge: today's task, and a dot until you've played it. */
+function dailyLink() {
   const d = DAILY.daily();
   const t = taskById(d.taskId);
-  const rec = S.getDaily(d.key);
-  const streak = S.dailyStreak(d.key, DAILY.prevKey);
-  const note = [rec ? `${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : 'same start for everyone', streak > 1 ? `${streak}-day streak` : ''].filter(Boolean).join(' · ');
-  return `<span class="eyebrow">DAILY CHALLENGE #${d.n}</span> <b>${esc(t?.name ?? '')}</b><span class="dl-note">${note}</span>`;
+  const played = !!S.getDaily(d.key);
+  return `<a href="#/daily" class="io-daily${played ? '' : ' new'}">Daily: ${esc(t?.name ?? 'challenge')}${played ? ' <span aria-label="played">✓</span>' : '<i class="dot" aria-hidden="true"></i><span class="sr-only"> (not played yet)</span>'}</a>`;
 }
 
 const untilTomorrow = () => {

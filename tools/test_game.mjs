@@ -165,6 +165,9 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
     check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
   }
+  // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
+  check('game speeds are the arcade\'s', G.GAMES.every((g) => g.speed === undefined || [0.25, 0.5, 1].includes(g.speed)));
+  check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
   // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
   for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
   // rows: short boards in full; long ones keep the top three, you and your neighbours

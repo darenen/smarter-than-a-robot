@@ -39,8 +39,10 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   a win always takes a catch. `node tools/sim_catch_reach.mjs` plays them with
   simple lagged players to check they're winnable (cartpole balance isn't at
   real time, so it's not on the home screen).
-- **Play (home screen):** pick one of the five movement games (Walk, Sprint,
-  Get up, Run, Swing), a difficulty and optionally a name, and press Play. There's no time
+- **Play (home screen):** pick one of the six movement games (Balance, Walk,
+  Sprint, Get up, Run, Swing), a difficulty and optionally a name, and press
+  Play. Balance (cartpole swing-up) runs at half speed: the pole falls faster
+  than a person reacts, and the benchmark counts steps, not seconds. There's no time
   limit: your score is your best 1,000 steps in a row (the length of the
   robots' episodes). A leaderboard on the right lists the robots, from each
   algorithm's published checkpoints (25K, 100K and 500K training steps) and

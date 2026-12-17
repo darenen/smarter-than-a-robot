@@ -33,7 +33,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   the left thumb, a big forward button under the right.
 - **Catch and Reach (home screen):** the two short DMC games a person can
   win: swing a cup to catch a ball on a string (ball-in-cup catch), and put a
-  two-link arm's tip on a target (reacher easy). These keep the benchmark's
+  two-link arm's tip on a target (reacher easy; pick **Small** for reacher
+  hard's tiny target). These keep the benchmark's
   own 20-second episode, so getting there fast is the whole game. Catch skips
   the starts (about 1 in 5) where the ball drops into the cup with no help, so
   a win always takes a catch. `node tools/sim_catch_reach.mjs` plays them with

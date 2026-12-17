@@ -13,6 +13,8 @@
 // than a person reacts. tools/sim_human_dmc.mjs puts a lagged keyboard player
 // at about 300 at real time and 660 at half speed. The benchmark counts
 // control steps, not seconds, so the score means the same either way.
+// `variants`: [[taskId, label], ...] for a game with a choice of task, picked
+// like the maze's size (Reach: the big target or reacher-hard's small one).
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
@@ -25,7 +27,7 @@ export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 export const GAMES = [
   { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
   { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup to catch the ball, then keep it in. 20 seconds, like the robots: you score every step the ball is in the cup, so catch it fast. No freebies: starts where the ball drops in by itself are skipped.' },
-  { id: 'reacher-easy', name: 'Reach', body: 'Arm', note: 'Put the arm\'s tip on the red target and keep it there. 20 seconds, like the robots: you score every step you\'re on it.' },
+  { id: 'reacher-easy', name: 'Reach', body: 'Arm', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target']], note: 'Put the arm\'s tip on the red target and keep it there. 20 seconds, like the robots: you score every step you\'re on it.' },
   { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it balanced on top. Half speed, so you can react in time: the benchmark counts steps, not seconds.' },
   { id: 'walker-walk', name: 'Walk', body: 'Walker' },
   { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
@@ -35,6 +37,14 @@ export const GAMES = [
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
+/** The game a task is played in: its own, or one it's a variant of. */
+export const gameForTask = (taskId) => GAMES.find((g) => g.id === taskId || g.variants?.some(([id]) => id === taskId)) ?? null;
+/** "Reach · small target" for a variant, else the game's name. */
+export function gameTitle(taskId) {
+  const g = gameForTask(taskId);
+  const v = g?.variants?.find(([id]) => id === taskId);
+  return g ? `${g.name}${v ? ` · ${v[1].toLowerCase()}` : ''}` : null;
+}
 
 // Published checkpoints on each method's curve (25K is read between its 0 and
 // 100K points) plus the SAC agents trained for this site.

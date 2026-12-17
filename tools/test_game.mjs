@@ -168,6 +168,17 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
   check('game speeds are the arcade\'s', G.GAMES.every((g) => g.speed === undefined || [0.25, 0.5, 1].includes(g.speed)));
   check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
+  // variants (Reach's target size): real DMC tasks with a board, a robot to watch, and the same kind of episode
+  for (const g of G.GAMES.filter((x) => x.variants)) {
+    const base = DMC_TASKS.find((x) => x.id === g.id);
+    for (const [vid, label] of g.variants) {
+      const vt = DMC_TASKS.find((x) => x.id === vid);
+      check(`${g.name} · ${label}: a DMC task like ${g.id}`, !!vt && !!vt.episodic === !!base.episodic && vt.domain === base.domain);
+      check(`${g.name} · ${label}: board and robot`, G.robotBoard(vid, policies).length >= 5 && (policies[vid] ?? []).length > 0);
+      check(`${g.name} · ${label}: found from its task`, G.gameForTask(vid) === g);
+    }
+  }
+  check('variant titles', G.gameTitle('reacher-hard') === 'Reach · small target' && G.gameTitle('walker-walk') === 'Walk' && G.gameTitle('humanoid-run') === null);
   // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
   for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
   // rows: short boards in full; long ones keep the top three, you and your neighbours

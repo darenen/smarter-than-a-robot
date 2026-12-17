@@ -8,7 +8,7 @@ import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
+import { GAMES, gameById, gameForTask, gameTitle, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
 import { learningChart, runsChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
@@ -382,7 +382,9 @@ function homeScreen() {
     </div>
     <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </section>`);
-  const taskOf = (g) => (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(g.id));
+  // a game with variants (Reach's target size) remembers which one you picked
+  const variantOf = (g) => (g.variants?.some(([id]) => id === S.getSetting(`variant:${g.id}`)) ? S.getSetting(`variant:${g.id}`) : g.variants?.[0][0] ?? g.id);
+  const taskOf = (g) => (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(variantOf(g)));
   const task = () => taskOf(game);
   const update = () => {
     const t = task();
@@ -412,6 +414,13 @@ function homeScreen() {
       lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
         mazeSize = +b.dataset.size;
         S.setSetting('mazeSize', mazeSize);
+        update();
+      }));
+    } else if (game.variants) {
+      lv.innerHTML = `<div class="field"><label>Target</label><div class="seg" id="variant">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label.replace(/ target$/, ''))}</button>`).join('')}</div></div>
+        <p class="small muted">${esc(game.note ?? '')}</p>`;
+      lv.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
+        S.setSetting(`variant:${game.id}`, b.dataset.variant);
         update();
       }));
     } else {
@@ -512,7 +521,7 @@ const mazeAboutHTML = (task) => `<p class="small">The scores are from the Memory
  * average, which counts those free episodes. Null for other games.
  */
 async function fairSeed(task) {
-  if (!gameById(task.id)?.fairStart) return null;
+  if (!gameForTask(task.id)?.fairStart) return null;
   const env = await getEnv(task.id);
   const idle = new Array(env.nInputs).fill(0);
   let seed = newSeed();
@@ -536,10 +545,10 @@ async function ioPlay(task, level) {
   const player = S.getSetting('name', '') || 'You';
   const maze = task.suite === 'maze';
   const episodic = maze || !!task.episodic;
-  const title = maze ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
+  const title = maze ? `Maze ${task.size}×${task.size}` : gameTitle(task.id) ?? task.name;
   const seed = await fairSeed(task).catch(() => null);
   const prev = S.getBest(resultKey(task, level))?.score ?? 0;
-  const r = await playEpisode({ task, speed: gameById(task.id)?.speed ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
+  const r = await playEpisode({ task, speed: gameForTask(task.id)?.speed ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   ioResult({ task, level, board, title, r, pb, fresh: true });
@@ -1179,6 +1188,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     let n = 3;
     const tick = () => {
       if (finished) return;
+      if (paused) return void setTimeout(tick, 150); // the pause menu is up: hold the countdown, don't draw over it
       if (n === 0) {
         sfx.go();
         overlay.innerHTML = '<div class="countdown"><span>GO!</span></div>';

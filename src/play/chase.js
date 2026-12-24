@@ -27,6 +27,7 @@ export default async function start(ctx) {
 
   let left = 0; // real seconds not simulated yet
   let hold = 0; // the picture stands still for a moment when you're caught
+  let field = []; // the robots on the floor, kept in view while it does
   let clock = 0; // for the spinning coins
   let streak = 0, lastCoin = -9, told = false;
 
@@ -86,18 +87,20 @@ export default async function start(ctx) {
 
   const at = new THREE.Vector3();
   function draw() {
+    fit();
     const f = Math.min(1, left / game.dt); // between the last two physics steps
     const you = { x: game.you.px + (game.you.x - game.you.px) * f, y: game.you.py + (game.you.y - game.you.py) * f };
     for (const { b, mesh, eyes, ring } of balls) {
       const robot = !!eyes;
-      const grow = !robot || b.on ? 1 : b.coming ? 1 - b.coming / RULES.warn : 0;
+      const on = b.on || (hold > 0 && field.includes(b));
+      const grow = !robot || on ? 1 : b.coming ? 1 - b.coming / RULES.warn : 0;
       mesh.visible = grow > 0;
       at.set(b.px + (b.x - b.px) * f, b.py + (b.y - b.py) * f, R);
       mesh.matrix.makeScale(grow || 1, grow || 1, grow || 1).setPosition(at);
       mesh.matrixWorldNeedsUpdate = true;
       if (!robot) continue;
-      eyes.visible = b.on;
-      if (b.on) {
+      eyes.visible = on;
+      if (on) {
         // the eyes sit on top and look at you
         const d = Math.hypot(you.x - at.x, you.y - at.y) || 1, ux = (you.x - at.x) / d, uy = (you.y - at.y) / d;
         eyes.position.set(at.x + ux * R * 0.2, at.y + uy * R * 0.2, 2 * R + 0.001);
@@ -109,7 +112,7 @@ export default async function start(ctx) {
         ring.scale.setScalar(R * (1.4 + 2.4 * (b.coming / RULES.warn)));
       }
     }
-    shield.visible = game.safe > 0 && !game.over;
+    shield.visible = game.safe > 0 && !hold && !game.over;
     if (shield.visible) {
       shield.position.set(you.x, you.y, 0.003);
       shield.scale.setScalar(R * (1.3 + 1.2 * (game.safe / RULES.safe)));
@@ -132,6 +135,7 @@ export default async function start(ctx) {
   r3.addHelper(root, draw);
 
   // ---- the camera: the whole arena, as big as fits between the HUD's boxes
+  // (checked while drawing, so it is right during the countdown too)
   let fitted = '';
   const cam = new THREE.PerspectiveCamera(FOV, 1, 0.01, 10);
   const box = (s) => { const e = document.querySelector(s); const b = e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; return b?.width ? b : null; };
@@ -142,8 +146,18 @@ export default async function start(ctx) {
     fitted = key;
     const stick = box('.stick'), board = box('.hud-board');
     const area = { l: 10, r: W - 10, t: (box('.hud-top')?.bottom ?? 60) + 10, b: H - 12 };
-    if (W < H) area.b = Math.min(stick?.top ?? H, board?.top ?? H, box('.hud-bottom')?.top ?? H) - 10;
-    else { area.b = (box('.hud-bottom')?.top ?? H) - 10; if (stick) area.l = stick.right + 10; if (board) area.r = board.left - 10; }
+    area.b = Math.min(area.b, (box('.hud-bottom')?.top ?? H) - 10);
+    if (W < H) {
+      // upright: the stick is below; the board is too on a phone, but above on a tablet
+      if (stick) area.b = Math.min(area.b, stick.top - 10);
+      if (board && board.top > H / 2) area.b = Math.min(area.b, board.bottom - 94); // room for its three rows
+      else if (board) area.t = Math.max(area.t, board.bottom + 10);
+    } else {
+      if (stick) area.l = stick.right + 10;
+      if (board) area.r = board.left - 10;
+    }
+    area.b = Math.max(area.b, area.t + 120); // a window too small for it all: overlap rather than vanish
+    area.r = Math.max(area.r, area.l + 120);
     const E = HALF + 0.012;
     let D = 1.2, b = null;
     cam.up.set(0, 0, 1);
@@ -202,11 +216,9 @@ export default async function start(ctx) {
   }
 
   lives();
-  fit();
 
   return {
     frame(dt) {
-      fit();
       clock += dt;
       for (const o of pops) o.t = Math.min(1, o.t + dt / 0.4);
       for (const o of sparks) {
@@ -216,7 +228,7 @@ export default async function start(ctx) {
         o.m.position.y += o.vy * dt;
       }
       if (game.over) return;
-      if (hold > 0) { hold -= dt; return; }
+      if (hold) { hold = Math.max(0, hold - dt); return; }
       // a stick pushed all the way to a corner is both keys at once
       let [x, y] = ctx.action();
       const m = Math.max(Math.abs(x), Math.abs(y)), len = Math.hypot(x, y);
@@ -224,9 +236,10 @@ export default async function start(ctx) {
       left += dt;
       while (left >= game.dt && !hold && !game.over) {
         left -= game.dt;
+        field = game.robots.filter((r) => r.on);
         for (const e of game.step([x, y])) happened(e);
       }
-      if (hold > 0) left = 0;
+      if (hold) left = 0;
     },
     dispose() {
       r3.helpers = (r3.helpers ?? []).filter((h) => h.object3d !== root);

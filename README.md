@@ -3,7 +3,9 @@
 A browser game where you take the controls of real robot-learning benchmarks
 (**DeepMind Control Suite** and **Meta-World**) with your keyboard or gamepad,
 and climb a live leaderboard of reinforcement-learning agents (TD-MPC2,
-DreamerV3, SAC, TD-MPC) that played the exact same task.
+DreamerV3, SAC, TD-MPC) that played the exact same task. It looks like an old
+arcade machine: pixel type, a high-score table, and the 3D view drawn at about
+300 lines (the **Pixels** link on the menu turns that off).
 
 ![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
 
@@ -41,8 +43,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   simple lagged players to check they're winnable (cartpole balance isn't at
   real time, so it's not on the home screen).
 - **Play (home screen):** pick one of the six movement games (Balance, Walk,
-  Sprint, Get up, Run, Swing), a difficulty and optionally a name, and press
-  Play. Balance (cartpole swing-up) runs at half speed: the pole falls faster
+  Sprint, Get up, Run, Swing) with the arrow keys, a difficulty and optionally
+  a name, and press Enter. Balance (cartpole swing-up) runs at half speed: the pole falls faster
   than a person reacts, and the benchmark counts steps, not seconds. There's no time
   limit: your score is your best 1,000 steps in a row (the length of the
   robots' episodes). A leaderboard on the right lists the robots, from each
@@ -52,11 +54,12 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   see your rank, the next robot to beat and how far off it is. The run ends on
   its own once you top the board. While you pick, the game's best trained
   robot plays live behind the menu.
-- **Your progress (home screen):** each game's button shows your place on its
-  board once you've played it (★ at #1). While you play, your best so far is
+- **Your progress (home screen):** each game shows your place on its
+  board once you've played it (★ when you're 1st), and the strip at the top has
+  your score (1UP) next to the best robot's (Hi-score). While you play, your best so far is
   on the leaderboard too, with a "New best!" toast when you pass it. The
-  result card shows your recent scores against the next robot, **Watch
-  replay** plays back the run you just did (same seed and inputs, so the same
+  game-over screen puts you in the high-score table and shows your recent
+  scores against the next robot, **Replay** plays back the run you just did (same seed and inputs, so the same
   score), and **Copy result** copies a line to share.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as

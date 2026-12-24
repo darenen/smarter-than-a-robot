@@ -168,6 +168,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
   check('game speeds are the arcade\'s', G.GAMES.every((g) => g.speed === undefined || [0.25, 0.5, 1].includes(g.speed)));
   check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
+  check('every game says what to do', G.GAMES.every((g) => g.goal && g.goal.length <= 40));
   // the game-over table: ranks, and fewer places above yours than the live board
   {
     const bd = Array.from({ length: 16 }, (_, i) => ({ name: `R${i}`, value: 900 - i * 50 }));

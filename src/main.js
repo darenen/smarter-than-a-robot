@@ -359,6 +359,7 @@ const routes = {
   about: aboutScreen,
 };
 let cancelEpisode = null; // set while an episode is on screen
+let lastPlayed = null; // the task you played last: going again gets the short countdown
 function route() {
   stopListening?.();
   // Navigating away (e.g. the Back button) abandons the episode: no result
@@ -1064,6 +1065,31 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const t = ov.lastElementChild;
     setTimeout(() => t.remove(), 1900);
   };
+  // small rewards along the way: a rising blip for every 100 points, and in
+  // the hold-it games (Catch, Reach) a call when you get there or lose it
+  let hundreds = 0;
+  let holding = false;
+  let heldAt = -Infinity;
+  const juice = (e, score, toasted) => {
+    const h = Math.floor(score / 100);
+    if (h > hundreds) {
+      hundreds = h;
+      sfx.points(h);
+      els.ynum.classList.remove('pop');
+      void els.ynum.offsetWidth; // restart the animation
+      els.ynum.classList.add('pop');
+    }
+    if (endless) return;
+    const on = e.lastReward > 0.5;
+    if (on === holding) return;
+    holding = on;
+    const now = performance.now();
+    if (now - heldAt < 400) return; // bouncing in and out
+    heldAt = now;
+    if (on) sfx.solved();
+    else sfx.drop();
+    if (!toasted) toast(on ? 'Got it! Hold on' : 'Lost it!');
+  };
   let shownFalls = 0;
   let shownColor = null;
   let shownRet = 0;
@@ -1129,7 +1155,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       els.wbar.style.width = `${e.windowRet / 10}%`;
       els.wnum.textContent = Math.round(e.windowRet);
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
-      if (board) drawBoard(e.best);
+      if (board) juice(e, e.best, drawBoard(e.best));
       if (e.falls > shownFalls) {
         shownFalls = e.falls;
         if (!autopilot) toast('Back on your feet');
@@ -1142,7 +1168,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         els.rnum.textContent = Math.round(goalValue * frac);
       }
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
-      if (board) drawBoard(e.ret);
+      if (board) juice(e, e.ret, drawBoard(e.ret));
     }
   };
 
@@ -1235,8 +1261,11 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       },
     }));
     runner.show();
-    // countdown
-    let n = 3;
+    // countdown: 3-2-1 with the goal the first time, just READY? when you go again
+    const goal = board && (isMaze ? GAMES.find((g) => g.maze) : gameForTask(task.id))?.goal;
+    const quick = autopilot || lastPlayed === task.id;
+    lastPlayed = autopilot ? null : task.id;
+    let n = quick ? 1 : 3;
     const tick = () => {
       if (finished) return;
       if (paused) return void setTimeout(tick, 150); // the pause menu is up: hold the countdown, don't draw over it
@@ -1247,10 +1276,10 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         runner.play();
         return;
       }
-      overlay.innerHTML = `<div class="countdown"><span>${n}</span></div>`;
+      overlay.innerHTML = `<div class="countdown"><span>${quick ? 'Ready?' : n}</span>${goal ? `<p>${esc(goal)}</p>` : ''}</div>`;
       sfx.tick();
       n--;
-      setTimeout(tick, 800);
+      setTimeout(tick, quick ? 650 : 800);
     };
     tick();
   });

@@ -32,6 +32,7 @@ kbd, .key {
   background: #fff; color: #000; font: 1rem/1 var(--body); box-shadow: 0 3px 0 #8a8aa6; margin: 0 2px;
 }
 @keyframes blink { 50% { opacity: 0; } }
+@keyframes pop { 0% { color: #000; background: var(--gold); } 100% { color: inherit; background: transparent; } }
 @keyframes prompt { 75% { opacity: 0; } }
 
 /* ---- stage + overlay layers ---------------------------------------------- */
@@ -219,6 +220,7 @@ input[type='range'] { accent-color: var(--robot); }
 .hud-score { min-width: 250px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .hud-score .line { display: grid; grid-template-columns: 60px 1fr 56px; align-items: center; gap: 8px; }
 .hud-score .num { text-align: right; font: 14px/1.2 var(--display); }
+.hud-score .num.pop { animation: pop 0.45s steps(3) both; }
 .hud-bottom { position: absolute; left: 12px; bottom: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; }
 .hud-hint { flex: none; }
 .hud-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.95rem; max-width: 70%; }
@@ -228,8 +230,9 @@ input[type='range'] { accent-color: var(--robot); }
 .grip.closed { color: var(--good); }
 .reward-meter { width: 14px; height: 54px; background: rgba(255, 255, 255, 0.12); position: relative; overflow: hidden; }
 .reward-meter > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--good); }
-.countdown { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.countdown span { font: clamp(40px, 14vw, 96px)/1 var(--display); color: var(--gold); text-shadow: 6px 6px 0 #000; }
+.countdown { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 28px; pointer-events: none; }
+.countdown p { margin: 0; padding: 10px 14px; max-width: 92vw; background: #000; font: 14px/1.6 var(--display); text-align: center; text-transform: uppercase; }
+.countdown span { font: clamp(40px, 14vw, 96px)/1 var(--display); color: var(--gold); text-shadow: 6px 6px 0 #000; text-transform: uppercase; }
 .banner { position: fixed; left: 50%; top: 22%; width: max-content; max-width: 92vw; transform: translateX(-50%); padding: 14px 18px; background: #000; font: clamp(16px, 4vw, 28px)/1.4 var(--display); text-align: center; color: var(--good); pointer-events: none; animation: blink 0.4s steps(1) 3; }
 
 .tip { margin: 0; padding: 8px 12px; border-left: 4px solid var(--gold); }

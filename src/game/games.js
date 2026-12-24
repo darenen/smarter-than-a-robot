@@ -7,6 +7,7 @@
 // steps in a row, and you climb a leaderboard of robots while you play. Maze,
 // Catch and Reach are the benchmark's fixed-length episode (task.episodic).
 // `note`: one line under the game's buttons on the home screen.
+// `goal`: what to do, in a few words, shown during the countdown.
 // `fairStart`: skip starts that score with no input at all (see fairSeed in main.js).
 // `speed`: game speed when it isn't real time. Balance (cartpole swing-up)
 // runs at half speed: the pole falls in about a third of a second, quicker
@@ -25,15 +26,15 @@ export const mazeId = (n) => `memory-maze-${n}x${n}`;
 export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 
 export const GAMES = [
-  { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
-  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup, catch the ball, keep it in. 20 seconds.' },
-  { id: 'reacher-easy', name: 'Reach', body: 'Arm', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target']], note: 'Touch the red target and stay on it. 20 seconds.' },
-  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it up.' },
-  { id: 'walker-walk', name: 'Walk', body: 'Walker' },
-  { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
-  { id: 'walker-stand', name: 'Get up', body: 'Walker' },
-  { id: 'walker-run', name: 'Run', body: 'Walker' },
-  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot', note: 'One motor. Pump the swing until you reach the top.' },
+  { id: 'memory-maze', name: 'Maze', body: 'Memory', goal: 'Find the ball that matches the border', maze: true },
+  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', goal: 'Get the ball in the cup', fairStart: true, note: 'Swing the cup, catch the ball, keep it in. 20 seconds.' },
+  { id: 'reacher-easy', name: 'Reach', body: 'Arm', goal: 'Touch the red target', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target']], note: 'Touch the red target and stay on it. 20 seconds.' },
+  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', goal: 'Swing the pole up', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it up.' },
+  { id: 'walker-walk', name: 'Walk', body: 'Walker', goal: 'Walk to the right' },
+  { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah', goal: 'Run to the right' },
+  { id: 'walker-stand', name: 'Get up', body: 'Walker', goal: 'Stand up tall' },
+  { id: 'walker-run', name: 'Run', body: 'Walker', goal: 'Run to the right' },
+  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot', goal: 'Swing up to the top', note: 'One motor. Pump the swing until you reach the top.' },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;

@@ -1,17 +1,18 @@
 # Are You Smarter Than a Robot?
 
-A browser game where you take the controls of real robot-learning benchmarks
-(**DeepMind Control Suite** and **Meta-World**) with your keyboard or gamepad,
-and climb a live leaderboard of reinforcement-learning agents (TD-MPC2,
-DreamerV3, SAC, TD-MPC) that played the exact same task. It looks like an old
-arcade machine: pixel type, a high-score table, and the 3D view drawn at about
-300 lines (the **Pixels** link on the menu turns that off).
+Eight short arcade games built on real robot-learning benchmarks (**DeepMind
+Control Suite**, **Meta-World** and **Memory Maze**). Dodge trained robots,
+work a claw machine, guess what physics does next, and climb a high-score
+table of real robots. Your total over all eight says what size of AI model you
+are. The original benchmarks are all there to play too. It looks like an old
+arcade machine: pixel type, and the 3D view drawn at about 300 lines (the
+**Pixels** link on the menu turns that off).
 
 ![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
 
-| Playing Walk on Easy, climbing the robot leaderboard | Meta-World Pick & Place, side view inset |
+| Chase: grab the coins, dodge the trained robots | Meta-World Pick & Place, side view inset |
 |---|---|
-| ![Walker on Easy with the live leaderboard](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| ![Chase with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
 | **Watch a robot learn: SAC walker at 500K steps** | **Results, on the published learning curves** |
 | ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![Results chart with TD-MPC2, DreamerV3, SAC and TD-MPC curves](docs/screenshots/results.jpg) |
 
@@ -33,38 +34,42 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   from above with your path drawn in (pale blue at the start to gold at the
   end) and a ring where you found each ball. On phones: turn buttons under
   the left thumb, a big forward button under the right.
-- **Park, Reach and Catch (home screen):** the short DMC games a person can
-  win: steer a sliding ball onto a target (point mass), put a two-link arm's
-  tip on a target (reacher easy; pick **Small target** for reacher hard's), and
-  swing a cup to catch a ball on a string (ball-in-cup catch). These keep the
-  benchmark's own 1,000-step episode, so getting there fast is the whole game.
-  Catch and the small target run at half speed, or they're over before a
-  person can react. Catch skips
-  the starts (about 1 in 5) where the ball drops into the cup with no help, so
-  a win always takes a catch. `node tools/sim_catch_reach.mjs` plays them with
-  simple lagged players to check they're winnable (cartpole balance isn't at
-  real time, so it's not on the home screen).
-- **Play (home screen):** pick one of the four movement games (Balance, Walk,
-  Sprint, Get up) with the arrow keys, a difficulty and optionally
-  a name, and press Enter. Balance (cartpole swing-up) runs at half speed: the pole falls faster
-  than a person reacts, and the benchmark counts steps, not seconds. There's no time
-  limit: your score is your best 1,000 steps in a row (the length of the
-  robots' episodes). A leaderboard on the right lists the robots, from each
-  algorithm's published checkpoints (25K, 100K and 500K training steps) and
-  the SAC agents trained for this site down to a random policy, and a toast
-  pops up each time you pass one. Every 100 points gets a
-  call-out too, so there's always something within reach. Press **R** to
-  restart (a new best is saved first), **Esc** to end and
-  see your rank, the next robot to beat and how far off it is. The run ends on
-  its own once you top the board. While you pick, the game's best trained
-  robot plays live behind the menu.
-- **Your progress (home screen):** each game shows your place on its
-  board once you've played it (★ when you're 1st), and the strip at the top has
-  your score (1UP) next to the best robot's (Hi-score). While you play, your best so far is
-  on the leaderboard too, with a "New best!" toast when you pass it. The
-  game-over screen puts you in the high-score table and shows your recent
-  scores against the next robot, **Replay** plays back the run you just did (same seed and inputs, so the same
-  score), and **Copy result** copies a line to share.
+- **Park and Reach (home screen):** two short DeepMind Control games a person
+  can win: steer a sliding ball onto a target (point mass), and put a two-link
+  arm's tip on a target (reacher easy; pick **Small target** for reacher
+  hard's, which runs at half speed, or it's over before a person can react).
+  Both keep the benchmark's own 1,000-step episode, so getting there fast is
+  the whole game.
+- **Chase (home screen):** grab coins while real trained robots hunt you. Each
+  hunter is a SAC agent trained for this site to drive a ball to the middle of
+  the point-mass arena; here it is told that you are the middle. Two robots
+  that touch turn into coins, so lure them together. Three lives.
+- **Claw (home screen):** Meta-World's basketball task as an arcade claw
+  machine. You aim, an autopilot does the drop, the grip and the lift. Eight
+  balls, and faster is worth more.
+- **Soccer (home screen):** Meta-World's soccer task as a penalty shoot-out.
+  Turn the arrow, hold to wind up, let go to strike, past a keeper that gets
+  quicker every shot.
+- **Freeze (home screen):** a robot moves, time stops, and you tap where the
+  orange dot will be one second later. Seven rounds, from a sliding puck to a
+  double pendulum. The robots to beat are small neural networks trained on
+  this physics (`tools/train_freeze.mjs`) and two simple rules.
+- **Judge (home screen):** two robots do the same job side by side; pick the
+  one that trained longer. Ten rounds, with a streak.
+- **Total score and title (home screen):** each of the eight games pays 0 to
+  100 points for your best score in it: the random robot is 0, the best robot
+  on that game's board is 100. The total, out of 800, says what size of AI
+  model you are, from *Untrained* through *a 1.5B model, straight out of 2019*
+  to *Human*. Every step is a real model with the size its makers published
+  (sources in `src/game/rating.js`). Click your title for a score card you can
+  copy and share.
+- **While you play (home screen):** a high-score board lists the robots, and a
+  call-out tells you when you pass one. **R** restarts, **Esc** pauses.
+  Afterwards you see your place in the table, the points you gained, how far
+  the next title is, and a button for the next game. **Copy result** copies a
+  line to share. Every board number is measured with the game's own rules
+  (`node tools/sim_<game>.mjs`) or is a published success rate; "How the
+  robots compare" on each result says which.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
@@ -76,7 +81,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   keep the benchmark's 1,000-step episode: with no time limit you could reach
   the target once and wait out a perfect score. The walker,
   hopper and cheetah can be played on Easy, Medium or Hard, with separate bests
-  and replays. Pick any algorithm and slide its training
+  and replays. Balance, Catch, Walk, Sprint and Get up used to be on the home
+  screen; they live here now, because tapping two keys in rhythm felt the same
+  in all of them. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
@@ -120,7 +127,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
     schedule and share line, saved bests, replays and score history, key
     bindings, touch button names, the arcade's task groups, the home
-    leaderboards, the maze generator, and the recent-runs chart.
+    leaderboards and the maze generator. `tools/test_rating.mjs` checks the
+    total and the titles, and `tools/test_<game>.mjs` each of the five new
+    games.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the
@@ -180,11 +189,17 @@ it to GitHub Pages on every push to `main` once Pages is set to
 ## Tuning the games
 
 The home-screen games are listed in `src/game/games.js`, which also builds
-each game's robot leaderboard from the learning curves and
-`public/policies/index.json`.
+each benchmark's robot leaderboard from the learning curves and
+`public/policies/index.json`. The five arcade games live in `src/play`: one
+shell (`host.js`, whose header says how to add a game) and, for each game, its
+menu entry (`<game>.info.js`), its rules with no picture (`<game>.logic.js`)
+and its picture (`<game>.js`). The same rules run in the browser and in
+`node tools/sim_<game>.mjs`, which plays them with robots and with simple
+simulated players (doing nothing, mashing, a beginner, a practised one). A game
+only stays if practice clearly beats mashing.
 
-`node tools/sim_fun.mjs walker-walk [--level easy]` plays a game the way the
-home screen does (no time limit, respawns) with simple simulated players:
+`node tools/sim_fun.mjs walker-walk [--level easy]` does the same for the
+walking benchmarks (no time limit, respawns):
 doing nothing, 48 two-leg rhythms (how fast you alternate, how long you hold,
 Shift or not, whether the other leg pushes back) and random key mashing, and
 prints the score spread and falls per minute. With `--search N` it tries
@@ -236,7 +251,8 @@ src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
 src/render/      three.js renderer built straight from MjModel arrays
-src/game/        episode runner, baselines, home-screen games and leaderboards, daily challenge, local storage
+src/game/        episode runner, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
+src/play/        the five arcade games and the shell they share
 src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```

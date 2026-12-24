@@ -11,6 +11,7 @@ const NTEXROLE_RGB = 1;
 // output, and light intensities scaled by PI to undo three's Lambert 1/PI.
 THREE.ColorManagement.enabled = false;
 const PI = Math.PI;
+const RETRO_LINES = 300;
 
 export class MjRenderer {
   constructor(container) {
@@ -18,7 +19,6 @@ export class MjRenderer {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     // phones: fewer pixels and smaller shadow maps keep it smooth
     this.lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    r.setPixelRatio(Math.min(window.devicePixelRatio, this.lowPower ? 1.5 : 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -40,9 +40,18 @@ export class MjRenderer {
     this.resize();
   }
 
+  /** Old-console picture: draw about RETRO_LINES rows and let CSS scale them up with hard pixels. */
+  setRetro(on) {
+    this.retro = on;
+    this.renderer.domElement.classList.toggle('retro', on);
+    this.resize();
+  }
+
   resize() {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
+    // by the shorter side, so a phone held upright isn't a few pixels wide
+    this.renderer.setPixelRatio(this.retro ? Math.min(1, RETRO_LINES / Math.min(w, h)) : Math.min(window.devicePixelRatio, this.lowPower ? 1.5 : 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     if (this.shiftX || this.shiftY) this.camera.setViewOffset(w, h, -(this.shiftX ?? 0) * w, -(this.shiftY ?? 0) * h, w, h);

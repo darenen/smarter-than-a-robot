@@ -4,7 +4,7 @@
 
 import { METHODS, METHOD_IDS, curve, fmtSteps } from '../game/baselines.js';
 
-export const METHOD_COLORS = { tdmpc2: '#3de0ff', dreamerv3: '#b28dff', sac: '#7ee787', tdmpc: '#8fa3bf' };
+export const METHOD_COLORS = { tdmpc2: '#00e5ff', dreamerv3: '#b28dff', sac: '#7ee787', tdmpc: '#8fa3bf' };
 
 // On phones the chart is drawn narrow so its labels aren't shrunk to ~6px.
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches;
@@ -72,7 +72,7 @@ export function runsChart(scores, { next = null, fmt = (v) => String(Math.round(
   let svg = `<svg class="runs" viewBox="0 0 ${width} ${height}" role="img" aria-label="Your last ${scores.length} scores, oldest first: ${scores.map(fmt).join(', ')}${next ? `. Next robot: ${next.name} at ${fmt(next.value)}` : ''}">`;
   scores.forEach((v, i) => {
     const x = pad.l + slot * i + (slot - bw) / 2, y = Y(v);
-    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, pad.t + H - y).toFixed(1)}" rx="2" class="${i === scores.length - 1 ? 'now' : ''}"/>`;
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, pad.t + H - y).toFixed(1)}" class="${i === scores.length - 1 ? 'now' : ''}"/>`;
   });
   if (lineNext) svg += `<line x1="${pad.l}" x2="${pad.l + W}" y1="${Y(next.value).toFixed(1)}" y2="${Y(next.value).toFixed(1)}" class="next"/>`;
   svg += '</svg>';

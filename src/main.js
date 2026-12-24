@@ -46,7 +46,7 @@ const defaultSpeed = (task) => ({ metaworld: 0.5, maze: 1.5 }[task.suite] ?? 1);
 /** A score as shown: maze results have a decimal (published means), the rest are whole numbers. */
 const num = (task, v) => (task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
 const mazeMinutes = (t) => Math.round((t.steps / 6 / 60) * 2) / 2;
-const mazeNote = (t) => `Find the ball whose colour is on the border, then the next one. ${t.targets} balls, about ${mazeMinutes(t)} minutes. The maze stays the same all run, so remember where things are.`;
+const mazeNote = (t) => `Find the ball that matches the border, over and over. The maze never changes, so remember it. ${mazeMinutes(t)} minutes.`;
 
 // Control levels for the legged bodies (DmcEnv.setLevel). Easy and medium
 // results are kept apart from hard ones: their own personal bests and replays.
@@ -58,12 +58,11 @@ const resultKey = (task, level) => (levelOf(task, level) === 'hard' ? task.id : 
 const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
 /** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
 function ctrlNote(level, task) {
-  const respawn = task?.fallen ? ' Fall over and you are back on your feet a second later.' : '';
-  if (level === 'easy') return `Easy: ${task?.easy ? 'one key pair per leg' : 'springy keys'}, and training wheels keep the body upright.${respawn}`;
-  if (level === 'medium') return `Medium: each key swings one joint and springs back when you let go. Balancing is up to you.${respawn}`;
-  return 'Hard: each key pushes a motor directly, the same controls the robots learn with. The real benchmark.';
+  if (level === 'easy') return `${task?.easy ? 'One key pair per leg' : 'Springy keys'}, and training wheels keep you upright.`;
+  if (level === 'medium') return `Each key swings one joint. Balancing is up to you.`;
+  return 'Raw motors, the same controls the robots learn with. The real benchmark.';
 }
-const ctrlModeHTML = (level, task) => `<div class="field"><label>Difficulty</label><div class="seg" id="ctrlmode">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
+const ctrlModeHTML = (level, task) => `<div class="field"><label class="ctrl-label">Difficulty</label><div class="seg" id="ctrlmode" role="group" aria-label="Difficulty">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
   <p class="small muted" id="ctrlnote">${ctrlNote(level, task)}</p>`;
 /** Wire the Easy / Medium / Hard switch; remembers the choice. */
 function wireCtrlMode(onChange, task) {
@@ -197,7 +196,10 @@ $app.addEventListener('click', (e) => {
 });
 
 function ensureRenderer() {
-  if (!renderer) renderer = new MjRenderer($stage);
+  if (!renderer) {
+    renderer = new MjRenderer($stage);
+    renderer.setRetro(S.getSetting('retro', true));
+  }
   return renderer;
 }
 
@@ -278,6 +280,15 @@ function topbar(active) {
 }
 
 $app.addEventListener('click', (e) => {
+  const px = e.target.closest('[data-retro]');
+  if (px) {
+    e.preventDefault();
+    const on = !S.getSetting('retro', true);
+    S.setSetting('retro', on);
+    renderer?.setRetro(on);
+    px.textContent = on ? 'Pixels on' : 'Pixels off';
+    return;
+  }
   const m = e.target.closest('[data-mute]');
   if (!m) return;
   e.preventDefault();
@@ -360,8 +371,11 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
+/** 1ST, 2ND, 3RD, 4TH, 11TH, 21ST... */
+const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'TH' : { 1: 'ST', 2: 'ND', 3: 'RD' }[n % 10] ?? 'TH'}`;
+
 // ---------------------------------------------------------------------------
-// Home: pick a game, press Play. The game's trained robot plays behind the card.
+// Home: pick a game, press Enter. The game's trained robot plays behind the card.
 const wideHome = matchMedia('(min-width: 1000px)');
 function homeScreen() {
   let game = gameById(S.getSetting('game')) ?? GAMES[0];
@@ -369,18 +383,17 @@ function homeScreen() {
   let mazeSize = MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0];
   setScreen(`<section class="screen clear io-home">
     <div class="io-card">
-      <h1 class="io-title">Smarter than a <span>Robot</span>?</h1>
-      <p class="io-sub">Robots needed thousands of tries to learn to move. Take the controls and climb past them.</p>
-      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g) => `<button class="io-game" role="radio" aria-checked="false" data-game="${g.id}"><b>${esc(g.name)}</b><span>${esc(g.body)}</span><i class="io-pill" hidden></i></button>`).join('')}</div>
+      <div class="io-scores" id="io-scores"></div>
+      <h1 class="io-title">Are you smarter than a <span>Robot?</span></h1>
+      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g) => `<button class="io-game" role="radio" aria-checked="false" tabindex="-1" data-game="${g.id}"><b>${esc(g.name)}</b><span data-sub></span></button>`).join('')}</div>
       <div class="io-level" id="io-level"></div>
       <div class="io-keys" id="io-keys"></div>
       <div class="io-go">
-        <input class="io-name" id="name" maxlength="16" placeholder="Your name" aria-label="Your name, shown on the leaderboard" autocomplete="off" spellcheck="false" value="${esc(S.getSetting('name', ''))}">
-        <button class="btn big" id="play">Play</button>
+        <button class="btn big" id="play"><span class="io-start">${isTouchOnly() ? 'Tap to start' : 'Press Enter'}</span></button>
+        <label class="io-player">Player <input class="io-name" id="name" maxlength="16" placeholder="your name" autocomplete="off" spellcheck="false" value="${esc(S.getSetting('name', ''))}"></label>
       </div>
-      <p class="io-foot" id="io-foot"></p>
     </div>
-    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} benchmarks</a><a href="#/about">How it works</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} games</a><a href="#/about">About</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a><a href="#" data-retro>${S.getSetting('retro', true) ? 'Pixels on' : 'Pixels off'}</a></nav>
   </section>`);
   // a game with variants (Reach's target size) remembers which one you picked
   const variantOf = (g) => (g.variants?.some(([id]) => id === S.getSetting(`variant:${g.id}`)) ? S.getSetting(`variant:${g.id}`) : g.variants?.[0][0] ?? g.id);
@@ -393,23 +406,20 @@ function homeScreen() {
       const on = g === game;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
-      // your place on that game's board (at the chosen level or maze size), once you've played it
+      b.tabIndex = on ? 0 : -1;
+      // your place on that game's board (at the chosen level or maze size) once you've played it, else the robot's name
       const gt = taskOf(g);
       const best = S.getBest(resultKey(gt, level));
-      const pill = b.querySelector('.io-pill');
-      pill.hidden = !best;
-      if (best) {
-        const bd = robotBoard(gt.id, POLICIES);
-        const rank = rankOf(bd, best.score);
-        pill.textContent = rank === 1 ? '#1 ★' : `#${rank}`;
-        pill.classList.toggle('top', rank === 1);
-        pill.title = `Your best${assistable(gt) ? ` on ${level}` : ''}: #${rank} of ${bd.length + 1}`;
-      }
+      const bd = robotBoard(gt.id, POLICIES);
+      const rank = best && rankOf(bd, best.score);
+      const sub = b.querySelector('[data-sub]');
+      sub.innerHTML = rank ? `<i class="${rank === 1 ? 'top' : ''}">${rank === 1 ? '★ ' : ''}${ordinal(rank)} of ${bd.length + 1}</i>` : esc(g.body);
+      b.title = rank ? `Your best${assistable(gt) ? ` on ${level}` : ''}: ${ordinal(rank)} of ${bd.length + 1}` : '';
     });
     const lv = $app.querySelector('#io-level');
     if (t.suite === 'maze') {
       // the maze's "difficulty" is its size, as in the benchmark
-      lv.innerHTML = `<div class="field"><label>Maze size</label><div class="seg" id="mazesize">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === mazeSize ? 'on' : ''}" aria-pressed="${n === mazeSize}">${n}×${n}</button>`).join('')}</div></div>
+      lv.innerHTML = `<div class="field"><div class="seg" id="mazesize" role="group" aria-label="Maze size">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === mazeSize ? 'on' : ''}" aria-pressed="${n === mazeSize}">${n}×${n}</button>`).join('')}</div></div>
         <p class="small muted">${esc(mazeNote(t))}</p>`;
       lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
         mazeSize = +b.dataset.size;
@@ -417,7 +427,7 @@ function homeScreen() {
         update();
       }));
     } else if (game.variants) {
-      lv.innerHTML = `<div class="field"><label>Target</label><div class="seg" id="variant">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label.replace(/ target$/, ''))}</button>`).join('')}</div></div>
+      lv.innerHTML = `<div class="field"><div class="seg" id="variant" role="group" aria-label="Target">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label)}</button>`).join('')}</div></div>
         <p class="small muted">${esc(game.note ?? '')}</p>`;
       lv.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
         S.setSetting(`variant:${game.id}`, b.dataset.variant);
@@ -432,31 +442,50 @@ function homeScreen() {
     $app.querySelector('#io-keys').innerHTML = t.suite === 'maze'
       ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
       : ctrls.length <= 2
-        ? ctrls.map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>'
+        ? ctrls.map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + (assistable(t) ? '' : '<span><kbd>Shift</kbd> small moves</span>')
         : `<details><summary>${ctrls.length} key pairs, one per joint: show keys</summary>${controlsTable(t, { level })}</details>`;
     const mine = S.getBest(resultKey(t, level));
     const board = robotBoard(t.id, POLICIES);
     const top = board.find((b) => !b.human && !/^Oracle/.test(b.name));
-    const human = board.find((b) => b.human);
-    $app.querySelector('#io-foot').innerHTML = `${mine ? `Your best${assistable(t) ? ` on ${level}` : ''}: <b class="you">${num(t, mine.score)}</b> · ` : ''}Top robot: <b class="bot">${num(t, top.value)}</b> ${human ? `· Average human: <b>${num(t, human.value)}</b>` : `<span class="muted">(${esc(top.name)})</span>`}`;
+    $app.querySelector('#io-scores').innerHTML = `<div><span>1UP</span><b class="you">${mine ? num(t, mine.score) : '0'}</b></div><div><span>Hi-score</span><b class="bot">${num(t, top.value)}</b> <small>${esc(top.name)}</small></div>`;
     startAttract(t.id);
     // wide screens: the card sits left and the game's robot walks on the right
     ensureRenderer().setShift(wideHome.matches ? 0.22 : 0);
   };
-  $app.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => {
-    game = gameById(b.dataset.game);
+  const pick = (g) => {
+    if (g === game) return;
+    game = g;
     S.setSetting('game', game.id);
+    sfx.click();
     update();
-  }));
+  };
+  const tiles = [...$app.querySelectorAll('[data-game]')];
+  tiles.forEach((b) => b.addEventListener('click', () => pick(gameById(b.dataset.game))));
   const name = $app.querySelector('#name');
   const play = () => {
     S.setSetting('name', name.value.trim().slice(0, 16));
     ioPlay(task(), level);
   };
-  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') play(); });
+  // the arrows move the cursor around the menu from anywhere on the screen, Enter starts
+  const COLS = 3;
+  $app.querySelector('.io-home').addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      if (e.target.closest('a, summary, .seg')) return; // those have their own Enter
+      e.preventDefault();
+      if (!e.repeat) play();
+      return;
+    }
+    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLS, ArrowDown: COLS }[e.key];
+    if (!d || e.target === name) return;
+    e.preventDefault();
+    const n = GAMES.length;
+    pick(GAMES[(GAMES.indexOf(game) + d + n) % n]);
+    tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
+  });
   $app.querySelector('#play').addEventListener('click', play);
   update();
-  $app.querySelector('#play').focus({ preventScroll: true });
+  tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
 }
 
 /**
@@ -554,6 +583,20 @@ async function ioPlay(task, level) {
   ioResult({ task, level, board, title, r, pb, fresh: true });
 }
 
+/** Roll a number up from 0, like an arcade bonus count. */
+function countUp(el, to, fmt) {
+  if (!(to > 0) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), ms = 700;
+  const step = (now) => {
+    if (!el.isConnected) return;
+    const f = Math.min(1, (now - t0) / ms);
+    el.textContent = fmt(f < 1 ? Math.floor(to * f) : to);
+    if (f < 1) requestAnimationFrame(step);
+  };
+  el.textContent = fmt(0);
+  requestAnimationFrame(step);
+}
+
 /** The home-screen result card; `fresh` is false when you come back to it from watching the replay. */
 function ioResult({ task, level, board, title, r, pb, fresh }) {
   const maze = task.suite === 'maze';
@@ -566,21 +609,29 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   if (fresh && !next) sfx.win();
   else if (fresh && pb) sfx.solved();
   const canReplay = !maze && r.tape?.length > 0;
+  const rank = board.length - beaten + 1;
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}${assistable(task) ? ` · ${LEVEL_NAME[level]}` : ''}</div>
-    <div class="io-rank">#${board.length - beaten + 1}<span> of ${board.length + 1}</span></div>
-    <p class="io-line">You ${maze ? 'found' : 'scored'} <b class="you">${num(task, you)}</b>${maze ? ` ball${you === 1 ? '' : 's'}` : ''}${pb ? ' <span class="badge" style="background:var(--gold);color:#1b1300">New best</span>' : ''}</p>
-    <p>${next ? `${robotsBeaten ? `You beat ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}${board.some((b) => b.human && b.value < you) ? ' and the average human' : ''}. ` : ''}Next up: <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b> at ${num(task, next.value)}, ${toGo} to go.` : '<b class="gold">You beat every robot on the board.</b>'}</p>
+    <h2 class="${next && !pb ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : 'Game over'}</h2>
+    <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b></p>
+    <div class="hs">
+      <div class="hs-row head"><span>Rank</span><span>Name</span><span>${maze ? 'Balls' : 'Score'}</span></div>
+      ${boardRows(board, you, S.getSetting('name', '') || 'You', 7, 1).map((row) => (row.gap
+        ? '<div class="hs-row gap" aria-hidden="true">·····</div>'
+        : `<div class="hs-row${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${ordinal(row.rank)}</span><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('')}
+    </div>
+    <p class="io-line">${next ? `<b class="you">${toGo}</b> more to pass <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b>` : '<b class="gold">You beat every robot on the board.</b>'}</p>
     ${runsChart(S.getHistory(resultKey(task, level)), { next: next && { name: esc(next.name), value: next.value }, fmt: (v) => num(task, v) })}
-    <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Watch replay</button>' : ''}<button class="btn ghost" id="home">Change game</button></div>
+    <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Replay</button>' : ''}<button class="btn ghost" id="home">Games</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
     <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
   </div></div>`);
+  if (fresh) countUp($app.querySelector('#count'), you, (v) => num(task, v));
   if (maze) revealMaze(task, r.trail);
   const again = $app.querySelector('#again');
   again.addEventListener('click', () => ioPlay(task, level));
   $app.querySelector('#share').addEventListener('click', async (e) => {
-    const place = `#${board.length - beaten + 1} of ${board.length + 1}`;
+    const place = `#${rank} of ${board.length + 1}`;
     const text = `${place} on ${title}${assistable(task) ? ` (${LEVEL_NAME[level]})` : ''} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} points`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
     const url = `${location.origin}${location.pathname}`;
     const b = e.currentTarget;
@@ -919,8 +970,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
-      <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${noLimit ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${noLimit ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
+      <div class="hud-box hud-title">${board ? '' : `<span class="badge ${task.suite}">${suiteName(task.suite)}</span>`}<span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
+      ${board && endless ? `<div class="hud-box hud-hi"><span class="muted">Hi-score</span><b class="bot">${Math.round(goalValue)}</b></div>` : ''}<div class="hud-box hud-time"${board && endless ? ' hidden' : ''}><div class="row" style="justify-content:space-between"><span class="small muted">${noLimit ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${noLimit ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
@@ -931,9 +982,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
            <div class="line maze-find"><span>FIND</span><span class="maze-ball"><i id="mswatch"></i><b id="mname"></b></span><span></span></div>
            <div class="small muted">Its colour is on the border too</div>`
         : endless
-          ? `<div class="line"><span class="you">BEST</span><div class="bar you"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%" title="The robot's score"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
+          ? `<div class="line"><span class="you">${board ? 'SCORE' : 'BEST'}</span><div class="bar you"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%" title="The robot's score"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            <div class="line"><span>NOW</span><div class="bar"><i id="wbar"></i></div><span class="num" id="wnum">0</span></div>
-           <div class="small muted">${goalValue !== null ? `Beat <b class="bot">${Math.round(goalValue)}</b> over any ${WINDOW.toLocaleString('en-US')} steps in a row` : `Score: your best ${WINDOW.toLocaleString('en-US')} steps in a row`}</div>`
+           <div class="small muted">${goalValue !== null && !board ? `Beat <b class="bot">${Math.round(goalValue)}</b> over any ${WINDOW.toLocaleString('en-US')} steps in a row` : `Score: your best ${WINDOW.toLocaleString('en-US')} steps in a row`}</div>`
           : `<div class="line">${autopilot && !replay ? '<span class="bot">ROBOT</span>' : '<span class="you">YOU</span>'}<div class="bar ${autopilot && !replay ? 'bot' : 'you'}"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            ${goalValue !== null ? `<div class="line"><span class="bot">ROBOT</span><div class="bar bot"><i id="rbar"></i></div><span class="num" id="rnum">0</span></div><div class="small muted">Robot bar = its pace toward ${Math.round(goalValue)}</div>` : ''}`}
       </div>
@@ -941,8 +992,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     ${board ? '<div class="hud-box hud-board" id="board"></div>' : ''}
     <div class="hud-bottom">
       <div class="hud-box hud-keys">${replay ? '<span class="k">Replaying your recorded inputs: same seed, same physics, same result.</span>' : autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
-      <div class="row" style="align-items:flex-end">${isMw || isMaze ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
-        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''}${isMaze ? '' : ' · <kbd>C</kbd> camera'}${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>${isMaze ? 'six moves a second, as in the human study' : `speed ${speed === 1 ? 'real time' : speed + '×'}`}</div></div>
+      <div class="row" style="align-items:flex-end">${isMw || isMaze || board ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
+        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''}${isMaze ? '' : ' · <kbd>C</kbd> camera'}${isMw ? ' · <kbd>V</kbd> side view' : ''}${speed === 1 || isMaze ? '' : `<br/>speed ${speed}×`}</div></div>
     </div>
   </div><div id="overlay"></div>`, { playing: true });
 
@@ -991,7 +1042,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     const v = num(task, best);
     if (v === shownBest) return false;
     shownBest = v;
-    boardEl.innerHTML = '<div class="small muted">LEADERBOARD</div>' + boardRows(shownBoard, best, player).map((row) => (row.gap
+    boardEl.innerHTML = '<div class="small muted">HIGH SCORES</div>' + boardRows(shownBoard, best, player).map((row) => (row.gap
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
       : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}${row.mine ? ' mine' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
@@ -1295,7 +1346,7 @@ function dailyLink() {
   const d = DAILY.daily();
   const t = taskById(d.taskId);
   const played = !!S.getDaily(d.key);
-  return `<a href="#/daily" class="io-daily${played ? '' : ' new'}">Daily: ${esc(t?.name ?? 'challenge')}${played ? ' <span aria-label="played">✓</span>' : '<i class="dot" aria-hidden="true"></i><span class="sr-only"> (not played yet)</span>'}</a>`;
+  return `<a href="#/daily" class="io-daily${played ? '' : ' new'}">Daily: ${esc(t?.name ?? 'challenge')}${played ? ' <span aria-label="played">✓</span>' : '<span class="sr-only"> (not played yet)</span>'}</a>`;
 }
 
 const untilTomorrow = () => {
@@ -1419,7 +1470,8 @@ function aboutScreen() {
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
-    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. For Meta-World, slowing the clock down doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Balance and Meta-World run at half speed) doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Catch skips the starts where the ball drops into the cup by itself, so you get no free wins. The robots' averages do include those lucky starts.</p>
     <p>The home-screen games were picked with simulated keyboard players (each key off, held, or held with Shift, with a 150 ms reaction delay): they are the benchmarks where a beginner gets somewhere and practice keeps paying off. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
     <p>MuJoCo, dm_control and LabMaze (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · Memory Maze (MIT, J. Pasukonis) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>

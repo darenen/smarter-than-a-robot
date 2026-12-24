@@ -168,6 +168,14 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
   check('game speeds are the arcade\'s', G.GAMES.every((g) => g.speed === undefined || [0.25, 0.5, 1].includes(g.speed)));
   check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
+  // the game-over table: ranks, and fewer places above yours than the live board
+  {
+    const bd = Array.from({ length: 16 }, (_, i) => ({ name: `R${i}`, value: 900 - i * 50 }));
+    const rows = G.boardRows(bd, 420, 'Me', 7, 1);
+    check('game-over table: top three, the one above, you, the one below', rows.map((r) => (r.gap ? '..' : `${r.rank}${r.you ? '*' : ''}`)).join(' ') === '1 2 3 .. 10 11* 12 ..');
+    check('live board keeps three above you', G.boardRows(bd, 420, 'Me').filter((r) => !r.gap).map((r) => r.rank).join() === '1,2,3,8,9,10,11,12');
+  }
+
   // variants (Reach's target size): real DMC tasks with a board, a robot to watch, and the same kind of episode
   for (const g of G.GAMES.filter((x) => x.variants)) {
     const base = DMC_TASKS.find((x) => x.id === g.id);

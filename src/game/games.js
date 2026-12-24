@@ -26,14 +26,14 @@ export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 
 export const GAMES = [
   { id: 'memory-maze', name: 'Maze', body: 'Memory', maze: true },
-  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup to catch the ball, then keep it in. 20 seconds, like the robots: you score every step the ball is in the cup, so catch it fast. No freebies: starts where the ball drops in by itself are skipped.' },
-  { id: 'reacher-easy', name: 'Reach', body: 'Arm', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target']], note: 'Put the arm\'s tip on the red target and keep it there. 20 seconds, like the robots: you score every step you\'re on it.' },
-  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it balanced on top. Half speed, so you can react in time: the benchmark counts steps, not seconds.' },
+  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', fairStart: true, note: 'Swing the cup, catch the ball, keep it in. 20 seconds.' },
+  { id: 'reacher-easy', name: 'Reach', body: 'Arm', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target']], note: 'Touch the red target and stay on it. 20 seconds.' },
+  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it up.' },
   { id: 'walker-walk', name: 'Walk', body: 'Walker' },
   { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah' },
   { id: 'walker-stand', name: 'Get up', body: 'Walker' },
   { id: 'walker-run', name: 'Run', body: 'Walker' },
-  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot', note: 'One motor, so no difficulty levels: pump the swing.' },
+  { id: 'acrobot-swingup', name: 'Swing', body: 'Acrobot', note: 'One motor. Pump the swing until you reach the top.' },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
@@ -76,13 +76,14 @@ export const rankOf = (board, you) => board.filter((b) => b.value >= you).length
  * The rows to show: everything when the board is short, otherwise the top
  * three, then the robots just above you, you, and the one below, plus any
  * row marked `mine` (your best so far).
- * Rows are {name, value, you?, mine?} or {gap: true}.
+ * Rows are {rank, name, value, you?, mine?} or {gap: true}; `above` is how
+ * many places above yours to keep.
  */
-export function boardRows(board, you, name = 'You', max = 9) {
+export function boardRows(board, you, name = 'You', max = 9, above = 3) {
   const r = rankOf(board, you) - 1; // your index once inserted
-  const all = [...board.slice(0, r), { name, value: you, you: true }, ...board.slice(r)];
+  const all = [...board.slice(0, r), { name, value: you, you: true }, ...board.slice(r)].map((x, i) => ({ ...x, rank: i + 1 }));
   if (all.length <= max) return all;
-  const keep = new Set([0, 1, 2, r - 3, r - 2, r - 1, r, r + 1, all.findIndex((x) => x.mine)].filter((i) => i >= 0 && i < all.length));
+  const keep = new Set([0, 1, 2, ...Array.from({ length: above }, (_, k) => r - 1 - k), r, r + 1, all.findIndex((x) => x.mine)].filter((i) => i >= 0 && i < all.length));
   const rows = [];
   for (let i = 0; i < all.length; i++) {
     if (keep.has(i)) rows.push(all[i]);

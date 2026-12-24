@@ -402,6 +402,10 @@ kbd.unbound { opacity: 0.5; }
   .screen.clear.io-home { justify-items: start; padding-left: max(40px, 6vw); background: none; }
   .io-links { width: min(560px, 100%); }
 }
+/* phones on their side: start is always on screen, the name beside it */
+@media (min-width: 561px) and (max-height: 500px) {
+  .io-go { position: sticky; bottom: 0; z-index: 1; grid-auto-flow: column; justify-content: center; align-items: center; margin-bottom: -20px; padding: 8px 0 12px; background: #000; }
+}
 @media (max-width: 560px) {
   .io-card { gap: 12px; padding: 16px 12px; }
   .io-go { position: sticky; bottom: 0; z-index: 1; gap: 8px; margin: 0 -12px -16px; padding: 8px 12px 12px; background: #000; } /* start is always on screen */
@@ -480,3 +484,9 @@ kbd.unbound { opacity: 0.5; }
 .play-tries i { width: 18px; height: 18px; box-shadow: inset 0 0 0 2px var(--line); }
 .play-tries .hit { background: var(--good); box-shadow: none; }
 .play-tries .miss { background: var(--bad); box-shadow: none; }
+/* small windows and phones on their side: clock and score give way, or the score hangs off the screen */
+@media (max-width: 800px) {
+  .hud-top:has(.play-score) { flex-wrap: wrap; }
+  .hud-top:has(.play-score) .hud-time { flex: 1 1 110px; min-width: 0; }
+  .play-score { min-width: 150px; }
+}

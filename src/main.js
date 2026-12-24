@@ -20,7 +20,7 @@ import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
 import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 import { WINDOW } from './envs/dmc/DmcEnv.js';
-import { playCustom } from './play/host.js';
+import { playCustom, sceneFree } from './play/host.js';
 
 let POLICIES = {};
 
@@ -229,7 +229,10 @@ function stopRunner() {
   runner = null;
 }
 
+let screens = 0; // how many have been shown
+/** Show a screen. Returns a check for async work that started on it: is this screen still the one up? */
 function setScreen(html, { playing = false } = {}) {
+  const mine = ++screens;
   unReveal?.();
   $app.classList.toggle('playing', playing);
   input.capture = playing;
@@ -247,6 +250,15 @@ function setScreen(html, { playing = false } = {}) {
       h.focus({ preventScroll: true });
     }
   }
+  return () => mine === screens;
+}
+
+/** A game didn't load: say so. Resolves to null once you press Back. */
+function loadFailed(name, e) {
+  console.error(e);
+  setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load ${esc(name)}</h2><p class="muted">${esc(e.message)}</p><div class="row"><button class="btn" id="retry">Try again</button><button class="btn ghost" id="back">Back</button></div></div></div>`, { playing: true });
+  $app.querySelector('#retry').onclick = () => location.reload(); // a failed download is remembered until then
+  return new Promise((resolve) => { $app.querySelector('#back').onclick = () => resolve(null); });
 }
 
 /** Mark a .modal as a dialog named by its heading. */
@@ -260,13 +272,18 @@ function asDialog(modal) {
   }
 }
 
+// Holding Enter or Space down doesn't also press the button the next screen focuses.
+addEventListener('keydown', (e) => {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) e.preventDefault();
+});
+
 // Tab stays inside an open dialog.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
   const modals = $app.querySelectorAll('.modal');
   const modal = modals[modals.length - 1];
   if (!modal) return;
-  const items = [...modal.querySelectorAll('button, a[href], select, input, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
+  const items = [...modal.querySelectorAll('button, a[href], select, input, summary, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
   if (!items.length) return;
   const i = items.indexOf(document.activeElement);
   if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === items.length - 1)) {
@@ -279,7 +296,7 @@ function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
   return `<header class="topbar wrap">
     <a class="brand" href="#/">Smarter than a <span>Robot</span>?</a>
-    <nav class="nav">${link('#/', 'Play', 'home')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', '<span class="lg">All benchmarks</span><span class="sm">All</span>', 'arcade')}${link('#/about', '<span class="lg">How it works</span><span class="sm">About</span>', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="nav">${link('#/', 'Play', 'home')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', '<span class="lg">All benchmarks</span><span class="sm">All</span>', 'arcade')}${link('#/about', '<span class="lg">How it works</span><span class="sm">About</span>', 'about')}<a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </header>`;
 }
 
@@ -303,7 +320,7 @@ const isTouchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matc
 
 // ---------------------------------------------------------------------------
 // Attract mode: a robot plays in the background of menus. On the home screen
-// it is the chosen game's best SAC robot; elsewhere a scripted Meta-World arm.
+// it is one from the chosen game; elsewhere a scripted Meta-World arm.
 let attractOn = false;
 let attractTask = null;
 async function startAttract(taskId = null) {
@@ -320,6 +337,7 @@ async function startAttract(taskId = null) {
   try {
     const id = taskId ?? ids[Math.floor(Math.random() * ids.length)];
     const env = await getEnv(id);
+    await sceneFree();
     if (stale()) return;
     if (env.suite === 'dmc') {
       const ck = bestCkpt(id);
@@ -330,6 +348,7 @@ async function startAttract(taskId = null) {
     const begin = () => {
       env.reset(newSeed());
       setupScene(ensureRenderer(), env);
+      placeRobot();
       renderer.setInset(null);
       if (env.suite === 'metaworld') renderer.setCamera('Side');
       if (env.suite === 'maze') renderer.setCamera('Above'); // a new maze each episode, seen from above
@@ -382,6 +401,9 @@ const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'TH' : { 1: 'ST',
 // ---------------------------------------------------------------------------
 // Home: pick a game, press Enter. The game's trained robot plays behind the card.
 const wideHome = matchMedia('(min-width: 1000px)');
+/** Wide screens: the menu's card sits left and the game's robot walks on the right. */
+const placeRobot = () => ensureRenderer().setShift(wideHome.matches && $app.querySelector('.io-home') ? 0.22 : 0);
+wideHome.addEventListener('change', () => { if (attractOn) placeRobot(); });
 const savedMazeSize = () => (MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0]);
 /** The task a game starts: a game with variants (Reach's target size) or maze sizes remembers which one you picked. */
 function taskOf(g) {
@@ -448,8 +470,7 @@ function homeScreen() {
     const top = topRobot(board);
     $app.querySelector('#io-scores').innerHTML = `<div><span>1UP</span><b class="you">${mine ? num(t, mine.score) : '0'}</b></div><div><span>Hi-score</span><b class="bot">${num(t, top.value)}</b> <small>${esc(top.name)}</small></div>`;
     startAttract(t.attract ?? t.id);
-    // wide screens: the card sits left and the game's robot walks on the right
-    ensureRenderer().setShift(wideHome.matches ? 0.22 : 0);
+    placeRobot();
   };
   const pick = (g) => {
     if (g === game) return;
@@ -465,12 +486,15 @@ function homeScreen() {
     S.setSetting('name', name.value.trim().slice(0, 16));
     ioPlay(task());
   };
-  // the arrows move the cursor around the menu from anywhere on the screen, Enter starts
+  // the arrows move the cursor around the menu from anywhere on the page, Enter
+  // starts: on the window, because a click on a blank spot takes the focus away
   const COLS = 4;
-  $app.querySelector('.io-home').addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const home = $app.querySelector('.io-home');
+  const onKeys = (e) => {
+    if (!home.isConnected) return removeEventListener('keydown', onKeys);
+    if (e.metaKey || e.ctrlKey || e.altKey || $app.querySelector('.modal')) return;
     if (e.key === 'Enter') {
-      if (e.target.closest('a, .seg')) return; // those have their own Enter
+      if (e.target.closest?.('a, .seg, .tt-home')) return; // those have their own Enter
       e.preventDefault();
       if (!e.repeat) play();
       return;
@@ -481,7 +505,8 @@ function homeScreen() {
     const n = GAMES.length;
     pick(GAMES[(GAMES.indexOf(game) + d + n) % n]);
     tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
-  });
+  };
+  addEventListener('keydown', onKeys);
   $app.querySelector('#play').addEventListener('click', play);
   $app.querySelector('#total')?.addEventListener('click', () => openScoreCard($app, sheet, { asDialog, share: (b) => shareResult(b, shareText(sheet)) }));
   update();
@@ -574,7 +599,7 @@ async function arcadeRun(task) {
   const before = mySheet();
   const r = await playCustom(task, {
     $app, input, sfx, esc, r3: ensureRenderer(), board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
-    policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, asDialog, keysHTML: playKeys(task),
+    policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, loadFailed, asDialog, keysHTML: playKeys(task),
     touch: () => touchSeen, quick: lastPlayed === key, onCancel: (fn) => { cancelEpisode = fn; },
   });
   if (!r) return homeScreen();
@@ -634,6 +659,9 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   if (fresh) countUp($app.querySelector('#count'), you, (v) => num(task, v));
   if (maze) revealMaze(task, r.trail);
   const again = $app.querySelector('#again');
+  // still mashing keys from the game: the first moment's presses don't start another run
+  const shown = performance.now();
+  if (fresh) $app.querySelector('.modal').addEventListener('click', (e) => { if (performance.now() - shown < 500) e.stopPropagation(); }, true);
   again.addEventListener('click', () => ioPlay(task));
   $app.querySelector('#next')?.addEventListener('click', () => {
     S.setSetting('game', after.id);
@@ -764,7 +792,7 @@ function taskScreen(id) {
       : `<div class="big-number robot-score">${Math.round(v * 100)}%</div><div class="muted small">success rate, ${B.METHODS[method].name} after ${B.fmtSteps(step)} steps</div>`;
   };
 
-  setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
+  const stillUp = setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
     <p><a class="back" href="#/arcade/${task.suite}">← ${suiteName(task.suite)} benchmarks</a></p>
     <div class="task-layout">
       <div>
@@ -846,8 +874,14 @@ function taskScreen(id) {
   $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), level)));
   $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
     const st = +$app.querySelector('#ck').value;
-    const env = await getEnv(id);
-    env.policy = await loadPolicy(id, st);
+    try {
+      const env = await getEnv(id);
+      env.policy = await loadPolicy(id, st);
+    } catch (e) {
+      if (stillUp()) loadFailed(task.name, e).then(() => taskScreen(id));
+      return;
+    }
+    if (!stillUp()) return; // you left the page, or pressed twice
     const r = await playEpisode({ task, speed: 1, autopilot: true, title: `${task.name} · SAC @ ${B.fmtSteps(st)}` });
     if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent(), level) }] });
     else taskScreen(id);
@@ -938,17 +972,16 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   }
   stopAttract();
   input.enabled = true;
-  setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(task.name)}…</div></div></div>`, { playing: true });
-  const startedAt = location.hash;
+  const stillUp = setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(title)}…</div></div></div>`, { playing: true });
+  const left = new Promise(() => {}); // you left the page while it loaded: no result, ever
   let env;
   try {
     env = await getEnv(task.id);
-    if (location.hash !== startedAt) return new Promise(() => {}); // navigated away while loading
+    await sceneFree();
   } catch (e) {
-    console.error(e);
-    setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load that benchmark</h2><p class="muted">${esc(e.message)}</p><button class="btn" onclick="history.back()">Back</button></div></div>`, { playing: true });
-    return null;
+    return stillUp() ? loadFailed(title, e) : left;
   }
+  if (!stillUp()) return left;
   const seed = fixedSeed ?? newSeed();
   const goalValue = opponent?.value ?? null;
   endless = endless && env.suite === 'dmc';
@@ -1181,15 +1214,17 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
 
   return new Promise((resolve) => {
     let paused = false;
+    let ended = false; // time's up, the result is half a second away
     let finished = false;
     const unKey = input.onKey((code) => {
+      if (ended) return; // a late R would throw the score away
       if (code === 'KeyC' && !isMaze) r3.cycleCamera(); // the maze is played first person, like the benchmark
       if (code === 'KeyV' && isMw) r3.setInset(r3.inset ? null : setupInsetDef());
       if (code === 'Escape' && runner && !finished) togglePause();
       if (code === 'KeyR' && quickRestart && !paused && !finished) restart();
     });
     const setupInsetDef = () => ({ name: 'Side', pos: [1.05, 0.68, 0.38], target: [0, 0.68, 0.12], fov: 42 });
-    const onHide = () => { if (document.hidden && runner?.running && !paused && !finished) togglePause(); };
+    const onHide = () => { if (document.hidden && runner && !paused && !ended && !finished) togglePause(); }; // the countdown waits too
     document.addEventListener('visibilitychange', onHide);
     const cleanup = () => {
       cancelEpisode = null;
@@ -1263,6 +1298,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       replay: replay && ((t) => (t < replay.actions.length / replay.n ? Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n)) : new Array(replay.n).fill(0))),
       onFrame: updateHud,
       onEnd: (e) => {
+        ended = true;
         const beat = endless && e.goal !== null && e.best > e.goal;
         if (beat) {
           sfx.solved();

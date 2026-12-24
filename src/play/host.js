@@ -34,22 +34,27 @@ import { boardRows } from '../game/games.js';
 import { Rng } from '../core/rng.js';
 import { mountTouchControls, prefersTouch } from '../ui/touch.js';
 
+// A game you leave while it loads still finishes loading, and sets up its scene
+// when it does. Whoever draws next waits for that, or it would paint over them.
+let loading = null;
+export const sceneFree = () => loading;
+
 /**
- * Play one run. Resolves with {suite:'play', score, seed} or null if you quit.
- * `d`: what main.js lends us (see customDeps there).
+ * Play one run. Resolves with {suite:'play', score, seed} or null if you quit;
+ * never, if you leave the page. `d`: what main.js lends us (see arcadeRun there).
  */
 export async function playCustom(info, d) {
   const { $app, input, sfx, esc, r3, board, player, best } = d;
   const fmt = info.fmt ?? ((v) => String(Math.round(v)));
   const seed = d.seed ?? (Math.random() * 2 ** 31) >>> 0;
   input.enabled = true;
-  d.setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(info.name)}…</div></div></div>`, { playing: true });
-  const from = location.hash;
+  const loadingHTML = `<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(info.name)}…</div></div></div>`;
+  const stillUp = d.setScreen(loadingHTML, { playing: true });
   const controls = info.controls ?? [];
   input.setControls(controls);
   input.setRemap(null);
 
-  const state = { score: 0, over: false, paused: false, running: false, passed: 0, moved: false };
+  const state = { score: 0, over: false, paused: false, running: false, done: false, passed: 0 };
   const presses = [], taps = [];
   let game = null, raf = 0, unTouch = null;
   let resolve;
@@ -58,10 +63,11 @@ export async function playCustom(info, d) {
   let start;
   try {
     ({ default: start } = await info.load());
+    await sceneFree();
   } catch (e) {
-    return failed(e);
+    return stillUp() ? d.loadFailed(info.name, e) : result;
   }
-  if (location.hash !== from) return new Promise(() => {});
+  if (!stillUp()) return result; // you left the page
 
   d.setScreen(`<div class="play-tap" id="tap"></div><div class="play-layer play-${info.id}" id="layer"></div><div class="hud">
     <div class="hud-top">
@@ -75,7 +81,7 @@ export async function playCustom(info, d) {
       <div class="hud-box hud-keys">${d.keysHTML ?? ''}</div>
       <div class="hud-box hud-hint"><kbd>Esc</kbd> pause · <kbd>R</kbd> restart</div>
     </div>
-  </div><div id="overlay"></div>`, { playing: true });
+  </div>${loadingHTML}<div id="overlay"></div>`, { playing: true });
   const $ = (s) => $app.querySelector(s);
   const overlay = $('#overlay'), els = { ynum: $('#ynum'), tbar: $('#tbar'), tlabel: $('#tlabel'), clock: $('#clock'), tries: $('#tries'), label: $('#plabel'), board: $('#board') };
 
@@ -130,12 +136,13 @@ export async function playCustom(info, d) {
     },
     tries(list) {
       els.tries.hidden = false;
-      els.tries.innerHTML = list.map((t, i) => `<i class="${t ?? ''}" aria-label="try ${i + 1}: ${t ?? 'to come'}"></i>`).join('');
+      els.tries.innerHTML = list.map((t, i) => `<i class="${t ?? ''}" role="img" aria-label="try ${i + 1}: ${t ?? 'to come'}"></i>`).join('');
     },
     label(text) { els.label.hidden = !text; els.label.textContent = text ?? ''; },
     finish() {
       if (state.over || !state.running) return;
       state.running = false;
+      state.done = true;
       setTimeout(() => end({ suite: 'play', score: state.score, seed }), 600);
     },
   };
@@ -149,7 +156,8 @@ export async function playCustom(info, d) {
   const onFirstTouch = (e) => { if (e.pointerType === 'touch') addTouch(); };
   addEventListener('pointerdown', onFirstTouch);
   if (d.touch() || prefersTouch()) addTouch();
-  addEventListener('resize', placeBoard);
+  const hudSize = new ResizeObserver(placeBoard);
+  hudSize.observe($('.hud-top'));
   $('#tap').addEventListener('pointerdown', (e) => {
     if (!state.running || state.paused) return;
     const b = r3.renderer?.domElement?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -157,11 +165,12 @@ export async function playCustom(info, d) {
     for (const fn of taps) fn({ x, y, nx: ((x - b.left) / b.width) * 2 - 1, ny: 1 - ((y - b.top) / b.height) * 2 });
   });
   const unKey = input.onKey((code) => {
+    if (state.done) return; // the result is on its way: a late R would throw the score away
     if (code === 'Escape') return togglePause();
     if (code === 'KeyR' && !state.paused && !controls.some((c) => [...(c.neg ?? []), ...(c.pos ?? []), ...(c.toggle ?? [])].includes('KeyR'))) return restart();
     if (state.running && !state.paused) for (const fn of presses) fn(code);
   });
-  const onHide = () => { if (document.hidden && !state.paused && !state.over) togglePause(); };
+  const onHide = () => { if (document.hidden && !state.paused && !state.over && !state.done) togglePause(); };
   document.addEventListener('visibilitychange', onHide);
 
   function close() {
@@ -172,7 +181,7 @@ export async function playCustom(info, d) {
     unTouch?.();
     document.removeEventListener('visibilitychange', onHide);
     removeEventListener('pointerdown', onFirstTouch);
-    removeEventListener('resize', placeBoard);
+    hudSize.disconnect();
     d.onCancel(null);
     try { game?.dispose?.(); } catch (e) { console.warn(e); }
     r3.setInset(null);
@@ -196,23 +205,22 @@ export async function playCustom(info, d) {
     d.asDialog(overlay.querySelector('.modal'));
     overlay.querySelector('#resume').focus();
   }
-  function failed(e) {
-    console.error(e);
-    d.setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load ${esc(info.name)}</h2><p class="muted">${esc(e.message)}</p><button class="btn" id="back">Back</button></div></div>`, { playing: true });
-    return new Promise((r) => { $app.querySelector('#back').onclick = () => r(null); });
-  }
-
   // leaving the page (Back) drops the run: no result screen pops up later
   d.onCancel(() => close());
 
-  try {
-    game = await start(ctx);
-  } catch (e) {
-    close();
-    return failed(e);
-  }
-  if (state.over) { game?.dispose?.(); return result; } // quit while it loaded
   drawBoard();
+  const starting = start(ctx).then((g) => {
+    if (state.over) g?.dispose?.(); // you quit while it loaded
+    else game = g;
+  });
+  loading = starting.catch(() => {});
+  try {
+    await Promise.race([starting, result]); // or you quit first
+  } catch (e) {
+    return close() ? d.loadFailed(info.name, e) : result;
+  }
+  if (state.over) return result;
+  $('.loading').remove();
   placeBoard();
 
   let last = performance.now();

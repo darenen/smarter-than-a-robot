@@ -211,6 +211,7 @@ export default async function start(ctx) {
   addEventListener('resize', resized);
   // The shell has a pause button only for games with on-screen controls: press Esc for them.
   const halt = el.querySelector('.halt');
+  halt.hidden = !ctx.touch;
   halt.onclick = () => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape' })); };
 
   next = await prepare(0);
@@ -232,6 +233,8 @@ export default async function start(ctx) {
           aimT += dt;
           const v = ((140 + 600 * Math.min(1, aimT / 0.6)) * dt) / view.k;
           for (const c of held) { aim[0] += KEYS[c][0] * v; aim[1] -= KEYS[c][1] * v; }
+          const [lo, hi] = [toPlane(10, view.H - 10), toPlane(view.W - 10, view.top)]; // stay in the picture
+          aim = aim.map((a, i) => Math.max(lo[i], Math.min(hi[i], a)));
         }
         if (left <= 2 - beep && left > 0) { beep++; sfx.tick(); }
         if (left <= 0) answer(null);

@@ -8,8 +8,8 @@
 .play-freeze .ask { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; margin: 0; padding: 10px 14px; background: #000; color: var(--gold); font: 14px/1.6 var(--display); text-align: center; text-transform: uppercase; }
 .play-freeze .ask small { display: block; color: var(--muted); font: 1rem/1.2 var(--body); text-transform: none; }
 .play-freeze .halt { position: absolute; right: 12px; bottom: 12px; width: 56px; height: 48px; border: 0; background: rgba(0, 0, 0, 0.72); color: var(--text); font: 14px/1 var(--display); pointer-events: auto; }
-/* no keys to list, and none to press on a phone */
+/* no keys to list, and the pause button sits where the key hints are */
 .play-freeze ~ .hud .hud-keys { visibility: hidden; }
-@media (pointer: coarse) { .play-freeze ~ .hud .hud-bottom { display: none; } }
-/* the playing screen lets clicks through to nothing: take them here */
+.play-freeze:has(.halt:not([hidden])) ~ .hud .hud-bottom { display: none; }
+/* #app.playing turns pointer events off, the tap layer needs them */
 .play-tap:has(+ .play-freeze) { pointer-events: auto; }

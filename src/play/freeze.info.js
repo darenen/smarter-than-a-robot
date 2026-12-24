@@ -16,10 +16,10 @@ export default {
     { name: 'Straight line', value: 138 },
     { name: 'Random robot', value: 82 },
   ],
-  about: `<p class="small">Each robot played 400 runs of 7 rounds by the same rules as you, and only sees the path of the dot.
-    The world models are small neural networks that learned to look ahead from 100, 1,000 or 10,000 of these moves.
+  about: `<p class="small">Each robot played 400 runs of 7 rounds by the same rules as you.
+    The world models are small neural networks that learned to look ahead from 100, 1,000 or 10,000 of these moves: they see the dot's path and are told which body it is on.
     Straight line thinks the dot keeps its speed, Curve that it keeps bending the same way, and the random robot taps anywhere in the picture.</p>
-    <p class="small">The bodies come from the DeepMind Control Suite with their motors off, so only gravity, walls and momentum move them.
-    The slider and the arm have less friction here, and the small and thrown ones play at half speed. The simulator itself would score 700: it's what decides where the dot goes.</p>`,
+    <p class="small">The bodies come from the DeepMind Control Suite, with their motors off. The slider and the arm have less friction here and the slider's walls bounce;
+    the ball on a string, the double pendulum and the thrown bodies play at half speed. The simulator itself would score 700: it decides where the dot goes.</p>`,
   load: () => import('./freeze.js'),
 };

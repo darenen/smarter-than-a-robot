@@ -6,9 +6,10 @@
 // `freeze`; you say where the point is one second of clip later (the last frame).
 // Every body moves in a flat plane, so a guess is two numbers.
 //
-// The physics is the benchmarks' own, with less friction in the slider and the
-// arm (tweak) so that they keep moving, and some clips play in slow motion
-// (steps: physics steps per frame), or they'd be over before you could look.
+// The physics is the benchmarks' own, except that the slider and the arm have
+// less friction and the slider's walls bounce (tweak), so they keep moving. Some
+// clips play in slow motion (steps: physics steps per frame), or they'd be over
+// before you could look.
 
 import { Rng } from '../core/rng.js';
 

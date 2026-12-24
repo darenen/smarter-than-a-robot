@@ -1,0 +1,68 @@
+/* Judge: the job on top, then the two robots: side by side, or one above the
+   other on an upright screen. The shell's boxes keep to the edges around them. */
+.play-judge { --side: 274px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; padding: calc(var(--top, 80px) + 14px) var(--side) 12px 12px; }
+.j-job { font: 20px/1.3 var(--display); text-align: center; text-transform: uppercase; min-height: 1.3em; will-change: transform; } /* its own layer: Chrome left a row of pixels of the old text behind */
+.j-job.bad { color: var(--bad); }
+.j-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; }
+.j-pane { position: relative; min-height: 0; box-shadow: 0 0 0 4px var(--line); margin: 4px; }
+.j-tag { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 64px; padding: 10px; background: rgba(0, 0, 0, 0.72); color: var(--gold); font: 14px/1.4 var(--display); text-transform: uppercase; text-align: center; grid-auto-flow: row; }
+.j-pane:not(.told) .j-tag { grid-auto-flow: column; justify-content: center; align-items: center; }
+.j-tag b { font: 20px/1.2 var(--display); }
+.j-tag span { color: var(--text); font: 1.1rem/1 var(--body); text-transform: none; }
+.j-won { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 40px/1.2 var(--display); text-shadow: 4px 4px 0 #000; text-transform: uppercase; }
+/* the answer: green is the one that trained longer; your pick flashes */
+.j-pane.less .j-tag b { color: var(--muted); }
+.j-pane.best { box-shadow: 0 0 0 4px var(--good); }
+.j-pane.best .j-tag { background: var(--good); color: #000; }
+.j-pane.best .j-tag span { color: #000; }
+.j-pane.wrong { box-shadow: 0 0 0 4px var(--bad); }
+.j-pane.right .j-won { color: var(--good); }
+.j-pane.wrong .j-won { color: var(--bad); }
+.j-pane::before { content: ''; position: absolute; inset: 0; opacity: 0; }
+.j-pane.right::before { background: var(--good); animation: j-flash 0.45s steps(4) both; }
+.j-pane.wrong::before { background: var(--bad); animation: j-flash 0.45s steps(4) both; }
+@keyframes j-flash { from { opacity: 0.6; } to { opacity: 0; } }
+
+/* the shell around it: each robot shows its own key, and call-outs sit between the two */
+.play-tap:has(+ .play-judge) { pointer-events: auto; cursor: pointer; } /* #app.playing lets clicks through to the canvas */
+.play-judge ~ .hud .hud-keys, .play-judge ~ .hud .tcluster { display: none; }
+.play-judge ~ .hud .hud-hint { margin-left: auto; }
+.play-judge ~ .hud .tbar { top: auto; bottom: 12px; right: 12px; transform: none; }
+.play-judge ~ #overlay .countdown { right: 262px; }
+.play-judge ~ #overlay .countdown span { will-change: transform; } /* as .j-job */
+.play-judge ~ #overlay .toast { top: 55%; left: calc((100% - 262px) / 2); max-width: calc(100% - 290px); }
+
+@media (orientation: portrait) {
+  .j-pair { grid-template-columns: none; grid-template-rows: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .play-judge { --side: 8px; gap: 6px; padding-top: calc(var(--top, 110px) + 8px); padding-left: 8px; padding-bottom: 88px; }
+  .j-job { font-size: 14px; }
+  .j-pair { gap: 6px; }
+  .j-tag { min-height: 48px; padding: 6px; }
+  .j-pane.told .j-tag { gap: 2px; }
+  .j-tag b { font-size: 14px; }
+  .j-tag span { font-size: 1rem; }
+  .j-won { font-size: 28px; }
+  .play-judge ~ .hud .hud-top { gap: 6px; }
+  .play-judge ~ .hud .hud-box { padding: 6px 10px; }
+  .play-judge ~ .hud .play-tries { gap: 4px; }
+  .play-judge ~ .hud .play-tries i { width: 14px; height: 14px; }
+  .play-judge ~ .hud .hud-board { bottom: 8px; left: 8px; transform: none; }
+  .play-judge ~ #overlay .countdown { right: 262px; }
+.play-judge ~ #overlay .countdown span { will-change: transform; } /* as .j-job */
+.play-judge ~ #overlay .toast { left: 50%; max-width: 92vw; }
+}
+/* phones on their side: no room to spare above */
+@media (max-height: 500px) {
+  .play-judge { gap: 6px; padding-top: calc(var(--top, 56px) + 6px); }
+  .j-job { font-size: 14px; }
+  .j-tag { min-height: 44px; padding: 6px; }
+  .j-pane.told .j-tag { gap: 2px; }
+  .j-tag b { font-size: 14px; }
+  .j-tag span { font-size: 1rem; }
+  .j-won { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .j-pane::before { animation: none !important; }
+}

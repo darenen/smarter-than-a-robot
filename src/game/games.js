@@ -10,6 +10,8 @@
 // picked like the maze's size (Reach: the big target or reacher-hard's small
 // one, at half speed: it's over before a person can react otherwise. The
 // benchmark counts control steps, not seconds, so the score means the same).
+// `points(score)`: optional, the game's own 0 to 100 for the total; otherwise
+// it's worked out from the robots on its board (rating.js).
 // `task`: an arcade game's stand-in for a benchmark task ({suite: 'play'}).
 
 import * as B from './baselines.js';

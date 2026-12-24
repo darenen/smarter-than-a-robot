@@ -1,0 +1,55 @@
+/* Total score and title (total.js). Orange = you, as everywhere. */
+.tt-home { justify-self: center; padding: 4px 8px; margin: -8px 0 -4px; border: 0; background: none; color: var(--human); font-size: 1.2rem; line-height: 1.1; cursor: pointer; }
+.tt-home u { margin-left: 0.5ch; color: var(--text); text-underline-offset: 3px; }
+.tt-home:hover, .tt-home:hover u { color: var(--gold); }
+
+.tt-sum { width: min(440px, 100%); margin: 0 auto 18px; }
+.tt-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.tt-line > b { font: 14px/1.6 var(--display); text-transform: uppercase; white-space: nowrap; }
+.tt-line span b { color: var(--text); }
+.tt-sum .bar { margin: 4px 0; }
+.tt-gain { color: var(--gold); }
+.bar.you > .tt-new { --c: var(--gold); }
+.tt-new.run { animation: tt-fill 0.8s 0.5s steps(10) both; }
+@keyframes tt-fill { from { width: 0; } }
+.tt-best { color: var(--muted); font: 1rem/1 var(--body); white-space: nowrap; }
+.io-next, .tt-card .row { justify-content: center; }
+/* beside the maze's map the card is narrower: keep the three buttons on one line */
+@media (min-width: 1000px) {
+  .modal.reveal .io-next { gap: 8px; }
+  .modal.reveal .io-next .btn.big { padding: 15px 14px; font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .tt-line { font-size: 0.9rem; white-space: nowrap; }
+  .tt-line > b { font-size: 12px; }
+  .io-next .btn.big { flex: 1 0 100%; }
+}
+
+/* the big moment: nothing else on the screen */
+.tt-reveal { background: #000; text-align: center; }
+.tt-reveal h2 { font-size: clamp(16px, 5vw, 28px); line-height: 1.4; }
+.tt-reveal h2 span { display: block; }
+.tt-big { display: block; margin: 20px 0; color: var(--muted); font-size: min(180px, calc(86vw / var(--n)), 30vh); line-height: 1; text-transform: uppercase; }
+.tt-reveal.done .tt-big { color: var(--gold); text-shadow: 0.05em 0.05em 0 #8f5a00; animation: blink 0.3s steps(1) 3; }
+.tt-reveal p { margin: 0 0 8px; text-wrap: balance; }
+.tt-reveal .tt-from { margin: 18px 0 14px; color: var(--human); font: clamp(12px, 3.6vw, 20px)/1.5 var(--display); text-transform: uppercase; }
+.tt-reveal .btn { margin-top: 28px; }
+
+.tt-reveal:not(.done) p { visibility: hidden; } /* the year waits for the size */
+
+.modal .sheet:has(> .tt-rows) { width: min(480px, 100%); }
+.tt-card { z-index: 2; text-align: center; } /* above the menu's sticky start button */
+.tt-card h2 { color: var(--human); font-size: clamp(22px, 7vw, 32px); }
+.tt-card p { margin: 6px 0 18px; text-wrap: balance; }
+.tt-rows { display: grid; gap: 6px; margin-bottom: 20px; }
+.tt-row { display: grid; grid-template-columns: 7ch minmax(0, 1fr) 6ch; gap: 10px; align-items: center; font-size: 1.1rem; line-height: 1.1; text-align: left; text-transform: uppercase; }
+.tt-row > b { text-align: right; color: var(--human); }
+.tt-row i { font-style: normal; }
+.tt-row i.top { color: var(--gold); }
+.tt-all { margin-top: 4px; padding-top: 8px; border-top: 2px solid var(--line); }
+.tt-all > span + span { color: var(--muted); text-transform: none; }
+.tt-all > b, .tt-all span b { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-new.run, .tt-reveal.done .tt-big { animation: none; }
+}

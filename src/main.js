@@ -8,8 +8,10 @@ import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
-import { learningChart, runsChart } from './ui/chart.js';
+import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
+import { scoreSheet, nextGame, shareText, topRobot } from './game/rating.js';
+import { homeLine, pointsHTML, resultTotal, showTitle, openScoreCard } from './ui/total.js';
+import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
 import { mountTouchControls, prefersTouch, rockerKeys, spoken } from './ui/touch.js';
@@ -380,15 +382,26 @@ const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'TH' : { 1: 'ST',
 // ---------------------------------------------------------------------------
 // Home: pick a game, press Enter. The game's trained robot plays behind the card.
 const wideHome = matchMedia('(min-width: 1000px)');
+const savedMazeSize = () => (MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0]);
+/** The task a game starts: a game with variants (Reach's target size) or maze sizes remembers which one you picked. */
+function taskOf(g) {
+  if (g.task) return g.task;
+  if (g.maze) return mazeTaskById(mazeId(savedMazeSize()));
+  const saved = S.getSetting(`variant:${g.id}`);
+  return taskById(g.variants?.some(([id]) => id === saved) ? saved : g.variants?.[0][0] ?? g.id);
+}
+/** Your points in every home-screen game, the total and its title. */
+const mySheet = () => scoreSheet(S.getBest, POLICIES);
 function homeScreen() {
   let game = gameById(S.getSetting('game')) ?? GAMES[0];
   let level = savedLevel();
-  let mazeSize = MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0];
+  const sheet = mySheet();
   setScreen(`<section class="screen clear io-home">
     <div class="io-card">
       <div class="io-scores" id="io-scores"></div>
       <h1 class="io-title">Are you smarter than a <span>Robot?</span></h1>
-      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g) => `<button class="io-game" role="radio" aria-checked="false" tabindex="-1" data-game="${g.id}"><b>${esc(g.name)}</b><span data-sub></span></button>`).join('')}</div>
+      ${homeLine(sheet)}
+      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g, i) => `<button class="io-game" role="radio" aria-checked="false" tabindex="-1" data-game="${g.id}"><b>${esc(g.name)}</b><span>${sheet.games[i].points === null ? esc(g.body) : pointsHTML(sheet.games[i].points)}</span></button>`).join('')}</div>
       <div class="io-level" id="io-level"></div>
       <div class="io-keys" id="io-keys"></div>
       <div class="io-go">
@@ -398,9 +411,6 @@ function homeScreen() {
     </div>
     <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} games</a><a href="#/about">About</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a><a href="#" data-retro>${S.getSetting('retro', true) ? 'Pixels on' : 'Pixels off'}</a></nav>
   </section>`);
-  // a game with variants (Reach's target size) remembers which one you picked
-  const variantOf = (g) => (g.variants?.some(([id]) => id === S.getSetting(`variant:${g.id}`)) ? S.getSetting(`variant:${g.id}`) : g.variants?.[0][0] ?? g.id);
-  const taskOf = (g) => g.task ?? (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(variantOf(g)));
   const task = () => taskOf(game);
   const update = () => {
     const t = task();
@@ -410,23 +420,14 @@ function homeScreen() {
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
       b.tabIndex = on ? 0 : -1;
-      // your place on that game's board (at the chosen level or maze size) once you've played it, else the robot's name
-      const gt = taskOf(g);
-      const best = S.getBest(resultKey(gt, level));
-      const bd = robotBoard(gt.id, POLICIES);
-      const rank = best && rankOf(bd, best.score);
-      const sub = b.querySelector('[data-sub]');
-      sub.innerHTML = rank ? `<i class="${rank === 1 ? 'top' : ''}">${rank === 1 ? '★ ' : ''}${ordinal(rank)} of ${bd.length + 1}</i>` : esc(g.body);
-      b.title = rank ? `Your best${assistable(gt) ? ` on ${level}` : ''}: ${ordinal(rank)} of ${bd.length + 1}` : '';
     });
     const lv = $app.querySelector('#io-level');
     if (t.suite === 'maze') {
       // the maze's "difficulty" is its size, as in the benchmark
-      lv.innerHTML = `<div class="field"><div class="seg" id="mazesize" role="group" aria-label="Maze size">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === mazeSize ? 'on' : ''}" aria-pressed="${n === mazeSize}">${n}×${n}</button>`).join('')}</div></div>
+      lv.innerHTML = `<div class="field"><div class="seg" id="mazesize" role="group" aria-label="Maze size">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === t.size ? 'on' : ''}" aria-pressed="${n === t.size}">${n}×${n}</button>`).join('')}</div></div>
         <p class="small muted">${esc(mazeNote(t))}</p>`;
       lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
-        mazeSize = +b.dataset.size;
-        S.setSetting('mazeSize', mazeSize);
+        S.setSetting('mazeSize', +b.dataset.size);
         update();
       }));
     } else if (game.variants) {
@@ -449,7 +450,7 @@ function homeScreen() {
         : `<details><summary>${ctrls.length} key pairs, one per joint: show keys</summary>${controlsTable(t, { level })}</details>`;
     const mine = S.getBest(resultKey(t, level));
     const board = robotBoard(t.id, POLICIES);
-    const top = board.find((b) => !b.human && !/^Oracle/.test(b.name));
+    const top = topRobot(board);
     $app.querySelector('#io-scores').innerHTML = `<div><span>1UP</span><b class="you">${mine ? num(t, mine.score) : '0'}</b></div><div><span>Hi-score</span><b class="bot">${num(t, top.value)}</b> <small>${esc(top.name)}</small></div>`;
     startAttract(t.attract ?? t.id);
     // wide screens: the card sits left and the game's robot walks on the right
@@ -487,6 +488,7 @@ function homeScreen() {
     tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
   });
   $app.querySelector('#play').addEventListener('click', play);
+  $app.querySelector('#total')?.addEventListener('click', () => openScoreCard($app, sheet, { asDialog, share: (b) => shareResult(b, shareText(sheet)) }));
   update();
   tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
 }
@@ -583,10 +585,18 @@ async function ioPlay(task, level) {
   const reseed = () => fairSeed(task).catch(() => null);
   const seed = await reseed();
   const prev = S.getBest(resultKey(task, level))?.score ?? 0;
+  const before = mySheet();
   const r = await playEpisode({ task, speed: gameSpeed(task.id) ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, reseed, myBest: prev > 0 ? prev : null, bank: (x) => S.recordResult(resultKey(task, level), x) });
   if (!r) return homeScreen();
-  const pb = S.recordResult(resultKey(task, level), r);
-  ioResult({ task, level, board, title, r, pb, fresh: true });
+  afterRun({ task, level, key: resultKey(task, level), board, title, r, before });
+}
+
+/** Save a home-screen run, make a show of a new title, then the result. `before`: your sheet from before the run. */
+async function afterRun({ task, level, key, board, title, r, before }) {
+  const pb = S.recordResult(key, r);
+  const now = mySheet();
+  if (now.title.at > before.title.at) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
+  ioResult({ task, level, board, title, r, pb, before: before.total, fresh: true });
 }
 
 /** An arcade game's keys, for the menu and the HUD. */
@@ -597,6 +607,7 @@ async function arcadeRun(task, level) {
   stopAttract();
   const board = robotBoard(task.id, POLICIES);
   const key = `play:${task.id}`;
+  const before = mySheet();
   const r = await playCustom(task, {
     $app, input, sfx, esc, r3: ensureRenderer(), board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
     policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, asDialog, keysHTML: playKeys(task),
@@ -604,8 +615,7 @@ async function arcadeRun(task, level) {
   });
   if (!r) return homeScreen();
   lastPlayed = key;
-  const pb = S.recordResult(key, r);
-  ioResult({ task, level, board, title: task.name, r, pb, fresh: true });
+  afterRun({ task, level, key, board, title: task.name, r, before });
 }
 
 /** Roll a number up from 0, like an arcade bonus count. */
@@ -623,7 +633,7 @@ function countUp(el, to, fmt) {
 }
 
 /** The home-screen result card; `fresh` is false when you come back to it from watching the replay. */
-function ioResult({ task, level, board, title, r, pb, fresh }) {
+function ioResult({ task, level, board, title, r, pb, before, fresh }) {
   const maze = task.suite === 'maze';
   const you = r.score;
   const beaten = board.filter((b) => b.value < you).length;
@@ -631,17 +641,20 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   const next = [...board].reverse().find((b) => b.value >= you);
   const mine = task.suite === 'play';
   const aim = nextGoal(board, you, mine ? Infinity : maze ? 5 : 100);
-  // a maze score is a whole number of balls against published averages: "1.4 more" reads fine
-  const toGo = aim && (maze || mine ? num(task, Math.max(0.1, aim.value - you)) : Math.max(1, Math.ceil(aim.value - you)));
+  // a maze score is a whole number of balls against published averages: "1.4 more" reads fine; whole-number games need the next whole number
+  const toGo = aim && (maze || task.fmt ? num(task, Math.max(0.1, aim.value - you)) : mine ? Math.floor(aim.value - you) + 1 : Math.max(1, Math.ceil(aim.value - you)));
   pb = pb && you > 0; // a first run that scores nothing is still your "best", but no cause to cheer
   if (fresh && !next) sfx.win();
   else if (fresh && pb) sfx.solved();
   const canReplay = !maze && r.tape?.length > 0;
   const rank = board.length - beaten + 1;
+  const best = S.getBest(resultKey(task, level))?.score ?? 0;
+  const sheet = mySheet();
+  const after = gameById(nextGame(sheet, (mine ? task : gameForTask(task.id) ?? GAMES.find((g) => g.maze)).id)?.id);
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}${assistable(task) ? ` · ${LEVEL_NAME[level]}` : ''}</div>
     <h2 class="${next && !pb ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : 'Game over'}</h2>
-    <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b></p>
+    <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b>${best > you ? ` <span class="tt-best">best ${num(task, best)}</span>` : ''}</p>
     <div class="hs">
       <div class="hs-row head"><span>Rank</span><span>Name</span><span>${maze ? 'Balls' : 'Score'}</span></div>
       ${boardRows(board, you, S.getSetting('name', '') || 'You', 7, 1).map((row) => (row.gap
@@ -649,29 +662,28 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
         : `<div class="hs-row${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${ordinal(row.rank)}</span><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('')}
     </div>
     <p class="io-line">${aim ? `<b class="you">${toGo}</b> more to ${aim.name ? `pass <b class="${aim.human ? '' : 'bot'}">${esc(aim.name)}</b>` : `reach <b class="gold">${num(task, aim.value)}</b>`}` : '<b class="gold">You beat every robot on the board.</b>'}</p>
-    ${runsChart(S.getHistory(resultKey(task, level)), { next: next && { name: esc(next.name), value: next.value }, fmt: (v) => num(task, v) })}
-    <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Replay</button>' : ''}<button class="btn ghost" id="home">Games</button></div>
+    ${resultTotal(sheet, before, fresh)}
+    <div class="row io-next"><button class="btn big" id="again">Play again</button>${after ? `<button class="btn ghost" id="next">Next: ${esc(after.name)}</button>` : ''}<button class="btn ghost" id="home">Games</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
-    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${mine ? task.about : maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
+    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${mine ? task.about : maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>${canReplay ? '<button class="linkish" id="watch">Replay</button>' : ''}<button class="linkish" id="share">Copy result</button></div>
   </div></div>`);
   if (fresh) countUp($app.querySelector('#count'), you, (v) => num(task, v));
   if (maze) revealMaze(task, r.trail);
   const again = $app.querySelector('#again');
   again.addEventListener('click', () => ioPlay(task, level));
-  $app.querySelector('#share').addEventListener('click', async (e) => {
+  $app.querySelector('#next')?.addEventListener('click', () => {
+    S.setSetting('game', after.id);
+    ioPlay(taskOf(after), level);
+  });
+  $app.querySelector('#share').addEventListener('click', (e) => {
     const place = `#${rank} of ${board.length + 1}`;
     const text = `${place} on ${title}${assistable(task) ? ` (${LEVEL_NAME[level]})` : ''} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} ${mine ? task.unit : 'points'}`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
-    const url = `${location.origin}${location.pathname}`;
-    const b = e.currentTarget;
-    if (navigator.share && isTouchOnly()) {
-      try { await navigator.share({ text, url }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-    }
-    b.textContent = (await copyText(`${text} ${url}`)) ? 'Copied!' : 'Copy failed';
+    shareResult(e.currentTarget, text);
   });
   $app.querySelector('#watch')?.addEventListener('click', async () => {
     // the run you just played: same start, same inputs, same physics
     await playEpisode({ task, speed: r.speed, seed: r.seed, title: `${title} · your run`, replay: { actions: Float32Array.from(r.tape), n: r.nInputs, endless: r.endless, level: r.level } });
-    ioResult({ task, level, board, title, r, pb, fresh: false });
+    ioResult({ task, level, board, title, r, pb, before, fresh: false });
   });
   $app.querySelector('#home').addEventListener('click', () => (location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
   again.focus();
@@ -1446,6 +1458,15 @@ const untilTomorrow = () => {
   const m = Math.ceil(DAILY.msUntilTomorrow() / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 };
+
+/** Share a result with the site's link: the phone's share sheet, or copied for pasting (button `b` says so). */
+async function shareResult(b, text) {
+  const url = `${location.origin}${location.pathname}`;
+  if (navigator.share && isTouchOnly()) {
+    try { await navigator.share({ text, url }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+  }
+  b.textContent = (await copyText(`${text}${text.includes('\n') ? '\n' : ' '}${url}`)) ? 'Copied!' : 'Copy failed';
+}
 
 async function copyText(text) {
   try {

@@ -9,9 +9,11 @@
 //  - a single left/right control: one big button under each thumb
 //  - otherwise a rocker (two buttons) per control, first half on the left
 //    thumb, second half on the right (walker: back leg left, front leg right)
+//  - a one-way control (the maze's Forward, no key going back) as one big
+//    button under the right thumb, the other controls under the left
 //  - toggles (the gripper) as a latching button
 //  - a small bar with pause, camera, side view (Meta-World) and a hold-to-slow
-//    "fine" button (Shift)
+//    "fine" button (Shift); `camera` and `fine` can be turned off (the maze)
 
 const ROW = { Q: 0, W: 0, E: 0, R: 0, T: 0, Y: 0, U: 0, I: 0, O: 0, P: 0, A: 1, S: 1, D: 1, F: 1, G: 1, H: 1, J: 1, K: 1, L: 1 };
 const HORIZONTAL = [['ArrowLeft', 'ArrowRight'], ['KeyA', 'KeyD'], ['KeyQ', 'KeyE'], ['KeyJ', 'KeyL']];
@@ -40,7 +42,7 @@ const WORD = { h: ['left', 'right'], v: ['up', 'down'] };
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /**
- * Spoken names for a control's two buttons, e.g. "Right hip up", "Cup left".
+ * Spoken names for a control's two buttons, e.g. "Right hip: forward", "Cup left".
  * Labels like "Cup left / right" name the negative key first; otherwise the
  * button's on-screen direction is used.
  */
@@ -58,12 +60,13 @@ export function spoken(c, { a, b, dir }) {
  * Mount the controls into `host` (the HUD). Returns an unmount function that
  * also releases anything still held.
  */
-export function mountTouchControls(host, input, controls, { metaworld = false } = {}) {
+export function mountTouchControls(host, input, controls, { metaworld = false, camera = true, fine = true } = {}) {
   const el = document.createElement('div');
   el.className = 'touch';
   const held = new Set();
 
-  const axes = controls.filter((c) => !c.toggle);
+  const oneWay = controls.filter((c) => !c.toggle && !c.neg.length);
+  const axes = controls.filter((c) => !c.toggle && c.neg.length);
   const toggles = controls.filter((c) => c.toggle);
   const arrowy = (c) => c.neg.some((k) => ARROWS.includes(k));
   const lx = axes.find((c) => c.pad === 'lx' && arrowy(c));
@@ -82,6 +85,8 @@ export function mountTouchControls(host, input, controls, { metaworld = false } 
   if (stick) {
     left = `<div class="stick" role="application" aria-label="Movement stick: drag to move ${stick.map((c) => c.label.toLowerCase().replace(/ \/ /g, ' or ')).join(' and ')}"><div class="knob"></div></div>`;
     right = rest.map(rocker).join('');
+  } else if (oneWay.length) {
+    left = rest.map(rocker).join('');
   } else if (rest.length === 1 && rockerKeys(rest[0]).dir === 'h') {
     const k = rockerKeys(rest[0]);
     const [na, nb] = spoken(rest[0], k);
@@ -92,11 +97,12 @@ export function mountTouchControls(host, input, controls, { metaworld = false } 
     left = rest.slice(0, half).map(rocker).join('');
     right = rest.slice(half).map(rocker).join('');
   }
+  right += oneWay.map((c) => btn(keyOf(c.pos), '▲', 'big', c.label)).join('');
   right += toggles.map((c) => `<button class="tbtn toggle" data-toggle="${keyOf(c.toggle)}" aria-pressed="false">${c.label.replace(/\s*\(toggle\)/i, '')}</button>`).join('');
 
   el.innerHTML = `
     <div class="tbar">
-      ${btn('Escape', 'II', 'small', 'Pause')}${btn('KeyC', 'Cam', 'small', 'Change camera')}${metaworld ? btn('KeyV', 'Side', 'small', 'Toggle side view') : ''}${btn('ShiftLeft', 'Fine', 'small hold', 'Fine control (hold)')}
+      ${btn('Escape', 'II', 'small', 'Pause')}${camera ? btn('KeyC', 'Cam', 'small', 'Change camera') : ''}${metaworld ? btn('KeyV', 'Side', 'small', 'Toggle side view') : ''}${fine ? btn('ShiftLeft', 'Fine', 'small hold', 'Fine control (hold)') : ''}
     </div>
     <div class="tcluster left">${left}</div>
     <div class="tcluster right">${right}</div>`;

@@ -4,7 +4,7 @@
 
 import { METHODS, METHOD_IDS, curve, fmtSteps } from '../game/baselines.js';
 
-export const METHOD_COLORS = { tdmpc2: '#3de0ff', dreamerv3: '#b28dff', sac: '#7ee787', tdmpc: '#8fa3bf' };
+export const METHOD_COLORS = { tdmpc2: '#00e5ff', dreamerv3: '#b28dff', sac: '#7ee787', tdmpc: '#8fa3bf' };
 
 // On phones the chart is drawn narrow so its labels aren't shrunk to ~6px.
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches;

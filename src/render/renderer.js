@@ -11,6 +11,7 @@ const NTEXROLE_RGB = 1;
 // output, and light intensities scaled by PI to undo three's Lambert 1/PI.
 THREE.ColorManagement.enabled = false;
 const PI = Math.PI;
+const RETRO_LINES = 300;
 
 export class MjRenderer {
   constructor(container) {
@@ -18,7 +19,6 @@ export class MjRenderer {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     // phones: fewer pixels and smaller shadow maps keep it smooth
     this.lowPower = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    r.setPixelRatio(Math.min(window.devicePixelRatio, this.lowPower ? 1.5 : 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -40,12 +40,40 @@ export class MjRenderer {
     this.resize();
   }
 
+  /** Old-console picture: draw about RETRO_LINES rows and let CSS scale them up with hard pixels. */
+  setRetro(on) {
+    this.retro = on;
+    this.renderer.domElement.classList.toggle('retro', on);
+    this.resize();
+  }
+
   resize() {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
+    // by the shorter side, so a phone held upright isn't a few pixels wide
+    this.renderer.setPixelRatio(this.retro ? Math.min(1, RETRO_LINES / Math.min(w, h)) : Math.min(window.devicePixelRatio, this.lowPower ? 1.5 : 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    if (this.shiftX || this.shiftY) this.camera.setViewOffset(w, h, -(this.shiftX ?? 0) * w, -(this.shiftY ?? 0) * h, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    this.onResize?.(); // a still picture (nothing rendering each frame) redraws itself here
+  }
+
+  /**
+   * Square first-person view (Memory Maze): model cameras draw into a centred
+   * square, like the benchmark's 64x64 image, inside a border of `setBorder`'s
+   * colour (the benchmark paints the target colour on the image's edge).
+   */
+  setSquare(on) { this.square = on; this.border = null; }
+  setBorder(rgb) { this.border = rgb; }
+
+  /** Slide the picture right (and down) by a fraction of the width (height), 0 = centred, e.g. to clear a menu. */
+  setShift(fx, fy = 0) {
+    if ((this.shiftX ?? 0) === fx && (this.shiftY ?? 0) === fy) return;
+    this.shiftX = fx;
+    this.shiftY = fy;
+    this.resize();
   }
 
   dispose() {
@@ -59,6 +87,7 @@ export class MjRenderer {
   clear() {
     this.scene.traverse((o) => {
       o.geometry?.dispose();
+      if (o.isLight) o.dispose?.(); // its shadow map
       if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); });
     });
     this.scene.clear();
@@ -127,14 +156,17 @@ export class MjRenderer {
     return { forward: f, right: [f[1], -f[0]] };
   }
 
-  /** Select camera by index into cameraList or by model camera name. */
+  /** Select camera by index into cameraList, by name, or a one-off free camera {pos, target, fov}. */
   setCamera(sel) {
     let cam;
-    if (typeof sel === 'number') cam = this.cameraList[sel % this.cameraList.length];
+    if (typeof sel === 'object') cam = { kind: 'free', name: 'Custom', ...sel };
+    else if (typeof sel === 'number') cam = this.cameraList[sel % this.cameraList.length];
     else cam = this.cameraList.find((c) => c.name === sel) ?? this.cameraList[0];
     this.cameraMode = cam;
     this.cameraIndex = this.cameraList.indexOf(cam);
     this.controls.enabled = cam.kind === 'orbit';
+    this.camera.far = cam.far ?? 100;
+    this.camera.updateProjectionMatrix();
     if (cam.kind === 'free') {
       this.camera.matrixAutoUpdate = true;
       this.camera.position.set(...cam.pos);
@@ -496,7 +528,11 @@ export class MjRenderer {
       this.camera.matrix.copy(m4);
       this.camera.matrixWorld.copy(m4);
       this.camera.matrixWorldInverse.copy(m4).invert();
-      const fovy = this.physics.model.cam_fovy[i];
+      let fovy = this.physics.model.cam_fovy[i];
+      // portrait screens (phones): open the view up, or the body fills the
+      // whole height and the HUD and touch buttons cover its head and feet
+      const asp = this.camera.aspect;
+      if (asp < 1) fovy = (360 / PI) * Math.atan(Math.tan((fovy * PI) / 360) / Math.max(asp, 0.5));
       if (this.camera.fov !== fovy) { this.camera.fov = fovy; this.camera.updateProjectionMatrix(); }
     } else if (cm.kind === 'orbit') {
       this.controls.update();
@@ -512,6 +548,36 @@ export class MjRenderer {
 
   render() {
     const r = this.renderer;
+    const W = this.container.clientWidth || 1, H = this.container.clientHeight || 1;
+    const sq = this.square && this.cameraMode.kind === 'model';
+    const aspect = sq ? 1 : W / H;
+    if (Math.abs(this.camera.aspect - aspect) > 1e-6) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
+    if (sq) {
+      const s = Math.max(64, Math.min(W, H));
+      const x = Math.floor((W - s) / 2), y = Math.floor((H - s) / 2);
+      const b = Math.round((s * 2) / 64); // the benchmark's 2 px border on 64 px
+      r.setScissorTest(true);
+      r.setScissor(0, 0, W, H);
+      r.setViewport(0, 0, W, H);
+      r.setClearColor(0x0b0e14, 1);
+      r.clear();
+      if (this.border) {
+        r.setScissor(x, y, s, s);
+        r.setViewport(x, y, s, s);
+        r.setClearColor(new THREE.Color(...this.border.map((v) => v * 0.7)), 1);
+        r.clear();
+      }
+      r.setScissor(x + b, y + b, s - 2 * b, s - 2 * b);
+      r.setViewport(x + b, y + b, s - 2 * b, s - 2 * b);
+      r.render(this.scene, this.camera);
+      r.setScissorTest(false);
+      r.setViewport(0, 0, W, H);
+      r.setClearColor(0x000000, 1);
+      return;
+    }
     r.setScissorTest(false);
     r.render(this.scene, this.camera);
     if (this.inset) {

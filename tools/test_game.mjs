@@ -1,6 +1,8 @@
 // Unit checks for the game logic that has no physics in it: the daily
-// schedule and share line, saved bests and replays, touch button names, key
-// bindings, the arcade's task groups and the game show's rounds.
+// schedule and share line, saved bests, replays and score history, touch
+// button names, key bindings, the arcade's task groups, the home screen's
+// games and leaderboards, the Memory Maze generator, and the result card's
+// chart of your recent runs.
 //   node tools/test_game.mjs
 import { daily, dateKey, prevKey, shareText, EPOCH } from '../src/game/daily.js';
 import { rockerKeys, spoken } from '../src/ui/touch.js';
@@ -8,13 +10,14 @@ import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
 import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
 import { SUITES, groupTasks } from '../src/game/arcade.js';
-import * as SHOW from '../src/game/show.js';
-import { info } from '../src/game/baselines.js';
+import * as G from '../src/game/games.js';
 import fs from 'node:fs';
 
 // storage.js reads localStorage on first use: give it an in-memory one.
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+let otherTab = null; // storage.js's listener for changes made in another tab
+globalThis.addEventListener = (type, fn) => { if (type === 'storage') otherTab = fn; };
 const S = await import('../src/game/storage.js');
 
 let fail = 0;
@@ -71,6 +74,17 @@ check('first unsolved MW run is saved for replay', S.getRun('push-v3')?.success 
 check('solving beats not solving', S.recordResult('push-v3', mwRun(true, 120)) === true);
 check('fewer steps beats more', S.recordResult('push-v3', mwRun(true, 90)) === true && S.recordResult('push-v3', mwRun(true, 95)) === false);
 check('MW replay is the fastest solve', S.getRun('push-v3').successStep === 90);
+check('a maze trail is not saved with the best', (S.recordResult('memory-maze-9x9', { suite: 'maze', score: 2, trail: { path: [[0, 0]], finds: [] } }), !('trail' in S.getBest('memory-maze-9x9'))));
+
+// --- downloads: kept once they work, tried again if they failed
+{
+  const { remember } = await import('../src/core/remember.js');
+  const map = new Map();
+  let calls = 0;
+  const flaky = () => remember(map, 'a', async () => { if (++calls === 1) throw new Error('offline'); return 'ok'; });
+  const first = await flaky().catch((e) => e.message);
+  check('a failed download is tried again, a good one is kept', first === 'offline' && await flaky() === 'ok' && await flaky() === 'ok' && calls === 2);
+}
 
 // --- daily records and streak
 check('first daily try is not a "new best"', S.recordDaily('2026-12-01', { suite: 'dmc', score: 10 }) === false);
@@ -89,10 +103,28 @@ localStorage.setItem = realSet;
 const saved = JSON.parse(mem.get('smarter-than-a-robot:v1'));
 check('when storage is full, replays go and bests stay', Object.keys(saved.runs).length === 0 && saved.bests['reacher-easy']?.score === 300);
 
+// --- two tabs open: this one must not save over what the other one did
+{
+  const key = 'smarter-than-a-robot:v1', theirs = JSON.parse(mem.get(key));
+  theirs.bests['play:chase'] = { suite: 'play', score: 33 };
+  mem.set(key, JSON.stringify(theirs));
+  otherTab({ key });
+  S.recordResult('play:claw', { suite: 'play', score: 100 });
+  const both = JSON.parse(mem.get(key)).bests;
+  check('a best from another tab is kept', both['play:chase']?.score === 33 && both['play:claw']?.score === 100);
+}
+
+// --- old or odd saved data: anything missing is filled in, never a crash
+for (const old of ['{"bests":{"cartpole-swingup+easy":{"score":700}}}', '{"settings":{"game":"walker-walk"}}', 'null', 'not json']) {
+  mem.set('smarter-than-a-robot:v1', old);
+  otherTab({ key: null });
+  check(`saved data ${old.slice(0, 24)} loads`, S.getBest('play:chase') === null && S.getRun('x') === null && S.getDaily('x') === null && S.getSetting('nope', 1) === 1);
+}
+
 // --- touch button names
 const names = (controls) => controls.filter((c) => !c.toggle).flatMap((c) => spoken(c, rockerKeys(c)));
 const walker = DMC_TASKS.find((t) => t.id === 'walker-walk').controls;
-check('walker: "Right hip up" / "Right hip down"', eq(names(walker).slice(0, 2), ['Right hip up', 'Right hip down']), names(walker).join(', '));
+check('walker: "Right hip: forward" / "Right hip: back"', eq(names(walker).slice(0, 2), ['Right hip: forward', 'Right hip: back']), names(walker).join(', '));
 check('cartpole: left/right', eq(names(DMC_TASKS.find((t) => t.id === 'cartpole-swingup').controls), ['Push cart left', 'Push cart right']));
 check('Meta-World: up first, then down', eq(names(MW_CONTROLS).slice(-2), ['Up', 'Down']), names(MW_CONTROLS).join(', '));
 const humanoid = DMC_TASKS.find((t) => t.id === 'humanoid-stand').controls;
@@ -138,30 +170,119 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   check('unlisted task lands in "More"', groupTasks('dmc', [...all, extra]).at(-1).tasks[0] === extra);
 }
 
-// --- game show: locomotion only, every target needs real play
+// --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  const LOCO = ['walker', 'hopper', 'cheetah', 'acrobot', 'humanoid'];
-  check('show has 10 rounds', SHOW.ROUNDS.length === 10 && SHOW.LADDER.length === 10);
-  for (const [i, r] of [...SHOW.ROUNDS.map((r, i) => [`round ${i + 1}`, r]), ...SHOW.FINALS.map((r, i) => [`final ${i + 1}`, r])]) {
-    const task = DMC_TASKS.find((t) => t.id === r.task);
-    check(`${i} (${r.task}) is a locomotion task`, !!task && LOCO.includes(task.domain));
+  for (const g of G.GAMES.filter((x) => !x.maze && !x.task)) {
+    const task = DMC_TASKS.find((t) => t.id === g.id);
+    check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
-    if (r.method === 'sac-here') check(`${i} uses a real trained-here checkpoint`, !!policies[r.task]?.some((c) => c.step === r.step));
-    const tgt = SHOW.target(r, 'dmc', policies).value;
-    const floor = Math.max(info(r.task).idleMax ?? 0, info(r.task).random ?? 0);
-    check(`${i} target ${tgt} beats doing nothing (${floor.toFixed(0)})`, tgt > floor);
-    check(`${i} marks interpolated scores`, !!r.interpolated === (r.method !== 'sac-here' && r.step % 100000 !== 0));
-    // assisted controls: the target must beat pressing nothing with assist on
-    if (task.assist) {
-      const a = SHOW.asPlayed(r, true);
-      const at = SHOW.target(a, 'dmc', policies).value;
-      const idle = SHOW.ASSIST_IDLE_MAX[r.task];
-      check(`${i} assisted target ${at} beats assisted do-nothing (${idle})`, idle !== undefined && at > idle);
-      check(`${i} assisted opponent marks interpolation`, !!a.interpolated === (a.method !== 'sac-here' && a.step % 100000 !== 0));
-    } else check(`${i} has no assisted opponent (no assisted mode)`, !r.assist);
+    const board = G.robotBoard(g.id, policies);
+    check(`${g.name}: leaderboard has robots, best first`, board.length >= 4 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
+    check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
+    // without difficulty levels the home screen shows the game's own note instead
+    if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
+    check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
   }
-  check('grades climb', SHOW.ROUNDS.every((r, i) => i === 0 || r.grade >= SHOW.ROUNDS[i - 1].grade));
+  // the arcade games (src/play): a board of robots measured on the same rules
+  for (const g of G.GAMES.filter((x) => x.task)) {
+    const board = G.robotBoard(g.id, policies);
+    check(`${g.name}: four robots or more, best first, the random one last`, board.length >= 4 && board.every((b, i) => b.name && Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)) && /^Random/.test(board.at(-1).name));
+    check(`${g.name}: says where its numbers come from`, /<p/.test(g.about) && g.about.length > 80);
+    check(`${g.name}: a robot to play behind the menu`, [...DMC_TASKS, ...MW_TASKS].some((t) => t.id === g.attract));
+    check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
+  }
+  // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
+  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => (g.variants ?? []).map((v) => v[2])).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
+  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('point_mass-easy') === null && G.gameSpeed('humanoid-run') === null);
+  check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
+  {
+    const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];
+    const goal = (you, step) => { const g = G.nextGoal(bd, you, step); return g && `${g.name ?? 'round'} ${g.value}`; };
+    check('next goal: a close robot, else the next round number', goal(100) === 'C 137' && goal(140) === 'round 200' && goal(250) === 'B 310' && goal(310) === 'B 310' && goal(850) === 'A 900' && goal(901) === null);
+    check('next goal in a maze: fives', G.nextGoal([{ name: 'I', value: 23.4 }], 3, 5).value === 5 && G.nextGoal([{ name: 'I', value: 23.4 }], 20, 5).name === 'I');
+  }
+  check('every game says what to do', G.GAMES.every((g) => g.goal && g.goal.length <= 40));
+  // the game-over table: ranks, and fewer places above yours than the live board
+  {
+    const bd = Array.from({ length: 16 }, (_, i) => ({ name: `R${i}`, value: 900 - i * 50 }));
+    const rows = G.boardRows(bd, 420, 'Me', 7, 1);
+    check('game-over table: top three, the one above, you, the one below', rows.map((r) => (r.gap ? '..' : `${r.rank}${r.you ? '*' : ''}`)).join(' ') === '1 2 3 .. 10 11* 12 ..');
+    check('live board keeps three above you', G.boardRows(bd, 420, 'Me').filter((r) => !r.gap).map((r) => r.rank).join() === '1,2,3,8,9,10,11,12');
+  }
+
+  // variants (Reach's target size): real DMC tasks with a board, a robot to watch, and the same kind of episode
+  for (const g of G.GAMES.filter((x) => x.variants)) {
+    const base = DMC_TASKS.find((x) => x.id === g.id);
+    for (const [vid, label] of g.variants) {
+      const vt = DMC_TASKS.find((x) => x.id === vid);
+      check(`${g.name} · ${label}: a DMC task like ${g.id}`, !!vt && !!vt.episodic === !!base.episodic && vt.domain === base.domain);
+      check(`${g.name} · ${label}: board and robot`, G.robotBoard(vid, policies).length >= 5 && (policies[vid] ?? []).length > 0);
+      check(`${g.name} · ${label}: found from its task`, G.gameForTask(vid) === g);
+    }
+  }
+  check('variant titles', G.gameTitle('reacher-hard') === 'Reach · small target' && G.gameTitle('point_mass-easy') === 'Park' && G.gameTitle('humanoid-run') === null);
+  // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
+  for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
+  // rows: short boards in full; long ones keep the top three, you and your neighbours
+  const board = Array.from({ length: 12 }, (_, i) => ({ name: `R${i}`, value: 1000 - 80 * i }));
+  check('rank: above everyone is #1', G.rankOf(board, 2000) === 1 && G.rankOf(board, -1) === 13);
+  const rows = G.boardRows(board, 300, 'Me');
+  check('long board keeps the top three and you', rows.slice(0, 3).map((r) => r.name).join() === 'R0,R1,R2' && rows.some((r) => r.you && r.name === 'Me'));
+  const yi = rows.findIndex((r) => r.you);
+  check('you sit between your neighbours', rows[yi - 1].value >= 300 && rows[yi + 1].value < 300 && rows.some((r) => r.gap));
+  check('short board is shown whole', G.boardRows(board.slice(0, 5), 300).length === 6);
+  // your best so far (a `mine` row) stays in view even when it's far from you
+  const withMine = [...board, { name: 'Your best', value: 900 - 80 * 5 + 1, mine: true }].sort((a, b) => b.value - a.value);
+  const low = G.boardRows(withMine, -1, 'Me');
+  check('your best stays on a long board', low.some((r) => r.mine) && low.some((r) => r.you));
+  // easy key maps: fewer keys, only real joints, no key used twice
+  for (const t of DMC_TASKS.filter((x) => x.easy)) {
+    const nu = t.controls.length;
+    const cs = t.easy.controls;
+    check(`${t.id}: easy has fewer keys`, cs.length < nu);
+    check(`${t.id}: easy keys drive real joints`, cs.every((c) => [...Object.keys(c.on.pos), ...Object.keys(c.on.neg)].every((j) => +j >= 0 && +j < nu)));
+    const codes = cs.flatMap((c) => [...c.neg, ...c.pos]);
+    check(`${t.id}: easy keys are distinct`, new Set(codes).size === codes.length);
+  }
+}
+
+// --- Memory Maze: the generator's mazes are sound, the board is the paper's
+{
+  const { MAZE_TASKS, MazeEnv, generateLayout, mazeBoard } = await import('../src/envs/maze/maze.js');
+  const { Rng } = await import('../src/core/rng.js');
+  check('the home screen has a maze game for every size', G.GAMES.some((g) => g.maze) && G.MAZE_SIZES.every((n) => MAZE_TASKS.some((t) => t.id === G.mazeId(n))));
+  for (const task of MAZE_TASKS) {
+    let sound = true;
+    for (let seed = 1; seed <= 25; seed++) {
+      const L = generateLayout(task, new Rng(seed));
+      const open = (r, c) => L.entity[r]?.[c] !== undefined && !/[0-9*]/.test(L.entity[r][c]);
+      const n = L.cells;
+      // outer wall all round, every open cell reachable from a spawn, targets in distinct cells
+      const border = L.entity.every((row, r) => row.every((ch, c) => (r > 0 && c > 0 && r < n - 1 && c < n - 1) || /[0-9]/.test(ch)));
+      const seen = new Set();
+      const stack = [L.spawns[0]];
+      while (stack.length) {
+        const [r, c] = stack.pop();
+        const k = r * n + c;
+        if (seen.has(k) || !open(r, c)) continue;
+        seen.add(k);
+        stack.push([r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]);
+      }
+      const nOpen = L.entity.flat().filter((ch) => !/[0-9*]/.test(ch)).length;
+      const distinct = new Set(L.targets.map(([r, c]) => r * n + c)).size === task.targets;
+      if (!border || seen.size !== nOpen || L.targets.length !== task.targets || !distinct) sound = false;
+    }
+    check(`${task.id}: 25 mazes are walled in, connected, with ${task.targets} targets`, sound);
+    const board = G.robotBoard(task.id, {});
+    check(`${task.id}: board is the paper's, best first`, board[0].name.startsWith('Oracle') && board.some((b) => b.human && b.value === task.human) && board.every((b, i) => i === 0 || b.value <= board[i - 1].value));
+    check(`${task.id}: random robot on the board`, board.some((b) => b.name === 'Random robot'));
+  }
+  // the six discrete actions: forward rolls (roll ctrl -1), left/right steer -1/+1
+  const D = MazeEnv.discrete;
+  check('maze actions: noop, forward, left, right, combos', [[0, 0], [1, 0], [0, -1], [0, 1], [1, -1], [1, 1]].map(D).map(String).join(' ') === '0,0 -1,0 0,-1 0,1 -1,-1 -1,1');
+  check('maze actions: back does nothing, shift still moves', String(D([-1, 0])) === '0,0' && String(D([0.35, 0.35])) === '-1,1');
+  check('mazeBoard without a random score has no random row', !mazeBoard(MAZE_TASKS[0]).some((b) => b.name === 'Random robot'));
 }
 
 console.log(fail ? `\n${fail} game check(s) failed` : '\nall game checks passed');

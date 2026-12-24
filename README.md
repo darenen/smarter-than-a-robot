@@ -1,18 +1,20 @@
 # Are You Smarter Than a Robot?
 
-A game show where the questions are robot-learning benchmarks. Instead of
-answering trivia, you take the controls of real **DeepMind Control Suite** and
-**Meta-World** tasks with your keyboard or gamepad, and your score is compared
-with reinforcement-learning agents (TD-MPC2, DreamerV3, SAC, TD-MPC) and
-Meta-World's scripted expert on the exact same task.
+Eight short arcade games built on real robot-learning benchmarks (**DeepMind
+Control Suite**, **Meta-World** and **Memory Maze**). Dodge trained robots,
+work a claw machine, guess what physics does next, and climb a high-score
+table of real robots. Your total over all eight says what size of AI model you
+are. The original benchmarks are all there to play too. It looks like an old
+arcade machine: pixel type, and the 3D view drawn at about 300 lines (the
+**Pixels** link on the menu turns that off).
 
-![Title screen](docs/screenshots/title.jpg)
+![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
 
-| A game show round | Meta-World Pick & Place, side view inset |
+| Chase: grab the coins, dodge the trained robots | Meta-World Pick & Place, side view inset |
 |---|---|
-| ![Round 7: Push, against SAC at 1M steps](docs/screenshots/show-round.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
-| **Watch a robot learn: SAC walker at 500K steps** | **Results, on the published learning curves** |
-| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![Results chart with TD-MPC2, DreamerV3, SAC and TD-MPC curves](docs/screenshots/results.jpg) |
+| ![Chase with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| **Watch a robot learn: SAC walker at 500K steps** | **Your total over all eight games is a title** |
+| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![You are a 175B model, straight out of 2020](docs/screenshots/results.jpg) |
 
 <img src="docs/screenshots/phone.jpg" width="200" align="right" alt="Phone layout with a stick, grip and up/down buttons">
 
@@ -21,33 +23,84 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Game show:** 10 rounds plus a final, from $1,000 to $1,000,000, all on
-  the DMC bodies (walker, hopper, cheetah, acrobot, humanoid), where every
-  joint is on your keys. Each round pits you against a real checkpoint
-  (algorithm + training steps): a published one, or one of the SAC agents
-  trained for this site, and you must beat its episode return. The robots get
-  stronger as you climb. There's no time limit: your score is your best 1,000
-  steps in a row (the length of the robot's episode), and the round ends once
-  that beats the robot. Choose **Raw** controls (keys push the motors, like the
-  robots' actions) or **Assisted** (keys move each joint's target angle and a
-  controller holds it; where holding a pose alone would score, assisted play
-  faces a stronger robot). Clearing round 5 banks $25,000, and you can walk away
-  before any round. Lifelines: **Slow-Mo** (half speed), **Peek** (watch a
-  trained robot play the round first) and **Second Chance** (retry a lost
-  round). Meta-World tasks are in the arcade and the daily challenge.
+- **Maze (home screen):** DeepMind's Memory Maze in first person. Roll a
+  ball through a random maze and touch the coloured ball shown on the border;
+  each catch scores 1 and asks for another colour. The maze stays the same for
+  the whole run, so remembering where things are is the game. Four sizes
+  (9×9 to 15×15, about 3 to 11 minutes). The leaderboard is the paper's:
+  Dreamer, Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the
+  map, and the average human. Robots win on 9×9; from 11×11 up, the human
+  average beats every robot. Afterwards the result card shows the whole maze
+  from above with your path drawn in (pale blue at the start to gold at the
+  end) and a ring where you found each ball. On phones: turn buttons under
+  the left thumb, a big forward button under the right.
+- **Park and Reach (home screen):** two short DeepMind Control games a person
+  can win: steer a sliding ball onto a target (point mass), and put a two-link
+  arm's tip on a target (reacher easy, or **Small target** for reacher hard),
+  at half speed, or it's over before a person can react.
+  Both keep the benchmark's own 1,000-step episode, so getting there fast is
+  the whole game.
+- **Chase (home screen):** grab coins while real trained robots hunt you. Each
+  hunter is a SAC agent trained for this site to drive a ball to the middle of
+  the point-mass arena; here it is told that you are the middle. Two robots
+  that touch crash, and each crash makes coins worth more (up to three times)
+  until you're caught. Three lives.
+- **Claw (home screen):** Meta-World's basketball task as an arcade claw
+  machine. You aim, an autopilot does the drop, the grip and the lift. Eight
+  balls, and faster is worth more.
+- **Soccer (home screen):** Meta-World's soccer task as a penalty shoot-out.
+  Turn the arrow, hold to wind up, let go to strike, past a keeper that gets
+  quicker every shot.
+- **Freeze (home screen):** a robot moves, time stops, and you tap where the
+  orange dot will be one second later. Seven rounds, from a sliding puck to a
+  double pendulum, with a small robot guessing next to you. The robots to beat are small neural networks trained on
+  this physics (`tools/train_freeze.mjs`) and two simple rules.
+- **Judge (home screen):** two robots do the same job side by side; pick the
+  one that trained longer. Ten rounds, and right answers build a bonus.
+- **Total score and title (home screen):** each of the eight games pays 0 to
+  100 points for your best score in it: the random robot is 0, the best robot
+  on that game's board is 100. The total, out of 800, says what size of AI
+  model you are, from *Untrained* through *a 1.5B model, straight out of 2019*
+  to *Human*. Every step is a real model with the size its makers published
+  (sources in `src/game/rating.js`). Click your title for a score card you can
+  copy and share.
+- **While you play (home screen):** a high-score board lists the robots, and a
+  call-out tells you when you pass one. **R** restarts, **Esc** pauses.
+  Afterwards you see your place in the table, the points you gained, how far
+  the next title is, and a button for the next game. **Copy result** copies a
+  line to share. Every board number is measured with the game's own rules
+  (`node tools/sim_<game>.mjs`) or is a published success rate; "How the
+  robots compare" on each result says which.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
   share (score vs the robot, tries, a score bar).
 - **Arcade:** all 38 benchmarks, with a tab for each suite (DeepMind Control,
   Meta-World) and the tasks grouped by what the robot has to do. DeepMind
-  Control tasks have no time limit (best 1,000 steps in a row), and the walker,
-  hopper and cheetah can be played Raw or Assisted, with separate bests and
-  replays. Pick any algorithm and slide its training
+  Control tasks have no time limit (best 1,000 steps in a row), except the
+  reach-and-hold ones (ball in cup, reacher, point mass, finger turn), which
+  keep the benchmark's 1,000-step episode: with no time limit you could reach
+  the target once and wait out a perfect score. The walker,
+  hopper and cheetah can be played on Easy, Medium or Hard, with separate bests
+  and replays. Balance, Catch, Walk, Sprint and Get up used to be on the home
+  screen; they live here now, because tapping two keys in rhythm felt the same
+  in all of them. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
   recorded.
+- **Difficulty** (walker, hopper, cheetah): **Hard** is the real benchmark:
+  raw motor control, the same torques the robots learn with, from the task's
+  random start; let go and a joint goes limp. On **Medium** a held key swings
+  its joint toward that end of its range (Shift: about a third of the way) and
+  letting go springs it back straight. **Easy** has one key pair per leg on the
+  walker and cheetah (each swings a whole leg), balance help, and training
+  wheels: a torque on the torso toward upright that fades out once the body
+  tips past about 40 degrees, so a big stumble still falls. On Easy and Medium,
+  Walk, Run and Sprint start on your feet, and a fall puts you back up where
+  you fell a second later. Get up keeps its random start, since getting up is
+  the game; on Easy every new key press shoves the body up off the floor, so
+  pumping the legs gets you standing (`node tools/sim_getup.mjs`). The acrobot and humanoid only have Hard.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
 - **Replays:** your best run on each benchmark is saved (seed + inputs, a few
@@ -73,8 +126,11 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     step at which success fires, and the ported scripted expert's success step
     all match Python exactly.
   - `node tools/test_game.mjs`: the game logic with no physics in it: the daily
-    schedule and share line, saved bests and replays, key bindings, touch
-    button names, and the arcade's task groups.
+    schedule and share line, saved bests, replays and score history, key
+    bindings, touch button names, the arcade's task groups, the home
+    leaderboards and the maze generator. `tools/test_rating.mjs` checks the
+    total and the titles, and `tools/test_<game>.mjs` each of the five new
+    games.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the
@@ -89,6 +145,13 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 mass, reacher easy/hard, ball-in-cup, finger spin/turn, acrobot, cheetah run,
 walker stand/walk/run, hopper stand/hop, humanoid stand (5 whole-body
 synergies drive its 21 motors).
+
+**Memory Maze (4):** 9×9, 11×11, 13×13 and 15×15, on the home screen. Rebuilt
+from the memory-maze and dm_control source: LabMaze's generator ported to
+JavaScript, the same rolling-ball walker, 5 ms physics at 4 Hz control, the six
+discrete actions and the touch rule. Played at six moves a second, like the
+benchmark's human player app. `node tools/sim_maze.mjs` measures the random
+robot on each size.
 
 **Meta-World v3 (21):** reach, button-press-topdown, drawer open/close, door
 open, window open, push, pick-place, faucet open, coffee push, basketball,
@@ -124,17 +187,34 @@ it to GitHub Pages on every push to `main` once Pages is set to
 "GitHub Actions" in the repo settings. The link-preview image in `index.html`
 (`og:image`) points at the GitHub Pages URL; change it if you host elsewhere.
 
-## Tuning the show
+## Tuning the games
 
-Rounds live in `src/game/show.js`. Each round is a task plus an
-`(algorithm, training step)` checkpoint, and the target score is read from the
-learning curve (or, for `sac-here`, from `public/policies/index.json`). Keep
-DMC targets above the task's `random` and `idleMax` scores in
-`src/data/baselines.json` so that doing nothing can't win.
+The home-screen games are listed in `src/game/games.js`, which also builds
+each benchmark's robot leaderboard from the learning curves and
+`public/policies/index.json`. The five arcade games live in `src/play`: one
+shell (`host.js`, whose header says how to add a game) and, for each game, its
+menu entry (`<game>.info.js`), its rules with no picture (`<game>.logic.js`)
+and its picture (`<game>.js`). The same rules run in the browser and in
+`node tools/sim_<game>.mjs`, which plays them with robots and with simple
+simulated players (doing nothing, mashing, a beginner, a practised one). A game
+only stays if practice clearly beats mashing.
 
-To check that a round is humanly possible, two scripts drive the robots the
-way a keyboard player would (each axis off, held, or held with Shift, and
-150 ms reaction lag at the chosen game speed):
+`node tools/sim_fun.mjs walker-walk [--level easy]` does the same for the
+walking benchmarks (no time limit, respawns):
+doing nothing, 48 two-leg rhythms (how fast you alternate, how long you hold,
+Shift or not, whether the other leg pushes back) and random key mashing, and
+prints the score spread and falls per minute. With `--search N` it tries
+random Easy settings (balance gains, the cheetah's leg keys, training-wheel
+strength) and ranks them by how well the rhythms do; `--near JSON` searches
+around one. The settings in `src/envs/dmc/tasks.js` came from it. On Walk
+(Easy) the rhythms have a median of 409 with no falls, standing still scores
+167 and the best robots are near 980, so a beginner passes a handful of robots
+in the first minute and the rest take practice. `tools/sim_easy.mjs` searches
+the walker and cheetah leg keys alone.
+
+To check that a benchmark is humanly possible on Hard, two scripts drive the
+robots the way a keyboard player would (each axis off, held, or held with
+Shift, and 150 ms reaction lag at the chosen game speed):
 
 ```bash
 node tools/sim_human.mjs --speed 0.5 push-v3   # Meta-World scripted expert
@@ -144,11 +224,10 @@ node tools/sim_simple_dmc.mjs hopper-stand     # DMC, simple strategies (held ke
 
 `sim_simple_dmc.mjs` covers the tasks whose robots can't be played through
 keys (acrobot's SAC never learns it; the humanoid uses five combined inputs).
-
-For assisted play, `node tools/sim_assist.mjs` measures what pressing nothing
-scores with assist on (and over long no-time-limit runs). Those maxima are
-`ASSIST_IDLE_MAX` in `src/game/show.js`, and every assisted target must beat
-them; `npm test` checks this.
+`node tools/sim_assist.mjs` measures what pressing nothing scores at each
+level, `node tools/sim_levels.mjs` compares the levels with a simple
+simulated player, and `sim_human_dmc.mjs --level easy` drives the SAC robots
+through a level's keys.
 
 ## Regenerating models, test vectors and baselines
 
@@ -171,8 +250,10 @@ node tools/test_obs.mjs             # JS observations vs dm_control
 src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping), rewards, RNG
 src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
+src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
 src/render/      three.js renderer built straight from MjModel arrays
-src/game/        episode runner, baselines, show rules, daily challenge, local storage
+src/game/        episode runner, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
+src/play/        the five arcade games and the shell they share
 src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```

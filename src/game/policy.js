@@ -1,5 +1,6 @@
 // Runs the SAC actors trained for this site (tools/train_sac.py).
 // Deterministic action = tanh(mu(relu(relu(W1 x + b1) W2 + b2))).
+import { remember } from '../core/remember.js';
 
 function b64ToBytes(b64) {
   const bin = atob(b64);
@@ -53,14 +54,13 @@ const BASE = import.meta.env?.BASE_URL ?? './';
 /** Index of trained policies: { taskId: [{step, eval_return}] } (or {} if none). */
 let indexPromise = null;
 export function policyIndex() {
-  indexPromise ??= fetch(`${BASE}policies/index.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  indexPromise ??= fetch(`${BASE}policies/index.json`).then((r) => (r.ok ? r.json() : {})).catch(() => { indexPromise = null; return {}; });
   return indexPromise;
 }
 
 /** Load one checkpoint for a task. */
 export async function loadPolicy(taskId, step) {
-  if (!cache.has(taskId)) cache.set(taskId, fetch(`${BASE}policies/${taskId}.json`).then((r) => r.json()));
-  const data = await cache.get(taskId);
+  const data = await remember(cache, taskId, () => fetch(`${BASE}policies/${taskId}.json`).then((r) => r.json()));
   const ck = data.checkpoints.find((c) => c.step === step) ?? data.checkpoints.at(-1);
   return new MlpPolicy(ck);
 }

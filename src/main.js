@@ -1,12 +1,17 @@
 import './style.css';
 import { TASKS, taskById, createEnv, setupScene } from './envs/registry.js';
+import { mazeTaskById } from './envs/maze/maze.js';
 import { MW_CONTROLS } from './envs/metaworld/controls.js';
 import { MjRenderer } from './render/renderer.js';
+import { trailMarks } from './render/helpers.js';
 import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import * as SHOW from './game/show.js';
+import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
+import { remember } from './core/remember.js';
+import { scoreSheet, nextGame, shareText, topRobot } from './game/rating.js';
+import { homeLine, pointsHTML, resultTotal, showTitle, openScoreCard } from './ui/total.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
@@ -16,6 +21,7 @@ import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
 import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 import { WINDOW } from './envs/dmc/DmcEnv.js';
+import { playCustom, sceneFree } from './play/host.js';
 
 let POLICIES = {};
 
@@ -36,27 +42,41 @@ const envCache = new Map();
 // helpers
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const controlsOf = (task) => (task.suite === 'metaworld' ? MW_CONTROLS : task.controls);
-const suiteName = (s) => (s === 'dmc' ? 'DeepMind Control' : 'Meta-World');
-const defaultSpeed = (task) => (task.suite === 'metaworld' ? 0.5 : 1);
+/** The keys for a task at a control level: easy has its own, shorter map for some bodies. */
+const controlsAt = (task, level = 'hard') => (task.suite === 'metaworld' ? MW_CONTROLS : levelOf(task, level) === 'easy' && task.easy ? task.easy.controls : task.controls);
+const suiteName = (s) => ({ dmc: 'DeepMind Control', maze: 'Memory Maze' }[s] ?? 'Meta-World');
+// Memory Maze's human players stepped it 6 times a second (gui/run_gui.py --fps 6): 1.5x its 4 Hz.
+const defaultSpeed = (task) => ({ metaworld: 0.5, maze: 1.5 }[task.suite] ?? 1);
+/** A score as shown: maze results have a decimal (published means), the rest are whole numbers. */
+const num = (task, v) => (task.fmt ? task.fmt(v) : task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
+const mazeMinutes = (t) => Math.round((t.steps / 6 / 60) * 2) / 2;
+const mazeNote = (t) => `Find the ball that matches the border, over and over. The maze never changes, so remember it. ${mazeMinutes(t)} minutes.`;
 
-// Raw vs assisted controls (DmcEnv.setAssist). Assisted results are kept apart
-// from raw ones: their own personal bests and replays.
+// Control levels for the legged bodies (DmcEnv.setLevel). Easy and medium
+// results are kept apart from hard ones: their own personal bests and replays.
 const assistable = (task) => task.assist === true;
-const resultKey = (task, assist) => (assist && assistable(task) ? `${task.id}+assist` : task.id);
-const CTRL_NOTE = {
-  raw: 'Raw: each key pushes a motor directly, the same torques the robots control. Let go and the joint goes limp.',
-  assist: 'Assisted: each key moves its joint toward a new angle, and the joint holds that angle when you let go. Same task and scoring, far less flailing.',
-};
-const ctrlModeHTML = (assist) => `<div class="field"><label>Controls</label><div class="seg" id="ctrlmode"><button data-ctrl="raw" class="${assist ? '' : 'on'}" aria-pressed="${!assist}">Raw</button><button data-ctrl="assist" class="${assist ? 'on' : ''}" aria-pressed="${assist}">Assisted</button></div></div>
-  <p class="small muted" id="ctrlnote">${CTRL_NOTE[assist ? 'assist' : 'raw']}</p>`;
-/** Wire the Raw/Assisted switch; remembers the choice. */
-function wireCtrlMode(onChange) {
-  $app.querySelectorAll('[data-ctrl]').forEach((b) => b.addEventListener('click', () => {
-    const assist = b.dataset.ctrl === 'assist';
-    S.setSetting('assist', assist);
-    $app.querySelectorAll('[data-ctrl]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    $app.querySelector('#ctrlnote').textContent = CTRL_NOTE[b.dataset.ctrl];
-    onChange?.(assist);
+const LEVELS = ['easy', 'medium', 'hard'];
+const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const levelOf = (task, level) => (assistable(task) && (level === 'easy' || level === 'medium') ? level : 'hard');
+const resultKey = (task, level) => (task.suite === 'play' ? `play:${task.id}` : levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
+const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
+/** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
+function ctrlNote(level, task) {
+  if (level === 'easy' && task?.easy?.steady?.lift) return 'One key pair per leg. Pump them: every new press shoves you up off the floor.';
+  if (level === 'easy') return `${task?.easy ? 'One key pair per leg' : 'Springy keys'}, and training wheels keep you upright.`;
+  if (level === 'medium') return `Each key swings one joint. Balancing is up to you.`;
+  return 'Raw motors, the same controls the robots learn with. The real benchmark.';
+}
+const ctrlModeHTML = (level, task) => `<div class="field"><label class="ctrl-label">Difficulty</label><div class="seg" id="ctrlmode" role="group" aria-label="Difficulty">${LEVELS.map((l) => `<button data-level="${l}" class="${l === level ? 'on' : ''}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div></div>
+  <p class="small muted" id="ctrlnote">${ctrlNote(level, task)}</p>`;
+/** Wire the Easy / Medium / Hard switch; remembers the choice. */
+function wireCtrlMode(onChange, task) {
+  $app.querySelectorAll('[data-level]').forEach((b) => b.addEventListener('click', () => {
+    const level = b.dataset.level;
+    S.setSetting('level', level);
+    $app.querySelectorAll('[data-level]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    $app.querySelector('#ctrlnote').textContent = ctrlNote(level, task);
+    onChange?.(level);
   }));
 }
 const tipHTML = (id) => (tipFor(id) ? `<p class="tip"><b>Tip</b> ${esc(tipFor(id))}</p>` : '');
@@ -70,7 +90,7 @@ const keycaps = (codes, map = null) => codes.map((c) => {
   return k ? `<kbd>${esc(keyLabel(k))}</kbd>` : '<kbd class="unbound" title="No key: it was given to another action">—</kbd>';
 }).join('');
 
-/** Spoken name of each of a control's default keys, e.g. {KeyQ: 'Right hip up'}. */
+/** Spoken name of each of a control's default keys, e.g. {KeyQ: 'Right hip: forward'}. */
 function keyNames(c) {
   if (c.toggle) return { [c.toggle[0]]: c.label.replace(/\s*\(toggle\)/i, '') };
   const k = rockerKeys(c);
@@ -78,23 +98,27 @@ function keyNames(c) {
   return { [k.a]: na, [k.b]: nb };
 }
 
-function controlsTable(task, { edit = false } = {}) {
+/** A key pair in reading order (left before right, down before up), whichever way it turns the joint. */
+const RIGHTISH = new Set(['ArrowRight', 'KeyD', 'KeyL', 'ArrowUp', 'KeyW', 'KeyI']);
+const pairKeys = (c) => (RIGHTISH.has(c.neg[0]) && !RIGHTISH.has(c.pos[0]) ? [c.pos[0], c.neg[0]] : [c.neg[0], c.pos[0]]);
+
+function controlsTable(task, { edit = false, level = savedLevel() } = {}) {
   const map = KEYS.getKeyMap(task);
   const cap = (c, code) => {
     if (!edit) return keycaps([code], map);
     const k = KEYS.shownKey(map, code);
     return `<button class="kbtn" data-def="${code}" aria-label="Change key for ${esc(keyNames(c)[code] ?? c.label)}, now ${k ? esc(keyLabel(k)) : 'none'}">${k ? esc(keyLabel(k)) : '—'}</button>`;
   };
-  const rows = controlsOf(task).map((c) =>
+  const rows = controlsAt(task, level).map((c) =>
     c.toggle
       ? `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.toggle[0])}</span></div>`
-      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${cap(c, c.neg[0])} / ${cap(c, c.pos[0])}</span></div>`,
+      : `<div class="control-row"><span>${esc(c.label)}</span><span class="keys">${pairKeys(c).map((k) => cap(c, k)).join(' / ')}</span></div>`,
   );
   const extra = edit
     ? `<p class="small muted" id="kmsg" aria-live="polite">Pick a key, then press the one you want. Esc cancels. These keys apply to ${task.suite === 'metaworld' ? 'every Meta-World task' : `every ${esc(task.domain.replace('_', ' '))} task`}.</p>`
     : task.suite === 'metaworld'
       ? '<p class="small muted">Movement is relative to the camera. Hold <kbd>Shift</kbd> for fine moves. <kbd>C</kbd> switches camera. Gamepad: left stick moves, triggers go up/down, A grips.</p>'
-      : '<p class="small muted">Hold <kbd>Shift</kbd> for 35% power. <kbd>C</kbd> switches camera. Gamepads work too.</p>';
+      : `<p class="small muted">Hold <kbd>Shift</kbd> for 35% power${assistable(task) ? ' (on Easy and Medium: a smaller swing)' : ''}. <kbd>C</kbd> switches camera. Gamepads work too.</p>`;
   return `<div class="controls-list">${rows.join('')}</div>${extra}`;
 }
 
@@ -177,7 +201,15 @@ $app.addEventListener('click', (e) => {
 });
 
 function ensureRenderer() {
-  if (!renderer) renderer = new MjRenderer($stage);
+  if (!renderer) {
+    try {
+      renderer = new MjRenderer($stage);
+    } catch (e) {
+      console.warn(e);
+      throw new Error('This browser can\'t show 3D graphics (WebGL). Try another one, or turn on hardware acceleration in its settings.');
+    }
+    renderer.setRetro(S.getSetting('retro', true));
+  }
   return renderer;
 }
 
@@ -188,7 +220,7 @@ async function getEnv(taskId) {
     envCache.delete(taskId);
     envCache.set(taskId, p);
   } else {
-    envCache.set(taskId, createEnv(taskId));
+    remember(envCache, taskId, () => createEnv(taskId));
     if (envCache.size > 4) {
       const [oldId, oldP] = envCache.entries().next().value;
       envCache.delete(oldId);
@@ -203,7 +235,11 @@ function stopRunner() {
   runner = null;
 }
 
+let screens = 0; // how many have been shown
+/** Show a screen. Returns a check for async work that started on it: is this screen still the one up? */
 function setScreen(html, { playing = false } = {}) {
+  const mine = ++screens;
+  unReveal?.();
   $app.classList.toggle('playing', playing);
   input.capture = playing;
   $app.innerHTML = html;
@@ -220,6 +256,15 @@ function setScreen(html, { playing = false } = {}) {
       h.focus({ preventScroll: true });
     }
   }
+  return () => mine === screens;
+}
+
+/** A game didn't load: say so. Resolves to null once you press Back. */
+function loadFailed(name, e) {
+  console.error(e);
+  setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load ${esc(name)}</h2><p class="muted">${esc(e.message)}</p><div class="row"><button class="btn" id="retry">Try again</button><button class="btn ghost" id="back">Back</button></div></div></div>`, { playing: true });
+  $app.querySelector('#retry').onclick = () => location.reload(); // a clean start, whatever failed
+  return new Promise((resolve) => { $app.querySelector('#back').onclick = () => resolve(null); });
 }
 
 /** Mark a .modal as a dialog named by its heading. */
@@ -233,13 +278,23 @@ function asDialog(modal) {
   }
 }
 
+// Holding Enter or Space down doesn't also press the button the next screen focuses.
+addEventListener('keydown', (e) => {
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) e.preventDefault();
+});
+
+// Esc gives up on a slow load. (Once the HUD is up, Esc is the game's.)
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $app.querySelector('.loading') && !$app.querySelector('.hud')) route();
+});
+
 // Tab stays inside an open dialog.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
   const modals = $app.querySelectorAll('.modal');
   const modal = modals[modals.length - 1];
   if (!modal) return;
-  const items = [...modal.querySelectorAll('button, a[href], select, input, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
+  const items = [...modal.querySelectorAll('button, a[href], select, input, summary, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
   if (!items.length) return;
   const i = items.indexOf(document.activeElement);
   if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === items.length - 1)) {
@@ -252,11 +307,20 @@ function topbar(active) {
   const link = (href, label, key) => `<a href="${href}" class="${active === key ? 'on' : ''}">${label}</a>`;
   return `<header class="topbar wrap">
     <a class="brand" href="#/">Smarter than a <span>Robot</span>?</a>
-    <nav class="nav">${link('#/show', 'Game Show', 'show')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', 'Arcade', 'arcade')}${link('#/about', '<span class="lg">How it works</span><span class="sm">About</span>', 'about')}<a href="#" data-mute aria-label="Toggle sound">${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
+    <nav class="nav">${link('#/', 'Play', 'home')}${link('#/daily', 'Daily', 'daily')}${link('#/arcade', '<span class="lg">All benchmarks</span><span class="sm">All</span>', 'arcade')}${link('#/about', '<span class="lg">How it works</span><span class="sm">About</span>', 'about')}<a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a></nav>
   </header>`;
 }
 
 $app.addEventListener('click', (e) => {
+  const px = e.target.closest('[data-retro]');
+  if (px) {
+    e.preventDefault();
+    const on = !S.getSetting('retro', true);
+    S.setSetting('retro', on);
+    renderer?.setRetro(on);
+    px.textContent = on ? 'Pixels on' : 'Pixels off';
+    return;
+  }
   const m = e.target.closest('[data-mute]');
   if (!m) return;
   e.preventDefault();
@@ -266,29 +330,45 @@ $app.addEventListener('click', (e) => {
 const isTouchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 // ---------------------------------------------------------------------------
-// Attract mode: a scripted Meta-World robot works in the background of menus.
+// Attract mode: a robot plays in the background of menus. On the home screen
+// it is one from the chosen game; elsewhere a scripted Meta-World arm.
 let attractOn = false;
-async function startAttract() {
-  if (attractOn) return;
-  // The background demo downloads a Meta-World scene; skip it on slow or metered connections.
+let attractTask = null;
+async function startAttract(taskId = null) {
+  if (attractOn && attractTask === taskId) return;
+  // The background demo downloads a scene; skip it on slow or metered connections.
   const net = navigator.connection;
   if (net?.saveData || /2g|3g/.test(net?.effectiveType ?? '')) return;
   // ...and when the player has asked for less motion.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   attractOn = true;
+  attractTask = taskId;
+  const stale = () => !attractOn || attractTask !== taskId;
   const ids = ['pick-place-v3', 'basketball-v3', 'door-open-v3', 'push-v3', 'drawer-open-v3', 'faucet-open-v3'];
   try {
-    const id = ids[Math.floor(Math.random() * ids.length)];
+    const id = taskId ?? ids[Math.floor(Math.random() * ids.length)];
     const env = await getEnv(id);
-    if (!attractOn) return;
-    env.reset(newSeed());
-    setupScene(ensureRenderer(), env);
-    renderer.setInset(null);
-    renderer.setCamera('Side');
+    await sceneFree();
+    if (stale()) return;
+    if (env.suite === 'dmc') {
+      const ck = bestCkpt(id);
+      env.policy = ck ? await loadPolicy(id, ck.step) : null;
+      if (stale()) return;
+      env.setLevel('hard');
+    }
+    const begin = () => {
+      env.reset(newSeed());
+      setupScene(ensureRenderer(), env);
+      placeRobot();
+      renderer.setInset(null);
+      if (env.suite === 'metaworld') renderer.setCamera('Side');
+      if (env.suite === 'maze') renderer.setCamera('Above'); // a new maze each episode, seen from above
+    };
+    begin();
     stopRunner();
     runner = new EpisodeRunner({
-      env, renderer, input, speed: 0.5, autopilot: true,
-      onEnd: () => setTimeout(() => { if (attractOn && runner) { env.reset(newSeed()); runner.play(); } }, 900),
+      env, renderer, input, speed: { dmc: 1, maze: 1.5 }[env.suite] ?? 0.5, autopilot: true,
+      onEnd: () => setTimeout(() => { if (!stale() && runner) { if (env.suite === 'maze') begin(); else env.reset(newSeed()); runner.play(); } }, 900),
     });
     runner.play();
   } catch (e) {
@@ -297,72 +377,338 @@ async function startAttract() {
 }
 function stopAttract() {
   attractOn = false;
+  attractTask = null;
+  renderer?.setShift(0);
   stopRunner();
 }
 
 // ---------------------------------------------------------------------------
 // Router
 const routes = {
-  '': titleScreen,
+  '': homeScreen,
   arcade: arcadeScreen,
   task: taskScreen,
-  show: showIntro,
+  show: homeScreen, // the old game show's links land on the home screen
   daily: dailyScreen,
   about: aboutScreen,
 };
 let cancelEpisode = null; // set while an episode is on screen
+let lastPlayed = null; // the task you played last: going again gets the short countdown
 function route() {
   stopListening?.();
   // Navigating away (e.g. the Back button) abandons the episode: no result
   // screen pops up later, and its key/touch handlers are removed.
   cancelEpisode?.();
+  renderer?.setShift(0);
   const [, name = '', arg] = location.hash.split('/');
   input.enabled = true;
-  (routes[name] ?? titleScreen)(arg && decodeURIComponent(arg));
+  (routes[name] ?? homeScreen)(arg && decodeURIComponent(arg));
 }
 window.addEventListener('hashchange', route);
 
+/** 1ST, 2ND, 3RD, 4TH, 11TH, 21ST... */
+const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'TH' : { 1: 'ST', 2: 'ND', 3: 'RD' }[n % 10] ?? 'TH'}`;
+
 // ---------------------------------------------------------------------------
-// Title
-function titleScreen() {
-  const st = S.showStats();
-  const nBest = TASKS.filter((t) => S.getBest(t.id)).length;
-  setScreen(`<section class="screen clear title-screen">
-    <div>
-      <div class="marquee">
-        <div class="eyebrow">LIVE FROM A MUJOCO SIMULATOR NEAR YOU</div>
-        <h1 class="title-main">Are you smarter<br/>than a <span class="robot-word">robot?</span></h1>
-        <p class="tagline">No trivia. The questions are real robot-learning benchmarks: DeepMind Control and Meta-World, running in your browser on the real physics engine. Take the controls and see if you can beat the RL agents from the papers.</p>
-        <div class="row title-actions">
-          <a class="btn big" href="#/show">Play the game show</a>
-          <a class="btn ghost big" href="#/arcade">Arcade: pick any benchmark</a>
-        </div>
-        <div class="row title-actions"><a class="daily-link" href="#/daily">${dailyTeaser()}</a></div>
-      </div>
-      <div class="stats-strip">
-        <span><b>${TASKS.length}</b> benchmarks</span>
-        <span><b>4</b> robot opponents</span>
-        <span><b>${nBest}</b> played by you</span>
-        <span>best show winnings <b>${SHOW.money(st.bestWinnings)}</b></span>
-        <a href="#/about">How it works</a>
+// Home: pick a game, press Enter. The game's trained robot plays behind the card.
+const wideHome = matchMedia('(min-width: 1000px)');
+/** Wide screens: the menu's card sits left and the game's robot walks on the right. */
+const placeRobot = () => renderer?.setShift(wideHome.matches && $app.querySelector('.io-home') ? 0.22 : 0);
+wideHome.addEventListener('change', () => { if (attractOn) placeRobot(); });
+const savedMazeSize = () => (MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0]);
+/** The task a game starts: a game with variants (Reach's target size) or maze sizes remembers which one you picked. */
+function taskOf(g) {
+  if (g.task) return g.task;
+  if (g.maze) return mazeTaskById(mazeId(savedMazeSize()));
+  const saved = S.getSetting(`variant:${g.id}`);
+  return taskById(g.variants?.some(([id]) => id === saved) ? saved : g.variants?.[0][0] ?? g.id);
+}
+/** Your points in every home-screen game, the total and its title. */
+const mySheet = () => scoreSheet(S.getBest, POLICIES);
+function homeScreen() {
+  let game = gameById(S.getSetting('game')) ?? GAMES[0];
+  const sheet = mySheet();
+  setScreen(`<section class="screen clear io-home">
+    <div class="io-card">
+      <div class="io-scores" id="io-scores"></div>
+      <h1 class="io-title">Are you smarter than a <span>Robot?</span></h1>
+      ${homeLine(sheet)}
+      <div class="io-games" role="radiogroup" aria-label="Game">${GAMES.map((g, i) => `<button class="io-game" role="radio" aria-checked="false" tabindex="-1" data-game="${g.id}"><b>${esc(g.name)}</b><span>${sheet.games[i].points === null ? esc(g.body) : pointsHTML(sheet.games[i].points)}</span></button>`).join('')}</div>
+      <div class="io-level" id="io-level"></div>
+      <div class="io-keys" id="io-keys"></div>
+      <div class="io-go">
+        <button class="btn big" id="play"><span class="io-start">${isTouchOnly() ? 'Tap to start' : 'Press Enter'}</span></button>
+        <label class="io-player">Player <input class="io-name" id="name" maxlength="16" placeholder="your name" autocomplete="off" spellcheck="false" value="${esc(S.getSetting('name', ''))}"></label>
       </div>
     </div>
+    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} games</a><a href="#/about">About</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a><a href="#" data-retro>${S.getSetting('retro', true) ? 'Pixels on' : 'Pixels off'}</a></nav>
   </section>`);
-  startAttract();
+  const task = () => taskOf(game);
+  const update = () => {
+    const t = task();
+    $app.querySelectorAll('[data-game]').forEach((b) => {
+      const g = gameById(b.dataset.game);
+      const on = g === game;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    const lv = $app.querySelector('#io-level');
+    if (t.suite === 'maze') {
+      // the maze's "difficulty" is its size, as in the benchmark
+      lv.innerHTML = `<div class="field"><div class="seg" id="mazesize" role="group" aria-label="Maze size">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === t.size ? 'on' : ''}" aria-pressed="${n === t.size}">${n}×${n}</button>`).join('')}</div></div>
+        <p class="small muted">${esc(mazeNote(t))}</p>`;
+      lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
+        S.setSetting('mazeSize', +b.dataset.size);
+        update();
+      }));
+    } else if (game.variants) {
+      lv.innerHTML = `<div class="field"><div class="seg" id="variant" role="group" aria-label="Target">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label)}</button>`).join('')}</div></div>
+        <p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
+      lv.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
+        S.setSetting(`variant:${game.id}`, b.dataset.variant);
+        update();
+      }));
+    } else {
+      lv.innerHTML = `<p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
+    }
+    const km = KEYS.getKeyMap(t);
+    $app.querySelector('#io-keys').innerHTML = t.suite === 'play' ? playKeys(t) : t.suite === 'maze'
+      ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
+      : controlsOf(t).map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>';
+    const mine = S.getBest(resultKey(t));
+    const board = robotBoard(t.id, POLICIES);
+    const top = topRobot(board);
+    $app.querySelector('#io-scores').innerHTML = `<div><span>1UP</span><b class="you">${mine ? num(t, mine.score) : '0'}</b></div><div><span>Hi-score</span><b class="bot">${num(t, top.value)}</b> <small>${esc(top.name)}</small></div>`;
+    startAttract(t.attract ?? t.id);
+    placeRobot();
+  };
+  const pick = (g) => {
+    if (g === game) return;
+    game = g;
+    S.setSetting('game', game.id);
+    sfx.click();
+    update();
+  };
+  const tiles = [...$app.querySelectorAll('[data-game]')];
+  tiles.forEach((b) => b.addEventListener('click', () => pick(gameById(b.dataset.game))));
+  const name = $app.querySelector('#name');
+  const play = () => {
+    S.setSetting('name', name.value.trim().slice(0, 16));
+    ioPlay(task());
+  };
+  // the arrows move the cursor around the menu from anywhere on the page, Enter
+  // starts: on the window, because a click on a blank spot takes the focus away
+  const COLS = 4;
+  const home = $app.querySelector('.io-home');
+  const onKeys = (e) => {
+    if (!home.isConnected) return removeEventListener('keydown', onKeys);
+    if (e.metaKey || e.ctrlKey || e.altKey || $app.querySelector('.modal')) return;
+    if (e.key === 'Enter') {
+      if (e.target.closest?.('a, .seg, .tt-home')) return; // those have their own Enter
+      e.preventDefault();
+      if (!e.repeat) play();
+      return;
+    }
+    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLS, ArrowDown: COLS }[e.key];
+    if (!d || e.target === name) return;
+    e.preventDefault();
+    const n = GAMES.length;
+    pick(GAMES[(GAMES.indexOf(game) + d + n) % n]);
+    tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
+  };
+  addEventListener('keydown', onKeys);
+  $app.querySelector('#play').addEventListener('click', play);
+  $app.querySelector('#total')?.addEventListener('click', () => openScoreCard($app, sheet, { asDialog, share: (b) => shareResult(b, shareText(sheet)) }));
+  update();
+  tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
+}
+
+/**
+ * After a maze run: the whole maze from (almost) straight above, fitted into
+ * the screen beside the result card (under it on narrow screens), with the
+ * path you rolled and a ring where you found each ball.
+ */
+let unReveal = null;
+function revealMaze(task, trail) {
+  const r3 = ensureRenderer();
+  const sheet = $app.querySelector('.modal .sheet');
+  if (!sheet || !r3.physics?.data) return;
+  sheet.parentElement.classList.add('reveal');
+  r3.setSquare(false);
+  const marks = trail?.path.length ? r3.addHelper(trailMarks(trail.path, trail.finds), () => {}) : null;
+  // metres across, outer walls included, plus 15%: the tilt makes the near side
+  // bigger and the wall tops are closer to the camera than the floor
+  const arena = 2 * (task.size + 2) * 1.15;
+  const tilt = 0.18; // radians off vertical, so the walls still look like walls
+  let fitting = false;
+  const fit = () => {
+    if (fitting) return;
+    fitting = true;
+    const W = innerWidth, H = innerHeight, box = sheet.getBoundingClientRect();
+    const side = wideHome.matches;
+    const a = side ? { x0: box.right, x1: W, y0: 0, y1: H } : { x0: 0, x1: W, y0: 0, y1: Math.max(box.top, H * 0.3) };
+    const px = Math.max(120, Math.min(a.x1 - a.x0, a.y1 - a.y0) - 32);
+    const d = (arena * H) / (2 * Math.tan((45 * Math.PI) / 360) * px);
+    r3.setShift(((a.x0 + a.x1) / 2 - W / 2) / W, ((a.y0 + a.y1) / 2 - H / 2) / H);
+    r3.setCamera({ pos: [0, -d * Math.sin(tilt), d * Math.cos(tilt)], target: [0, 0, 0], fov: 45, far: d + 100 });
+    r3.sync(); // the headlight follows the camera
+    r3.render();
+    fitting = false;
+  };
+  r3.onResize = fit; // resizing clears the canvas: draw it again
+  // draw the path in over a couple of seconds (at once if you'd rather not have motion)
+  let raf = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (marks && !still) {
+    const t0 = performance.now(), ms = Math.min(2600, 900 + 6 * trail.path.length);
+    const grow = (now) => {
+      const f = (now - t0) / ms;
+      marks.userData.show(1 - (1 - Math.min(1, f)) ** 2); // eases out
+      r3.render();
+      raf = f < 1 ? requestAnimationFrame(grow) : 0;
+    };
+    marks.userData.show(0);
+    raf = requestAnimationFrame(grow);
+  }
+  fit();
+  unReveal = () => { cancelAnimationFrame(raf); r3.onResize = null; unReveal = null; };
+}
+
+/** Where the maze leaderboard's numbers come from. */
+const mazeAboutHTML = (task) => `<p class="small">The scores are from the Memory Maze paper (Pasukonis, Lillicrap &amp; Hafner, 2022). Each robot trained for 100 million steps${task.extra ? ' (one IMPALA run went on to 400 million)' : ''}, and its score is the average of five training runs. The oracle is handed the map and always takes the shortest path, so it shows the best score possible. The human score is one player's average over ten runs, recorded in the benchmark's own player app (six moves a second by default, as here). The random robot was measured on this site.</p>
+  <p class="small muted">Robots do well on small mazes, but they forget. On 11×11 and bigger, the human beats every robot by a wide margin.</p>`;
+
+/** A home-screen run with a live leaderboard of robots: an arcade game, or the benchmark's own episode. */
+async function ioPlay(task) {
+  if (task.suite === 'play') return arcadeRun(task);
+  const board = robotBoard(task.id, POLICIES);
+  const title = task.suite === 'maze' ? `Maze ${task.size}×${task.size}` : gameTitle(task.id) ?? task.name;
+  const prev = S.getBest(resultKey(task))?.score ?? 0;
+  const before = mySheet();
+  const r = await playEpisode({ task, speed: gameSpeed(task.id) ?? defaultSpeed(task), title, allowRestart: true, board, player: S.getSetting('name', '') || 'You', myBest: prev > 0 ? prev : null });
+  if (!r) return homeScreen();
+  afterRun({ task, board, title, r, before });
+}
+
+/** Save a home-screen run, make a show of a new title, then the result. `before`: your sheet from before the run. */
+async function afterRun({ task, board, title, r, before }) {
+  const key = resultKey(task), first = !S.getBest(key);
+  const pb = S.recordResult(key, r) && !first; // your first score is no record
+  const now = mySheet();
+  const all = now.played === GAMES.length && before.played < GAMES.length; // the last of the eight: the verdict, new or not
+  if (now.title.at > before.title.at || all) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
+  ioResult({ task, board, title, r, pb, before: before.total, fresh: first ? 'first' : true });
+}
+
+/** An arcade game's keys, for the menu and the HUD. */
+const playKeys = (t) => (t.controls ?? []).map((c) => `<span class="k">${(c.toggle ? [c.toggle[0]] : pairKeys(c)).map((k) => keycaps([k])).join('')} ${esc(c.label)}</span>`).join('');
+
+/** One run of an arcade game (src/play). */
+async function arcadeRun(task) {
+  stopAttract();
+  const board = robotBoard(task.id, POLICIES);
+  const key = resultKey(task);
+  const before = mySheet();
+  let r3;
+  try { r3 = ensureRenderer(); } catch (e) { return loadFailed(task.name, e).then(homeScreen); }
+  const r = await playCustom(task, {
+    $app, input, sfx, esc, r3, board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
+    policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, loadFailed, asDialog, keysHTML: playKeys(task),
+    touch: () => touchSeen, quick: lastPlayed === key, onCancel: (fn) => { cancelEpisode = fn; },
+  });
+  if (!r) return homeScreen();
+  lastPlayed = key;
+  afterRun({ task, board, title: task.name, r, before });
+}
+
+/** Roll a number up from 0, like an arcade bonus count. */
+function countUp(el, to, fmt) {
+  if (!(to > 0) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), ms = 700;
+  const step = (now) => {
+    if (!el.isConnected) return;
+    const f = Math.min(1, (now - t0) / ms);
+    el.textContent = fmt(f < 1 ? Math.floor(to * f) : to);
+    if (f < 1) requestAnimationFrame(step);
+  };
+  el.textContent = fmt(0);
+  requestAnimationFrame(step);
+}
+
+/** The home-screen result card; `fresh` is false when you come back to it from watching the replay. */
+function ioResult({ task, board, title, r, pb, before, fresh }) {
+  const maze = task.suite === 'maze';
+  const you = r.score;
+  const beaten = board.filter((b) => b.value < you).length;
+  const robotsBeaten = board.filter((b) => b.value < you && !b.human).length;
+  const next = [...board].reverse().find((b) => b.value >= you);
+  const mine = task.suite === 'play';
+  const aim = nextGoal(board, you, mine ? Infinity : maze ? 5 : 100);
+  // a maze score is a whole number of balls against published averages: "1.4 more" reads fine; whole-number games need the next whole number
+  const toGo = aim && (maze || task.fmt ? num(task, Math.max(0.1, aim.value - you)) : mine ? Math.floor(aim.value - you) + 1 : Math.max(1, Math.ceil(aim.value - you)));
+  pb = pb && you > 0; // a first run that scores nothing is still your "best", but no cause to cheer
+  if (fresh && !next) sfx.win();
+  else if (fresh && pb) sfx.solved();
+  const canReplay = !maze && r.tape?.length > 0;
+  const rank = board.length - beaten + 1;
+  const placed = fresh === 'first' && robotsBeaten > 0 && rank <= board.length / 2; // a good first go: say so (it can't be a "new best")
+  const best = S.getBest(resultKey(task))?.score ?? 0;
+  const sheet = mySheet();
+  const after = gameById(nextGame(sheet, (mine ? task : gameForTask(task.id) ?? GAMES.find((g) => g.maze)).id)?.id);
+  setScreen(`<div class="modal"><div class="sheet io-result">
+    <div class="eyebrow">${esc(title)}</div>
+    <h2 class="${next && !pb && !placed ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : placed ? `${ordinal(rank)} place` : 'Game over'}</h2>
+    <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b>${best > you ? ` <span class="tt-best">best ${num(task, best)}</span>` : ''}</p>
+    <div class="hs">
+      <div class="hs-row head"><span>Rank</span><span>Name</span><span>${maze ? 'Balls' : 'Score'}</span></div>
+      ${boardRows(board, you, S.getSetting('name', '') || 'You', 7, 1).map((row) => (row.gap
+        ? '<div class="hs-row gap" aria-hidden="true">·····</div>'
+        : `<div class="hs-row${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${ordinal(row.rank)}</span><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('')}
+    </div>
+    <p class="io-line">${aim ? `<b class="you">${toGo}</b> more to ${aim.name ? `pass <b class="${aim.human ? '' : 'bot'}">${esc(aim.name)}</b>` : `reach <b class="gold">${num(task, aim.value)}</b>`}` : '<b class="gold">You beat every robot on the board.</b>'}</p>
+    ${resultTotal(sheet, before, fresh)}
+    <div class="row io-next"><button class="btn big" id="again">Play again</button>${after ? `<button class="btn ghost" id="next">Next: ${esc(after.name)}</button>` : ''}<button class="btn ghost" id="home">Games</button></div>
+    ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
+    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${mine ? task.about : maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>${canReplay ? '<button class="linkish" id="watch">Replay</button>' : ''}<button class="linkish" id="share">Copy result</button></div>
+  </div></div>`);
+  if (fresh) countUp($app.querySelector('#count'), you, (v) => num(task, v));
+  if (maze) revealMaze(task, r.trail);
+  const again = $app.querySelector('#again');
+  // still mashing keys from the game: the first moment's presses don't start another run
+  const shown = performance.now();
+  if (fresh) $app.querySelector('.modal').addEventListener('click', (e) => { if (performance.now() - shown < 500) e.stopPropagation(); }, true);
+  again.addEventListener('click', () => ioPlay(task));
+  $app.querySelector('#next')?.addEventListener('click', () => {
+    S.setSetting('game', after.id);
+    ioPlay(taskOf(after));
+  });
+  $app.querySelector('#share').addEventListener('click', (e) => {
+    const place = `#${rank} of ${board.length + 1}`;
+    const text = `${place} on ${title} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} ${mine ? task.unit : 'points'}`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
+    shareResult(e.currentTarget, text);
+  });
+  $app.querySelector('#watch')?.addEventListener('click', async () => {
+    // the run you just played: same start, same inputs, same physics
+    await playEpisode({ task, speed: r.speed, seed: r.seed, title: `${title} · your run`, replay: { actions: Float32Array.from(r.tape), n: r.nInputs } });
+    ioResult({ task, board, title, r, pb, before, fresh: false });
+  });
+  $app.querySelector('#home').addEventListener('click', () => (location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
+  again.focus();
 }
 
 // ---------------------------------------------------------------------------
 // Arcade: one tab per benchmark suite, tasks grouped inside each tab.
 function arcadeCard(t) {
-  const assistedOnly = !S.getBest(t.id) && S.getBest(`${t.id}+assist`);
-  const mine = S.getBest(t.id) ?? S.getBest(`${t.id}+assist`);
+  const lv = ['hard', 'medium', 'easy'].find((l) => S.getBest(resultKey(t, l)));
+  const mine = lv ? S.getBest(resultKey(t, lv)) : null;
   const best = B.best(t.id);
   const ex = B.expert(t.id);
   let bot = '';
   if (t.suite === 'dmc') bot = best ? `Best robot <span class="bot">${Math.round(best.value)}</span>` : `Random <span class="bot">${Math.round(B.randomScore(t.id))}</span>`;
   else bot = ex ? `Expert <span class="bot">${ex.medianSteps} steps</span>` : '';
   let you = '<span class="muted">not played</span>';
-  if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>${assistedOnly ? ' <span class="muted">(assisted)</span>' : ''}` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
+  if (mine) you = t.suite === 'dmc' ? `You <span class="you">${Math.round(mine.score)}</span>${lv && lv !== 'hard' ? ` <span class="muted">(${lv})</span>` : ''}` : mine.success ? `You <span class="you">${mine.successStep} steps</span>` : '<span class="muted">not solved yet</span>';
   return `<a class="card${mine ? ' played' : ''}" href="#/task/${encodeURIComponent(t.id)}">
     <div class="meta">${pips(t.difficulty)}${mine ? '<span class="tick" aria-label="played">✓</span>' : ''}</div>
     <h3>${esc(t.name)}</h3>
@@ -449,10 +795,10 @@ function taskScreen(id) {
   if (!methods.includes(method)) method = methods[0];
   let step = Math.min(S.getSetting('step', 100000), method ? B.maxStep(id, method) : 0);
   let speed = S.getSetting(`speed:${task.suite}`, defaultSpeed(task));
-  let assist = assistable(task) && S.getSetting('assist', false);
-  const mine = S.getBest(resultKey(task, assist));
+  let level = levelOf(task, savedLevel());
+  const mine = S.getBest(resultKey(task, level));
   const ex = B.expert(id);
-  const bestLine = (b) => (b ? `Your best${assist ? ' (assisted)' : ''}: <span class="you">${task.suite === 'dmc' ? Math.round(b.score) : b.success ? `solved in ${b.successStep} steps` : 'not solved yet'}</span> (${b.attempts} ${b.attempts === 1 ? 'try' : 'tries'})` : '');
+  const bestLine = (b) => (b ? `Your best${assistable(task) ? ` on ${level}` : ''}: <span class="you">${task.suite === 'dmc' ? Math.round(b.score) : b.success ? `solved in ${b.successStep} steps` : 'not solved yet'}</span> (${b.attempts} ${b.attempts === 1 ? 'try' : 'tries'})` : '');
 
   const robotLine = () => {
     if (!method) return `<p>No published RL curves for this task. Random policy scores <span class="bot">${Math.round(B.randomScore(id))}</span>.</p>`;
@@ -462,7 +808,7 @@ function taskScreen(id) {
       : `<div class="big-number robot-score">${Math.round(v * 100)}%</div><div class="muted small">success rate, ${B.METHODS[method].name} after ${B.fmtSteps(step)} steps</div>`;
   };
 
-  setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
+  const stillUp = setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
     <p><a class="back" href="#/arcade/${task.suite}">← ${suiteName(task.suite)} benchmarks</a></p>
     <div class="task-layout">
       <div>
@@ -470,7 +816,9 @@ function taskScreen(id) {
         <h2 style="margin:10px 0 8px">${esc(task.name)}</h2>
         <p class="muted">${esc(task.blurb)}</p>
         ${tipHTML(id)}
-        <div class="panel"><h3>How you're scored</h3>${task.suite === 'dmc'
+        <div class="panel"><h3>How you're scored</h3>${task.episodic
+          ? `<p>The benchmark's own episode: ${WINDOW.toLocaleString('en-US')} control steps (${episodeSeconds(task)} s of simulated time), each paying a reward between 0 and 1 from the original dm_control reward function. Your score is the total, out of 1000, the number RL papers report. Steps before you reach the target score nothing, so be quick.</p>`
+          : task.suite === 'dmc'
           ? `<p>No time limit. Every control step pays a reward between 0 and 1 from the original dm_control reward function, and your score is your best ${WINDOW.toLocaleString('en-US')} steps in a row (${episodeSeconds(task)} s of simulated time), out of 1000: the same length as the robots' episodes, so it's the number RL papers report. Beat the robot and the run ends; or press <kbd>Esc</kbd> and End whenever you like.</p>`
           : `<p>You have 500 steps (6.25 s of simulated time) to satisfy Meta-World's success check. The scripted expert policy needs a median of <b>${ex?.medianSteps ?? '?'}</b> steps. A random policy solves it ${Math.round((B.randomScore(id) ?? 0) * 100)}% of the time.</p>`}
           <p id="mybest">${bestLine(mine)}</p>
@@ -488,11 +836,11 @@ function taskScreen(id) {
         <div class="panel">
           <div class="field"><label>Speed</label><div class="seg" id="speed">${[0.25, 0.5, 1].map((s) => `<button data-speed="${s}" class="${s === speed ? 'on' : ''}">${s === 1 ? 'Real time' : s + '×'}</button>`).join('')}</div></div>
           <p class="small muted">Speed only changes how fast time passes for you. The benchmark is identical either way, and scores are counted in control steps.</p>
-          ${assistable(task) ? ctrlModeHTML(assist) : ''}
+          ${assistable(task) ? ctrlModeHTML(level, task) : ''}
           ${task.suite === 'metaworld' ? `<div class="field"><label>Mode</label><div class="seg" id="mode"><button data-mode="timed" class="on" aria-pressed="true">Timed</button><button data-mode="practice" aria-pressed="false">Practice</button></div></div>
           <p class="small muted" id="modenote">${MODE_NOTE.timed}</p>` : ''}
           ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
-          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}<button class="btn ghost" id="replay" ${S.getRun(resultKey(task, assist)) ? '' : 'hidden'}>Watch your best run</button></div>
+          <div class="row"><button class="btn big" id="play">Play</button>${task.suite === 'metaworld' ? '<button class="btn robot" id="watch">Watch the robot</button>' : ''}<button class="btn ghost" id="replay" ${S.getRun(resultKey(task, level)) ? '' : 'hidden'}>Watch your best run</button></div>
         </div>
         ${task.suite === 'dmc' && POLICIES[id] ? `<div class="panel"><h3>Watch a robot learn</h3>
           <p class="small muted">SAC agents trained for this site on the same benchmark (stable-baselines3, CPU). Pick how much practice it gets, then watch it play live in your browser.</p>
@@ -532,24 +880,32 @@ function taskScreen(id) {
     $app.querySelector('#modenote').textContent = MODE_NOTE[b.dataset.mode];
     $app.querySelector('#play').textContent = practice ? 'Start practice' : 'Play';
   }));
-  wireCtrlMode((on) => {
-    assist = on;
-    $app.querySelector('#mybest').innerHTML = bestLine(S.getBest(resultKey(task, assist)));
-    $app.querySelector('#replay').hidden = !S.getRun(resultKey(task, assist));
-  });
-  $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), assist)));
+  wireCtrlMode((l) => {
+    level = levelOf(task, l);
+    const panel = $app.querySelector('[data-controls]');
+    if (panel) renderControlsPanel(panel, false);
+    $app.querySelector('#mybest').innerHTML = bestLine(S.getBest(resultKey(task, level)));
+    $app.querySelector('#replay').hidden = !S.getRun(resultKey(task, level));
+  }, task);
+  $app.querySelector('#play').addEventListener('click', () => (practice ? arcadePractice(task, speed, opponent()) : arcadePlay(task, speed, opponent(), level)));
   $app.querySelector('#watchdmc')?.addEventListener('click', async () => {
     const st = +$app.querySelector('#ck').value;
-    const env = await getEnv(id);
-    env.policy = await loadPolicy(id, st);
+    try {
+      const env = await getEnv(id);
+      env.policy = await loadPolicy(id, st);
+    } catch (e) {
+      if (stillUp()) loadFailed(task.name, e).then(() => taskScreen(id));
+      return;
+    }
+    if (!stillUp()) return; // you left the page, or pressed twice
     const r = await playEpisode({ task, speed: 1, autopilot: true, title: `${task.name} · SAC @ ${B.fmtSteps(st)}` });
-    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent(), assist) }] });
+    if (r) showResult({ task, r: { ...r, autopilot: true }, opponent: null, mark: { step: st, value: r.score, label: `This robot (SAC trained here, ${B.fmtSteps(st)})` }, buttons: [{ label: 'Back to benchmark', primary: true, on: () => taskScreen(id) }, { label: 'Play it yourself', on: () => arcadePlay(task, speed, opponent(), level) }] });
     else taskScreen(id);
   });
   $app.querySelector('#replay')?.addEventListener('click', async () => {
-    const run = S.getRun(resultKey(task, assist));
+    const run = S.getRun(resultKey(task, level));
     if (!run) return;
-    const r = await playEpisode({ task, speed: run.speed ?? defaultSpeed(task), replay: { actions: run.actions, n: run.n, endless: run.endless, assist: run.assist }, seed: run.seed, title: `${task.name} · your best run` });
+    const r = await playEpisode({ task, speed: run.speed ?? defaultSpeed(task), replay: { actions: run.actions, n: run.n, endless: run.endless, level: run.level }, seed: run.seed, title: `${task.name} · your best run` });
     const same = !r || (task.suite === 'dmc' ? Math.abs(r.score - run.score) < 1e-6 : r.success === run.success && r.successStep === run.successStep);
     if (same) return taskScreen(id);
     setScreen(`<div class="modal"><div class="sheet"><h2>The replay came out different</h2>
@@ -568,17 +924,17 @@ function episodeSeconds(task) {
   return Math.round(dt * task.horizon);
 }
 
-async function arcadePlay(task, speed, opponent, assist = false) {
+async function arcadePlay(task, speed, opponent, level = 'hard') {
   stopAttract();
-  assist = assist && assistable(task);
-  // DMC: no time limit (best 1000 steps in a row); Meta-World keeps its 500-step benchmark
-  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc', assist });
+  level = levelOf(task, level);
+  // DMC: no time limit (best 1000 steps in a row), except reach-and-hold tasks; Meta-World keeps its 500-step benchmark
+  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc' && !task.episodic, level, myBest: S.getBest(resultKey(task, level))?.score ?? null, bank: (x) => S.recordResult(resultKey(task, level), x) });
   if (!r) return taskScreen(task.id);
-  const pb = S.recordResult(resultKey(task, assist), r);
+  const pb = S.recordResult(resultKey(task, level), r);
   showResult({
     task, r, opponent, pb,
     buttons: [
-      { label: 'Play again', primary: true, on: () => arcadePlay(task, speed, opponent, assist) },
+      { label: 'Play again', primary: true, on: () => arcadePlay(task, speed, opponent, level) },
       { label: 'Back to benchmark', on: () => taskScreen(task.id) },
       { label: 'All benchmarks', on: () => goArcade(task.suite) },
     ],
@@ -615,59 +971,72 @@ const fmtDist = (d, unit) => (unit === 'rad' ? `${((Math.max(0, d) * 180) / Math
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, assist = false }) {
-  // `replay` = {actions: Float32Array, n, endless, assist}: play back recorded inputs (your best run)
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard', board = null, player = 'You', myBest = null, bank = null }) {
+  // `replay` = {actions: Float32Array, n, endless, level}: play back recorded inputs (your best run)
   // `practice` (Meta-World): no step limit, distance readout, nothing recorded
   // `endless` (DMC): no time limit; the score is your best WINDOW steps in a
   //   row, and the run ends once that beats the target (or when you end it)
-  // `assist` (DMC legged bodies): keys move joint targets, see DmcEnv.setAssist
+  // `level` (DMC legged bodies): 'easy' | 'medium' | 'hard', see DmcEnv.setLevel
+  // `board`: robots [{name, value}], best first, shown as a live leaderboard
+  // `myBest`: your best score so far, shown on that board as "Your best"
+  // `bank(result)`: saves a no-time-limit run you walk away from (restart, quit)
+  //   if it was your best: its score is as real as one you End
   if (replay) {
     autopilot = true;
     endless = !!replay.endless;
-    assist = !!replay.assist;
+    level = replay.level ?? 'hard';
   }
   stopAttract();
   input.enabled = true;
-  setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(task.name)}…</div></div></div>`, { playing: true });
-  const startedAt = location.hash;
+  const stillUp = setScreen(`<div class="loading"><div><div class="spinner"></div><div class="display">Loading ${esc(title)}…</div></div></div>`, { playing: true });
+  const left = new Promise(() => {}); // you left the page while it loaded: no result, ever
   let env;
   try {
+    ensureRenderer();
     env = await getEnv(task.id);
-    if (location.hash !== startedAt) return new Promise(() => {}); // navigated away while loading
+    await sceneFree();
   } catch (e) {
-    console.error(e);
-    setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load that benchmark</h2><p class="muted">${esc(e.message)}</p><button class="btn" onclick="history.back()">Back</button></div></div>`, { playing: true });
-    return null;
+    return stillUp() ? loadFailed(title, e) : left;
   }
+  if (!stillUp()) return left;
   const seed = fixedSeed ?? newSeed();
-  const goalValue = target ?? opponent?.value ?? null;
+  const goalValue = opponent?.value ?? null;
   endless = endless && env.suite === 'dmc';
   env.setPractice?.(practice);
-  env.setAssist?.(assist);
+  env.setLevel?.(level);
   env.setEndless?.(endless, replay ? replay.actions.length / replay.n : Infinity);
   if (env.suite === 'dmc') env.goal = endless && !replay ? goalValue : null;
   env.reset(seed);
   const r3 = ensureRenderer();
   setupScene(r3, env);
-  input.setControls(env.task.controls);
+  input.setControls(env.controls ?? env.task.controls);
   const keyMap = KEYS.getKeyMap(task);
   input.setRemap(keyMap);
+  // R restarts at once, unless this game plays with R
+  const playKeys = (env.controls ?? env.task.controls).flatMap((c) => [...(c.neg ?? []), ...(c.pos ?? []), ...(c.toggle ?? [])]);
+  const quickRestart = allowRestart && !replay && !autopilot && !playKeys.includes('KeyR') && !('KeyR' in keyMap);
 
   const isMw = env.suite === 'metaworld';
+  const isMaze = env.suite === 'maze';
   const noLimit = practice || endless;
-  const keys = controlsOf(task).map((c) => c.toggle
+  if (replay || autopilot) board = null;
+  const keys = controlsAt(task, env.level).map((c) => c.toggle
     ? `<span class="k">${keycaps(c.toggle, keyMap)} ${esc(c.label)}</span>`
-    : `<span class="k">${keycaps([c.neg[0]], keyMap)}${keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
+    : `<span class="k">${c.neg.length ? pairKeys(c).map((k) => keycaps([k], keyMap)).join('') : keycaps([c.pos[0]], keyMap)} ${esc(c.label)}</span>`).join('');
 
   setScreen(`<div class="hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="badge ${task.suite}">${suiteName(task.suite)}</span><span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY OF YOUR BEST RUN</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? '<span class="you small">ASSISTED CONTROLS</span>' : ''}</div>
+      <div class="hud-box hud-title">${board ? '' : `<span class="badge ${task.suite}">${suiteName(task.suite)}</span>`}<span class="name">${esc(title)}</span>${practice ? '<span class="you small">NOT RECORDED</span>' : replay ? '<span class="you small">REPLAY</span>' : autopilot ? '<span class="bot small">ROBOT DRIVING</span>' : ''}${env.assist ? `<span class="you small">${env.level.toUpperCase()} CONTROLS</span>` : ''}</div>
       <div class="hud-box hud-time"><div class="row" style="justify-content:space-between"><span class="small muted">${noLimit ? 'NO TIME LIMIT' : 'TIME'}</span><span class="small" id="tlabel"></span></div>${noLimit ? '' : '<div class="bar"><i id="tbar"></i></div>'}</div>
       <div class="hud-box hud-score">${isMw
         ? `<div class="line"><span>GOAL</span><div class="bar goal"><i id="gbar"></i></div><span class="num" id="gnum">0%</span></div>
            <div class="line"><span>STEPS</span><div class="bar you"><i id="sbar"></i>${B.expert(task.id) ? `<span class="mark" style="left:${(B.expert(task.id).medianSteps / env.horizon) * 100}%" title="Robot expert median"></span>` : ''}</div><span class="num" id="snum">0</span></div>
            ${practice ? `<div class="line"><span>TO GOAL</span><span class="dist" id="dnum"></span><span></span></div>` : ''}
            <div class="line"><span>GRIP</span><span class="grip" id="grip">OPEN</span><span></span></div>`
+        : isMaze
+          ? `<div class="line"><span class="you">FOUND</span><span></span><span class="num" id="ynum">0</span></div>
+           <div class="line maze-find"><span>FIND</span><span class="maze-ball"><i id="mswatch"></i><b id="mname"></b></span><span></span></div>
+           <div class="small muted">Its colour is on the border too</div>`
         : endless
           ? `<div class="line"><span class="you">BEST</span><div class="bar you"><i id="ybar"></i>${goalValue !== null ? `<span class="mark" style="left:${goalValue / 10}%" title="The robot's score"></span>` : ''}</div><span class="num" id="ynum">0</span></div>
            <div class="line"><span>NOW</span><div class="bar"><i id="wbar"></i></div><span class="num" id="wnum">0</span></div>
@@ -676,10 +1045,11 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
            ${goalValue !== null ? `<div class="line"><span class="bot">ROBOT</span><div class="bar bot"><i id="rbar"></i></div><span class="num" id="rnum">0</span></div><div class="small muted">Robot bar = its pace toward ${Math.round(goalValue)}</div>` : ''}`}
       </div>
     </div>
+    ${board ? '<div class="hud-box hud-board" id="board"></div>' : ''}
     <div class="hud-bottom">
       <div class="hud-box hud-keys">${replay ? '<span class="k">Replaying your recorded inputs: same seed, same physics, same result.</span>' : autopilot ? `<span class="k">Sit back. ${isMw ? 'This is Meta-World\'s scripted expert.' : 'A SAC agent trained for this site is driving.'}</span>` : keys}</div>
-      <div class="row" style="align-items:flex-end">${isMw ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
-        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'pause or end' : 'pause'} · <kbd>C</kbd> camera${isMw ? ' · <kbd>V</kbd> side view' : ''}<br/>speed ${speed === 1 ? 'real time' : speed + '×'}</div></div>
+      <div class="row" style="align-items:flex-end">${isMw || isMaze || board ? '' : '<div class="reward-meter" title="reward this step"><i id="rmeter"></i></div>'}
+        <div class="hud-box hud-hint"><kbd>Esc</kbd> ${endless && !autopilot ? 'end' : 'pause'}${quickRestart ? ' · <kbd>R</kbd> restart' : ''}${isMaze ? '' : ' · <kbd>C</kbd> camera'}${isMw ? ' · <kbd>V</kbd> side view' : ''}${speed === 1 || isMaze ? '' : `<br/>speed ${speed}×`}</div></div>
     </div>
   </div><div id="overlay"></div>`, { playing: true });
 
@@ -694,24 +1064,110 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     r3.insetLayout = { side: unTouch ? 'left' : 'right', top, bottom };
   };
   addEventListener('resize', placeInset);
+  // Maze on a wide screen: the view is a centred square, so the HUD moves into
+  // the columns beside it (title, clock and score left; the board right)
+  const fitSides = () => {
+    if (!isMaze) return;
+    const side = (innerWidth - Math.min(innerWidth, innerHeight)) / 2;
+    $('.hud').classList.toggle('maze-sides', side >= 190);
+    $('.hud').style.setProperty('--side', `${Math.floor(side)}px`);
+  };
+  fitSides();
+  addEventListener('resize', fitSides);
   let unTouch = null;
   const addTouch = () => {
     if (unTouch || autopilot) return;
     $('.hud').classList.add('touch-mode');
-    unTouch = mountTouchControls($('.hud'), input, env.task.controls, { metaworld: isMw });
+    unTouch = mountTouchControls($('.hud'), input, env.controls ?? env.task.controls, { metaworld: isMw, camera: !isMaze, fine: !isMaze });
     placeInset();
   };
   if (touchSeen || prefersTouch()) addTouch();
   placeInset();
   const onFirstTouch = (e) => { if (e.pointerType === 'touch') addTouch(); };
   window.addEventListener('pointerdown', onFirstTouch);
-  const els = { tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
+  // live leaderboard: redrawn when your score changes; a toast for each robot you pass
+  let shownBest = -1;
+  let passed = 0;
+  let pbShown = false;
+  const boardEl = $('#board');
+  if (boardEl) boardEl.style.top = `${($('.hud-top')?.getBoundingClientRect().bottom ?? 110) + 10}px`;
+  // your best so far rides along on the board, but isn't a robot to pass
+  const shownBoard = board && myBest !== null ? [...board, { name: 'Your best', value: myBest, mine: true }].sort((a, b) => b.value - a.value) : board;
+  /** Redraw the board; returns true if it showed a toast (a robot passed, or your best). */
+  const drawBoard = (best) => {
+    const v = num(task, best);
+    if (v === shownBest) return false;
+    shownBest = v;
+    boardEl.innerHTML = '<div class="small muted">HIGH SCORES</div>' + boardRows(shownBoard, best, player).map((row) => (row.gap
+      ? '<div class="brow gap" aria-hidden="true">⋯</div>'
+      : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}${row.mine ? ' mine' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
+    const below = board.filter((b) => b.value < best).length;
+    if (!acted) { passed = below; return false; } // standing there isn't passing anyone
+    const pass = below > passed;
+    const pb = !pbShown && myBest !== null && best > myBest;
+    if (pb) pbShown = true;
+    if (pass || pb) {
+      const msg = pass ? (below < board.length ? `Passed ${board[board.length - below].name}` : 'Top of the board!') : '';
+      toast(msg && pb ? `${msg} · new best!` : msg || 'New best!');
+      sfx.tick();
+    }
+    passed = below;
+    return pass || pb;
+  };
+  const toast = (text) => {
+    const ov = $('#overlay');
+    ov.querySelector('.toast')?.remove();
+    ov.style.setProperty('--under-hud', `${Math.max(92, $app.querySelector('.hud-top').getBoundingClientRect().bottom + 6)}px`); // clear of the score on a phone
+    ov.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(text)}</div>`);
+    const t = ov.lastElementChild;
+    setTimeout(() => t.remove(), 1900);
+  };
+  // small rewards along the way: a rising blip for every 100 points, and a
+  // call when you get to the target or lose it (Park, Reach)
+  let acted = isMaze; // have you touched the controls yet?
+  let hundreds = 0;
+  let holding = false;
+  let heldAt = -Infinity;
+  const juice = (e, score, toasted) => {
+    const h = Math.floor(score / 100);
+    if (h > hundreds) {
+      hundreds = h;
+      sfx.points(h);
+      els.ynum.classList.remove('pop');
+      void els.ynum.offsetWidth; // restart the animation
+      els.ynum.classList.add('pop');
+      if (!toasted && acted) { toast(`${h * 100}!`); toasted = true; }
+    }
+    const on = e.lastReward > 0.5;
+    if (on === holding) return;
+    holding = on;
+    const now = performance.now();
+    if (now - heldAt < 400) return; // bouncing in and out
+    heldAt = now;
+    if (on) sfx.solved();
+    else sfx.drop();
+    if (!toasted) toast(on ? 'Got it! Hold on' : 'Lost it!');
+  };
+  let shownFalls = 0;
+  let shownColor = null;
+  let shownRet = 0;
+  // maze: where you rolled and where you found each ball, drawn on the map afterwards
+  const trail = isMaze && !autopilot ? { path: [], finds: [] } : null;
+  const notePose = () => {
+    const { x, y } = env.pose();
+    const last = trail.path.at(-1);
+    if (!last || Math.hypot(x - last[0], y - last[1]) > 0.2) trail.path.push([x, y]);
+    return { x, y };
+  };
+  if (trail) notePose();
+  const els = { mswatch: $('#mswatch'), mname: $('#mname'), tbar: $('#tbar'), tlabel: $('#tlabel'), ybar: $('#ybar'), ynum: $('#ynum'), wbar: $('#wbar'), wnum: $('#wnum'), rbar: $('#rbar'), rnum: $('#rnum'), gbar: $('#gbar'), gnum: $('#gnum'), sbar: $('#sbar'), snum: $('#snum'), dnum: $('#dnum'), grip: $('#grip'), rmeter: $('#rmeter') };
   const overlay = $('#overlay');
   let lastT = -1;
   let bannerShown = false;
   const updateHud = (e) => {
     if (e.t === lastT) return;
     lastT = e.t;
+    acted ||= !!runner?.lastAction?.some((v) => v);
     const frac = Math.min(1, e.t / e.horizon);
     if (noLimit) els.tlabel.textContent = `${(e.t * e.controlDt / speed).toFixed(1)} s`;
     else {
@@ -736,12 +1192,32 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         if (!autopilot) sfx.solved();
         overlay.insertAdjacentHTML('beforeend', `<div class="banner">SOLVED IN ${e.successStep} STEPS!</div>`);
       }
+    } else if (isMaze) {
+      els.ynum.textContent = e.ret;
+      const at = trail ? notePose() : null;
+      const passedOne = board ? drawBoard(e.ret) : false;
+      if (e.ret > shownRet) {
+        shownRet = e.ret;
+        if (at && shownColor) trail.finds.push({ ...at, rgb: shownColor.rgb, i: trail.path.length - 1 }); // the ball you just found
+        if (!passedOne) { toast(e.ret % 5 ? '+1' : `${e.ret} balls!`); sfx.points(e.ret); }
+      }
+      const col = e.targetColor;
+      if (col !== shownColor) {
+        shownColor = col;
+        r3.setBorder(col.rgb);
+        els.mswatch.style.background = `rgb(${col.rgb.map((v) => Math.round(v * 255)).join(',')})`;
+        els.mname.textContent = col.name;
+      }
     } else if (endless) {
       els.ybar.style.width = `${e.best / 10}%`;
       els.ynum.textContent = Math.round(e.best);
       els.wbar.style.width = `${e.windowRet / 10}%`;
       els.wnum.textContent = Math.round(e.windowRet);
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
+      if (e.falls > shownFalls) {
+        shownFalls = e.falls;
+        if (!autopilot) toast('Back on your feet');
+      }
     } else {
       els.ybar.style.width = `${e.ret / 10}%`;
       els.ynum.textContent = Math.round(e.ret);
@@ -750,19 +1226,23 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         els.rnum.textContent = Math.round(goalValue * frac);
       }
       if (els.rmeter) els.rmeter.style.height = `${e.lastReward * 100}%`;
+      if (board) juice(e, e.ret, drawBoard(e.ret));
     }
   };
 
   return new Promise((resolve) => {
     let paused = false;
+    let ended = false; // time's up, the result is half a second away
     let finished = false;
     const unKey = input.onKey((code) => {
-      if (code === 'KeyC') r3.cycleCamera();
+      if (ended) return; // a late R would throw the score away
+      if (code === 'KeyC' && !isMaze) r3.cycleCamera(); // the maze is played first person, like the benchmark
       if (code === 'KeyV' && isMw) r3.setInset(r3.inset ? null : setupInsetDef());
       if (code === 'Escape' && runner && !finished) togglePause();
+      if (code === 'KeyR' && quickRestart && !paused && !finished) restart();
     });
     const setupInsetDef = () => ({ name: 'Side', pos: [1.05, 0.68, 0.38], target: [0, 0.68, 0.12], fov: 42 });
-    const onHide = () => { if (document.hidden && runner?.running && !paused && !finished) togglePause(); };
+    const onHide = () => { if (document.hidden && runner && !paused && !ended && !finished) togglePause(); }; // the countdown waits too
     document.addEventListener('visibilitychange', onHide);
     const cleanup = () => {
       cancelEpisode = null;
@@ -770,10 +1250,11 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pointerdown', onFirstTouch);
       removeEventListener('resize', placeInset);
+      removeEventListener('resize', fitSides);
       unTouch?.();
       r3.insetLayout = null;
       env.setPractice?.(false);
-      env.setAssist?.(false);
+      env.setLevel?.('hard');
       env.setEndless?.(false);
       if (env.suite === 'dmc') env.goal = null;
       input.setRemap(null);
@@ -784,11 +1265,25 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       cleanup();
       resolve(val);
     };
+    const resultOf = (e) => ({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs, trail });
+    const bankRun = () => {
+      if (!bank || !endless || autopilot || finished || !(env.best > (myBest ?? 0))) return;
+      bank(resultOf(env));
+      myBest = env.best;
+    };
     cancelEpisode = () => {
       if (finished) return;
+      bankRun();
       finished = true;
       stopRunner();
       cleanup();
+    };
+    const restart = () => {
+      bankRun();
+      stopRunner();
+      cleanup();
+      finished = true;
+      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, seed: fixedSeed, replay, practice, endless, level, board, player, myBest, bank }).then(resolve);
     };
     let focusBeforePause = null;
     const togglePause = () => {
@@ -801,8 +1296,8 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
           <button class="btn" id="resume">Resume</button>${canEnd ? '<button class="btn ghost" id="end">End</button>' : ''}${allowRestart ? '<button class="btn ghost" id="restart">Restart</button>' : ''}<button class="btn ghost" id="quit">Quit</button></div></div></div>`;
         overlay.querySelector('#resume').onclick = togglePause;
         overlay.querySelector('#end')?.addEventListener('click', () => { overlay.innerHTML = ''; paused = false; env.finish(); runner.finish(); });
-        overlay.querySelector('#restart')?.addEventListener('click', () => { stopRunner(); cleanup(); finished = true; playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, assist }).then(resolve); });
-        overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
+        overlay.querySelector('#restart')?.addEventListener('click', restart);
+        overlay.querySelector('#quit').onclick = () => { bankRun(); stopRunner(); done(null); };
         asDialog(overlay.querySelector('.modal'));
         overlay.querySelector('#resume').focus();
       } else {
@@ -816,11 +1311,12 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     stopRunner();
     const run = (runner = new EpisodeRunner({
       env, renderer: r3, input, speed, autopilot,
-      record: !autopilot && !practice,
+      record: !autopilot && !practice && !isMaze, // maze runs aren't kept for replay
       // past the end of the tape (the replay diverged): no input
       replay: replay && ((t) => (t < replay.actions.length / replay.n ? Array.from(replay.actions.subarray(t * replay.n, (t + 1) * replay.n)) : new Array(replay.n).fill(0))),
       onFrame: updateHud,
       onEnd: (e) => {
+        ended = true;
         const beat = endless && e.goal !== null && e.best > e.goal;
         if (beat) {
           sfx.solved();
@@ -828,15 +1324,21 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         }
         setTimeout(() => {
           stopRunner();
-          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, assist: !!e.assist, tape: run.tape, nInputs: env.nInputs });
+          if (trail) notePose();
+          done(resultOf(e));
         }, (isMw && e.success) || beat ? 1300 : 500);
       },
     }));
     runner.show();
-    // countdown
-    let n = 3;
+    // countdown: 3-2-1 with the goal the first time, just READY? when you go again
+    const game = board && (isMaze ? GAMES.find((g) => g.maze) : gameForTask(task.id));
+    const goal = game?.goal;
+    const quick = autopilot || lastPlayed === task.id;
+    lastPlayed = autopilot ? null : task.id;
+    let n = quick ? 1 : 3;
     const tick = () => {
       if (finished) return;
+      if (paused) return void setTimeout(tick, 150); // the pause menu is up: hold the countdown, don't draw over it
       if (n === 0) {
         sfx.go();
         overlay.innerHTML = '<div class="countdown"><span>GO!</span></div>';
@@ -844,10 +1346,10 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         runner.play();
         return;
       }
-      overlay.innerHTML = `<div class="countdown"><span>${n}</span></div>`;
+      overlay.innerHTML = `<div class="countdown"><span>${quick ? 'Ready?' : n}</span>${goal ? `<p>${esc(goal)}</p>` : ''}</div>`;
       sfx.tick();
       n--;
-      setTimeout(tick, 800);
+      setTimeout(tick, quick ? 650 : 800);
     };
     tick();
   });
@@ -908,7 +1410,7 @@ function showResult({ task, r, opponent, pb, buttons, verdict: forced, target, h
   else if (!r.autopilot && v.win === false) sfx.lose();
   setScreen(`<div class="modal"><div class="sheet">
     ${header}
-    <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${r.assist ? '<span class="badge assisted">Assisted controls</span>' : ''}</span>${pb && !r.autopilot ? '<span class="badge" style="background:var(--gold);color:#1b1300">New personal best</span>' : ''}</div>
+    <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${r.level && r.level !== 'hard' ? `<span class="badge assisted">${LEVEL_NAME[r.level]} controls</span>` : ''}</span>${pb && !r.autopilot ? '<span class="badge" style="background:var(--gold);color:#1b1300">New personal best</span>' : ''}</div>
     ${title}
     ${r.autopilot ? '' : `<div class="versus">
       <div class="side"><div class="who you">You</div><div class="big-number you">${yours}</div>${isMw ? `<div class="small muted">${r.steps} steps used</div>` : `<div class="small muted">${r.endless ? `best ${WINDOW.toLocaleString('en-US')} steps in a row` : 'out of 1000'}</div>`}</div>
@@ -938,19 +1440,27 @@ function dailyOpponent(task) {
   return { method, step, value: B.scoreAt(task.id, method, step), name: `${B.METHODS[method].name} @ ${B.fmtSteps(step)}`, expertSteps: B.expert(task.id)?.medianSteps };
 }
 
-function dailyTeaser() {
+/** The home screen's link to the daily challenge: today's task, and a dot until you've played it. */
+function dailyLink() {
   const d = DAILY.daily();
   const t = taskById(d.taskId);
-  const rec = S.getDaily(d.key);
-  const streak = S.dailyStreak(d.key, DAILY.prevKey);
-  const note = [rec ? `${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : 'same start for everyone', streak > 1 ? `${streak}-day streak` : ''].filter(Boolean).join(' · ');
-  return `<span class="eyebrow">DAILY CHALLENGE #${d.n}</span> <b>${esc(t?.name ?? '')}</b><span class="dl-note">${note}</span>`;
+  const played = !!S.getDaily(d.key);
+  return `<a href="#/daily" class="io-daily${played ? '' : ' new'}">Daily: ${esc(t?.name ?? 'challenge')}${played ? ' <span aria-label="played">✓</span>' : '<span class="sr-only"> (not played yet)</span>'}</a>`;
 }
 
 const untilTomorrow = () => {
   const m = Math.ceil(DAILY.msUntilTomorrow() / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 };
+
+/** Share a result with the site's link: the phone's share sheet, or copied for pasting (button `b` says so). */
+async function shareResult(b, text) {
+  const url = `${location.origin}${location.pathname}`;
+  if (navigator.share && isTouchOnly()) {
+    try { await navigator.share({ text, url }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+  }
+  b.textContent = (await copyText(`${text}${text.includes('\n') ? '\n' : ' '}${url}`)) ? 'Copied!' : 'Copy failed';
+}
 
 async function copyText(text) {
   try {
@@ -1047,187 +1557,6 @@ async function dailyPlay(d, task) {
 }
 
 // ---------------------------------------------------------------------------
-// Game show
-let show = null;
-
-function ladderHTML() {
-  const items = SHOW.LADDER.map((amt, i) => {
-    const cls = [i < show.round ? 'done' : '', i === show.round ? 'now' : '', i === SHOW.SAFE_AFTER ? 'safe' : ''].join(' ');
-    return `<li class="${cls}"><span>${i + 1}</span><span>${SHOW.money(amt)}</span></li>`;
-  });
-  items.push(`<li class="final ${show.round === 10 ? 'now' : ''}"><span>★</span><span>${SHOW.money(SHOW.FINAL_PRIZE)}</span></li>`);
-  return `<ol class="ladder" aria-label="Prize ladder">${items.join('')}</ol>`;
-}
-
-function safeAmount() {
-  return show.round > SHOW.SAFE_AFTER ? SHOW.LADDER[SHOW.SAFE_AFTER] : 0;
-}
-
-function showIntro() {
-  startAttract();
-  show = null;
-  const st = S.showStats();
-  setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
-    <div class="round-card">
-      <h2>Are you smarter than a robot?</h2>
-      <p>Ten rounds of the hardest thing in robot learning: making a body move. Walker, hopper, cheetah, acrobot and humanoid, every joint on your keys. Each round pits you against a real reinforcement-learning agent at a real checkpoint (algorithm plus training steps), and the robots get stronger as you climb.</p>
-      <div class="panel"><h3>Rules</h3><ul class="prose small">
-        <li>Score more than the robot. Scores are DeepMind Control returns, out of 1000.</li>
-        <li><b>No time limit:</b> your score is your best ${WINDOW.toLocaleString('en-US')} steps in a row (the length of the robot's episode). Beat the robot and the round ends; press <kbd>Esc</kbd> to end it yourself.</li>
-        <li><b>Raw</b> controls push the motors directly, like the robots. <b>Assisted</b> controls hold each joint where you leave it; where that alone would score, you face a stronger robot.</li>
-        <li>Clear round 5 and <b>${SHOW.money(SHOW.LADDER[SHOW.SAFE_AFTER])}</b> is banked. Lose a round and you leave with what's banked.</li>
-        <li>You can walk away with your winnings before any round.</li>
-        <li>Three lifelines, one use each: <b>Slow-Mo</b>, <b>Peek</b> (watch a trained robot play the round first) and <b>Second Chance</b>.</li>
-        <li>Clear all ten and pick your final against the strongest robots on the board, for ${SHOW.money(SHOW.FINAL_PRIZE)}.</li>
-      </ul></div>
-      ${ctrlModeHTML(S.getSetting('assist', false))}
-      ${isTouchOnly() ? '<p class="notice">You will need a keyboard or a gamepad to play.</p>' : ''}
-      <div class="row"><button class="btn big" id="start">Start the show</button><span class="muted small">Played ${st.played} · won ${st.wins} · best ${SHOW.money(st.bestWinnings)}</span></div>
-    </div>
-    <div>${(show = SHOW.newShow(), ladderHTML())}</div>
-  </div></section>`);
-  show = null;
-  wireCtrlMode();
-  $app.querySelector('#start').addEventListener('click', () => { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; roundIntro(); });
-}
-
-function roundIntro() {
-  startAttract();
-  const isFinal = show.round === 10;
-  if (isFinal && !show.finalChoice) return finalChooser();
-  const task = taskById((isFinal ? show.finalChoice : SHOW.ROUNDS[show.round]).task);
-  const assistOn = !!show.assist && assistable(task);
-  const round = SHOW.asPlayed(isFinal ? show.finalChoice : SHOW.ROUNDS[show.round], assistOn);
-  const tgt = SHOW.target(round, task.suite, POLICIES);
-  const prize = isFinal ? SHOW.FINAL_PRIZE : SHOW.LADDER[show.round];
-  const slowArmed = show.slowArmed;
-  const oppLine = task.suite === 'dmc'
-    ? `<b>${B.METHODS[round.method].name}</b> trained for <b>${B.fmtSteps(round.step)}</b> steps scored <span class="big-number bot" style="font-size:1.6rem">${Math.round(tgt.value)}</span>`
-    : `<b>${B.METHODS[round.method].name}</b> trained for <b>${B.fmtSteps(round.step)}</b> steps solves this <span class="bot" style="font-family:var(--display)">${Math.round(tgt.rate * 100)}%</span> of the time`;
-  const winLine = (task.suite === 'dmc' ? `Beat <b>${Math.round(tgt.value)}</b> over any ${WINDOW.toLocaleString('en-US')} steps in a row. No time limit.` : 'Solve it within 500 steps.')
-    + (round.interpolated ? ' <span class="muted">(Score interpolated between the published 0 and 100K checkpoints.)</span>' : '');
-  const ll = (k) => {
-    const L = SHOW.LIFELINES[k];
-    const peekOk = task.suite === 'metaworld' || (bestCkpt(task.id)?.eval_return ?? 0) > tgt.value;
-    const usable = show.lifelines[k] && !(k === 'peek' && !peekOk) && k !== 'retry';
-    return `<button class="lifeline ${k === 'slowmo' && slowArmed ? 'armed' : ''}" data-ll="${k}" ${usable ? '' : 'disabled'}><b>${L.name}</b><span>${show.lifelines[k] ? L.blurb : 'Used'}</span></button>`;
-  };
-  setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
-    <div class="round-card">
-      <div class="eyebrow">${isFinal ? 'THE FINAL BENCHMARK' : `ROUND ${show.round + 1} OF 10 · ${SHOW.GRADES[round.grade]} GRADE`} · FOR ${SHOW.money(prize)}</div>
-      <h2>${esc(task.name)}</h2>
-      <div class="row"><span class="badge ${task.suite}">${suiteName(task.suite)}</span>${pips(task.difficulty)}</div>
-      <p class="muted" style="margin:0">${esc(task.blurb)}${round.hook ? ` <i>${esc(round.hook)}</i>` : ''}</p>
-      ${tipHTML(task.id)}
-      <div class="opponent"><div class="face" aria-hidden="true"></div><div><div class="small muted">YOUR OPPONENT</div><div>${oppLine}</div><div class="small" style="margin-top:4px">To win: ${winLine}</div></div></div>
-      <p class="small" style="margin:0">Controls: <b>${assistOn ? 'Assisted' : 'Raw'}</b>${show.assist && !assistOn ? ' <span class="muted">(this body has no assisted mode)</span>' : ''}${assistOn && (isFinal ? show.finalChoice : SHOW.ROUNDS[show.round]).assist ? ' <span class="muted">(a stronger robot than in Raw: holding a pose alone would score here)</span>' : ''}</p>
-      ${controlsPanel(task)}
-      <div><div class="small muted" style="margin-bottom:6px">LIFELINES</div><div class="lifelines">${ll('slowmo')}${ll('peek')}${ll('retry')}</div></div>
-      <div class="row">
-        <button class="btn big" id="go">I'm ready</button>
-        ${show.round > 0 ? `<button class="btn ghost" id="walk">Walk away with ${SHOW.money(show.winnings)}</button>` : ''}
-      </div>
-    </div>
-    <div>${ladderHTML()}<p class="small muted" style="margin-top:10px">Banked: <b>${SHOW.money(safeAmount())}</b></p></div>
-  </div></section>`);
-
-  $app.querySelector('[data-ll="slowmo"]')?.addEventListener('click', () => { show.slowArmed = !show.slowArmed; roundIntro(); });
-  $app.querySelector('[data-ll="peek"]')?.addEventListener('click', async () => {
-    show.lifelines.peek = false;
-    if (task.suite === 'dmc') {
-      const ck = bestCkpt(task.id); // a robot that can actually do it, so there's something to learn from
-      const env = await getEnv(task.id);
-      env.policy = await loadPolicy(task.id, ck.step);
-    }
-    await playEpisode({ task, speed: defaultSpeed(task), autopilot: true, title: `${task.name} · Peek` });
-    roundIntro();
-  });
-  $app.querySelector('#walk')?.addEventListener('click', () => endShow({ walked: true }));
-  $app.querySelector('#go').addEventListener('click', () => playRound(round, task, tgt, assistOn));
-}
-
-async function playRound(round, task, tgt, assist = false) {
-  let speed = defaultSpeed(task);
-  if (show.slowArmed) {
-    speed /= 2;
-    show.lifelines.slowmo = false;
-    show.slowArmed = false;
-  }
-  const opponent = { method: round.method, step: round.step, value: task.suite === 'dmc' ? tgt.value : tgt.rate };
-  const r = await playEpisode({ task, speed, opponent, title: task.name, target: task.suite === 'dmc' ? tgt.value : null, endless: true, assist });
-  if (!r) return roundIntro();
-  S.recordResult(resultKey(task, assist), r);
-  const win = task.suite === 'dmc' ? r.score > tgt.value : r.success;
-  const isFinal = show.round === 10;
-  show.history.push({ task: task.id, win, score: r.score, success: r.success });
-  if (win) {
-    const prize = isFinal ? SHOW.FINAL_PRIZE : SHOW.LADDER[show.round];
-    show.winnings = prize;
-    show.round++;
-    showResult({
-      task, r, opponent, verdict: { win: true, goal: tgt.value }, target: tgt.value,
-      header: `<div class="eyebrow">${isFinal ? 'FINAL' : `ROUND ${show.round}`} CLEARED · YOU NOW HAVE ${SHOW.money(show.winnings)}</div>`,
-      buttons: [{ label: isFinal ? 'Claim your million' : show.round === 10 ? 'On to the final' : 'Next round', primary: true, on: () => (isFinal ? endShow({ champion: true }) : roundIntro()) }],
-    });
-  } else {
-    const canRetry = show.lifelines.retry;
-    showResult({
-      task, r, opponent, verdict: { win: false, goal: tgt.value }, target: tgt.value,
-      header: `<div class="eyebrow">${canRetry ? 'YOU STILL HAVE YOUR SECOND CHANCE' : 'NO LIFELINES LEFT FOR THIS'}</div>`,
-      buttons: canRetry
-        ? [
-            { label: 'Use Second Chance', primary: true, on: () => { show.lifelines.retry = false; playRound(round, task, tgt, assist); } },
-            { label: `Leave with ${SHOW.money(safeAmount())}`, on: () => endShow({ lost: true }) },
-          ]
-        : [{ label: 'Continue', primary: true, on: () => endShow({ lost: true }) }],
-    });
-  }
-}
-
-function finalChooser() {
-  startAttract();
-  const cards = SHOW.FINALS.map((raw, i) => {
-    const t = taskById(raw.task);
-    const f = SHOW.asPlayed(raw, !!show.assist && assistable(t));
-    const tgt = SHOW.target(f, t.suite, POLICIES);
-    const stat = t.suite === 'dmc' ? `beat <b class="bot">${Math.round(tgt.value)}</b>` : `robot success <b class="bot">${Math.round(tgt.rate * 100)}%</b>`;
-    return `<button class="card" data-final="${i}"><div class="meta"><span class="badge ${t.suite}">${t.suite === 'dmc' ? 'DMC' : 'Meta-World'}</span>${pips(t.difficulty)}</div>
-      <h3>${esc(t.name)}</h3><div class="blurb">${esc(f.hook)}</div><div class="meta"><span>${B.METHODS[f.method].name} @ ${B.fmtSteps(f.step)}</span><span>${stat}</span></div></button>`;
-  }).join('');
-  setScreen(`${topbar('show')}<section class="screen"><div class="wrap show-layout">
-    <div class="round-card">
-      <div class="eyebrow">YOU CLEARED ALL TEN ROUNDS</div>
-      <h2>Choose your final benchmark</h2>
-      <p>Win and you take home <b>${SHOW.money(SHOW.FINAL_PRIZE)}</b>. Lose and you leave with <b>${SHOW.money(safeAmount())}</b>. Or walk away now with <b>${SHOW.money(show.winnings)}</b>.</p>
-      <div class="finals">${cards}</div>
-      <div class="row"><button class="btn ghost" id="walk">Walk away with ${SHOW.money(show.winnings)}</button></div>
-    </div>
-    <div>${ladderHTML()}</div>
-  </div></section>`);
-  $app.querySelectorAll('[data-final]').forEach((b) => b.addEventListener('click', () => { show.finalChoice = { ...SHOW.FINALS[+b.dataset.final], grade: 4 }; roundIntro(); }));
-  $app.querySelector('#walk').addEventListener('click', () => endShow({ walked: true }));
-}
-
-function endShow({ walked = false, lost = false, champion = false }) {
-  const take = champion ? SHOW.FINAL_PRIZE : walked ? show.winnings : safeAmount();
-  S.recordShow(take, champion);
-  const wins = show.history.filter((h) => h.win).length;
-  let body;
-  if (champion) {
-    body = `<div class="certificate"><div class="eyebrow">OFFICIALLY CERTIFIED</div><h1 class="title-main" style="font-size:clamp(2rem,6vw,3.6rem)">You ARE smarter than a robot.</h1>
-      <p>${wins} benchmarks cleared against real RL checkpoints. You take home <b>${SHOW.money(take)}</b> (in imaginary compute credits).</p></div>`;
-  } else if (walked) {
-    body = `<h2>You walked away with <span style="color:var(--gold)">${SHOW.money(take)}</span></h2><p class="muted">${wins} rounds cleared. Smart move, or were you scared of the robots?</p>`;
-  } else {
-    body = `<h2 class="verdict lose">Game over</h2><p style="font-size:1.25rem">Say it with me: <b>"I am not smarter than a robot."</b></p><p class="muted">${wins} rounds cleared. You leave with <b>${SHOW.money(take)}</b>.</p>`;
-  }
-  setScreen(`${topbar('show')}<section class="screen"><div class="wrap" style="max-width:760px">${body}
-    <div class="row" style="margin-top:20px"><button class="btn big" id="again">Play again</button><a class="btn ghost" href="#/arcade">Practice in the arcade</a></div></div></section>`);
-  show = null;
-  $app.querySelector('#again').addEventListener('click', () => { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; roundIntro(); });
-}
-
-// ---------------------------------------------------------------------------
 // About
 function aboutScreen() {
   startAttract();
@@ -1244,15 +1573,15 @@ function aboutScreen() {
     <ul>
       ${B.METHOD_IDS.map((m) => `<li><b>${B.METHODS[m].name}</b> (${B.METHODS[m].year}): ${esc(B.METHODS[m].blurb)}</li>`).join('')}
       <li><b>Scripted expert</b> (Meta-World): the hand-written policies that ship with Meta-World. They run live in your browser when you press "Watch the robot".</li>
-      <li><b>SAC robots trained for this site:</b> for ${Object.keys(POLICIES).length} DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port, and some show rounds use them as opponents because their early checkpoints are real (the published curves jump straight from 0 to 100K steps).</li>
+      <li><b>SAC robots trained for this site:</b> for ${Object.keys(POLICIES).length} DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port, and they are on the Park and Reach leaderboards because their early checkpoints are real (the published curves jump straight from 0 to 100K steps).</li>
       <li><b>Random policy</b> and <b>do nothing</b> baselines, measured with this exact port.</li>
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
-    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. For Meta-World, slowing the clock down doesn't change the benchmark: it counts control steps, not seconds.</p>
-    <p>Every show round was checked for being humanly possible by driving the robots through keyboard-style inputs (each key off, held, or held with Shift) with a 150 ms reaction delay. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
+    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Meta-World and Reach run at half speed) doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Maze, Park and Reach are the benchmarks as they are. Chase, Claw, Soccer, Freeze and Judge are arcade games built from the same robots and physics: "How the robots compare", on each result, says what we changed and how we got the robots' scores. The titles your total earns are real models, at the sizes their makers published. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
-    <p>MuJoCo and dm_control (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
+    <p>MuJoCo, dm_control and LabMaze (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · Memory Maze (MIT, J. Pasukonis) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
   </div></section>`);
 }
 
@@ -1260,8 +1589,6 @@ if (import.meta.env?.DEV) {
   window.__app = {
     get runner() { return runner; },
     get renderer() { return renderer; },
-    /** jump straight to a show round (10 = final) */
-    round(i) { show = { ...SHOW.newShow(), assist: S.getSetting('assist', false) }; show.round = i; if (i === 10) finalChooser(); else roundIntro(); },
   };
 }
 // The policy index is tiny; wait for it so pages know which robots exist.

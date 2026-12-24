@@ -1,4 +1,4 @@
-// Per-browser progress (best scores, show stats, settings). Everything is
+// Per-browser progress (best scores, replays, settings). Everything is
 // wrapped so private windows / blocked storage just behave like a fresh visit.
 
 const KEY = 'smarter-than-a-robot:v1';
@@ -12,12 +12,14 @@ function load() {
     cache = {};
   }
   cache.bests ??= {};
-  cache.show ??= { played: 0, bestWinnings: 0, wins: 0 };
   cache.settings ??= {};
   cache.daily ??= {};
   cache.runs ??= {};
   return cache;
 }
+
+// Another tab saved something: read it again, or this tab's next save would undo it.
+globalThis.addEventListener?.('storage', (e) => { if (e.key === KEY || e.key === null) cache = null; });
 
 function save() {
   try {
@@ -49,7 +51,7 @@ function b64ToF32(b64) {
 // 1 MB of storage. No-time-limit runs can go on far longer than an episode.
 const MAX_TAPE = 200000;
 
-/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep, endless, assist}. */
+/** Your best run's inputs, for replaying: {seed, speed, n, actions, score, success, successStep, endless, level}. */
 export function getRun(taskId) {
   const r = load().runs[taskId];
   if (!r) return null;
@@ -64,30 +66,21 @@ export const getBest = (taskId) => load().bests[taskId] ?? null;
 
 /** Record a result; returns true if it is a new personal best. */
 export function recordResult(taskId, run) {
-  const { tape, nInputs, ...r } = run;
+  const { tape, nInputs, trail, ...r } = run; // trail: a maze run's path, only drawn on its result
   const s = load();
   const prev = s.bests[taskId];
   let better;
-  if (r.suite === 'dmc') better = !prev || r.score > prev.score;
+  if (r.suite !== 'metaworld') better = !prev || r.score > prev.score;
   else better = r.success && (!prev?.success || r.successStep < prev.successStep);
   if (!prev && !better) s.bests[taskId] = { ...r, attempts: 1, date: Date.now() };
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
   else s.bests[taskId].attempts = (prev.attempts ?? 0) + 1;
   if ((better || (!prev && !s.runs[taskId])) && tape?.length && nInputs) {
-    if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, assist: !!r.assist };
+    if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, level: r.level ?? 'hard' };
     else if (better) delete s.runs[taskId]; // too long to keep; don't leave an older, worse run as "your best"
   }
   save();
   return better;
-}
-
-export const showStats = () => load().show;
-export function recordShow(winnings, won) {
-  const s = load();
-  s.show.played++;
-  if (won) s.show.wins++;
-  s.show.bestWinnings = Math.max(s.show.bestWinnings, winnings);
-  save();
 }
 
 export const getSetting = (k, d) => load().settings[k] ?? d;
@@ -105,7 +98,7 @@ export function recordDaily(key, r) {
   const prev = s.daily[key];
   const keep = { suite: r.suite, score: r.score, success: r.success, successStep: r.successStep };
   let better;
-  if (r.suite === 'dmc') better = !prev || r.score > prev.best.score;
+  if (r.suite !== 'metaworld') better = !prev || r.score > prev.best.score;
   else better = !prev || (r.success && (!prev.best.success || r.successStep < prev.best.successStep));
   s.daily[key] = { tries: (prev?.tries ?? 0) + 1, best: better ? keep : prev.best };
   save();

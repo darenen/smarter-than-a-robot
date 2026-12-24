@@ -1,0 +1,25 @@
+/* Soccer: the call after each shot, and the touch buttons */
+.soccer-say { position: absolute; left: 50%; top: 64%; transform: translate(-50%, -50%); width: max-content; max-width: 94vw; padding: 10px 14px; background: #000; font: 28px/1.3 var(--display); text-transform: uppercase; text-align: center; animation: pop 0.45s steps(3); }
+.soccer-say b { display: block; font-size: 20px; color: var(--human); }
+.soccer-say.good { color: var(--good); }
+.soccer-say.bad { color: var(--bad); }
+.soccer-flash { position: absolute; inset: 0; background: #fff; animation: soccer-flash 0.25s steps(3) forwards; }
+@keyframes soccer-flash { from { opacity: 0.5; } to { opacity: 0; } }
+/* Shoot is held, not switched on and off: yellow, and white only while pressed */
+.play-soccer ~ .hud .tbtn.toggle, .play-soccer ~ .hud .tbtn.toggle.on { width: 104px; height: 104px; background: var(--gold); border-color: var(--gold); color: #000; font-size: 1.4rem; }
+.play-soccer ~ .hud .tbtn.toggle:active { background: #fff; border-color: #fff; }
+/* tablets and small phones on their side: squeeze the top row, or the score runs off it */
+@media (max-width: 760px) {
+  .play-soccer ~ .hud .hud-time { min-width: 90px; }
+  .play-soccer ~ .hud .hud-score { min-width: 160px; }
+}
+/* phones held upright: between the goal and the board */
+@media (max-width: 560px) {
+  .soccer-say { top: 52%; font-size: 20px; }
+  .soccer-say b { font-size: 14px; }
+}
+/* phones on their side: only the rows around yours, or Shoot covers them */
+@media (max-height: 500px) {
+  .play-soccer ~ .hud .hud-board > .small, .play-soccer ~ .hud .brow.gap,
+  .play-soccer ~ .hud .brow:not(.you):not(:has(+ .brow.you)):not(.brow.you + .brow) { display: none; }
+}

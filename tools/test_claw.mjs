@@ -1,5 +1,6 @@
 // Quick checks for Claw: the rules, the points and the words on the menu.
 //   node tools/test_claw.mjs
+import fs from 'node:fs';
 import info from '../src/play/claw.info.js';
 import { ClawGame, FULL_STEPS, TRIES, TRY_STEPS, makeTries, points, robotTry } from '../src/play/claw.logic.js';
 import { makeEnv, person, playRun, PEOPLE } from './sim_claw.mjs';
@@ -30,7 +31,7 @@ function play(g, { off = [0, 0], hoopOff = [0, 0], until = [] } = {}) {
 // --- points and starts
 check('points: full at first, then falling, never under 10', points(1) === 100 && points(FULL_STEPS) === 100 && points(FULL_STEPS + 80) === 80 && points(TRY_STEPS) === 10);
 const a = makeTries(env, 7), b = makeTries(env, 7);
-check('same seed, same five starts', a.length === TRIES && JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(a) !== JSON.stringify(makeTries(env, 8)));
+check('same seed, same starts', a.length === TRIES && JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(a) !== JSON.stringify(makeTries(env, 8)));
 const { rand_low: lo, rand_high: hi } = env.cfg;
 check('starts are the benchmark\'s', a.every((v) => env.task.valid(v) && v.every((x, i) => x >= lo[i] && x <= hi[i])));
 
@@ -100,6 +101,7 @@ check('starts are the benchmark\'s', a.every((v) => env.task.valid(v) && v.every
 const board = info.board();
 check('board: best first, no two the same, ends in the random robot', board.length >= 6 && board.every((r, i) => i === 0 || r.value < board[i - 1].value) && board.at(-1).name === 'Random robot', JSON.stringify(board));
 check('board: within what the game can give', board.every((r) => r.value >= 0 && r.value <= 100 * TRIES));
+check('board: counted out of as many balls as you get', new RegExp(`BALLS = ${TRIES};`).test(fs.readFileSync(new URL('../src/play/claw.info.js', import.meta.url), 'utf8')));
 check('texts fit', info.goal.length <= 40 && info.note.length >= 21 && info.note.length <= 90, `${info.goal.length} ${info.note.length}`);
 
 console.log(fail ? `\n${fail} check(s) failed` : '\nall claw checks passed');

@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tools/test_game.mjs && node tools/test_dmc.mjs && node tools/test_mw.mjs && node tools/test_obs.mjs"
+    "test": "node tools/test_game.mjs && node tools/test_rating.mjs && node tools/test_dmc.mjs && node tools/test_mw.mjs && node tools/test_obs.mjs && node tools/test_chase.mjs && node tools/test_claw.mjs && node tools/test_soccer.mjs && node tools/test_freeze.mjs && node tools/test_judge.mjs"
   },
   "type": "module",
   "dependencies": {

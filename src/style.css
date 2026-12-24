@@ -428,10 +428,11 @@ kbd.unbound { opacity: 0.5; }
 /* Memory Maze: the ball to find next */
 .hud-score .maze-find .maze-ball { display: inline-flex; align-items: center; gap: 8px; font: 12px/1.4 var(--display); text-transform: uppercase; }
 .maze-ball i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
-.toast { position: fixed; left: 50%; top: 92px; width: max-content; max-width: 92vw; transform: translateX(-50%); padding: 10px 14px; background: #000; color: var(--gold); font: 14px/1.5 var(--display); text-transform: uppercase; text-align: center; pointer-events: none; }
+.toast { position: fixed; left: 50%; top: var(--under-hud, 92px); width: max-content; max-width: 92vw; transform: translateX(-50%); padding: 10px 14px; background: #000; color: var(--gold); font: 14px/1.5 var(--display); text-transform: uppercase; text-align: center; pointer-events: none; }
 /* phones: just the robot above you, you, the one below and your best so far, under the view (it would cover the maze) */
 @media (max-width: 560px) {
   .hud-board { top: auto !important; bottom: 128px; left: 50%; right: auto; transform: translateX(-50%); width: min(260px, 70vw); font-size: 0.9rem; padding: 6px 8px; }
+  .hud:has(.stick) .hud-board { bottom: 176px; } /* above the stick */
   .hud-board > .small, .hud-board .brow.gap { display: none; }
   .hud-board .brow:not(.you):not(.mine):not(:has(+ .brow.you)):not(.brow.you + .brow) { display: none; }
 }

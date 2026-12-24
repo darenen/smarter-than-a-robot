@@ -91,7 +91,12 @@ export async function playCustom(info, d) {
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
       : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}${row.mine ? ' mine' : ''}"><span>${esc(row.name)}</span><b>${fmt(row.value)}</b></div>`)).join('');
   };
-  const placeBoard = () => { els.board.style.top = `${($('.hud-top')?.getBoundingClientRect().bottom ?? 110) + 10}px`; };
+  // the board and the call-outs go under the HUD's boxes, which wrap on phones
+  const placeBoard = () => {
+    const under = ($('.hud-top')?.getBoundingClientRect().bottom ?? 110) + 10;
+    els.board.style.top = `${under}px`;
+    overlay.style.setProperty('--under-hud', `${Math.max(92, under)}px`);
+  };
 
   const ctx = {
     seed, rng: new Rng(seed), r3, sfx, toast,

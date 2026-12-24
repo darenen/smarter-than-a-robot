@@ -11,7 +11,7 @@
 import { Rng } from '../core/rng.js';
 
 export const TASK = 'basketball-v3';
-export const TRIES = 5;
+export const TRIES = 8;
 export const STEPS_PER_S = 80; // real time: a control step is 12.5 ms
 export const FULL = 100;
 export const FULL_STEPS = 2.75 * STEPS_PER_S;
@@ -47,7 +47,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const points = (t) => Math.max(LEAST, Math.round(FULL - (PER_S * Math.max(0, t - FULL_STEPS)) / STEPS_PER_S));
 
 /**
- * The run's five starts, drawn the way the benchmark draws them, the longest
+ * The run's starts, drawn the way the benchmark draws them, the longest
  * carry last. About one in 25 is drawn again: the hoop hangs over the ball
  * there, so a claw that comes straight down can't reach it.
  */

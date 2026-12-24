@@ -179,7 +179,7 @@ export default async function start(ctx) {
     const pop = add('pts', `+${got}${word && `<small>${word}</small>`}`);
     const [x, y] = toPx(now.round.track.at(-1));
     pop.style.left = `${Math.max(70, Math.min(view.W - 70, x))}px`;
-    pop.style.top = `${y - 52 > view.top ? y - 52 : y + 52}px`;
+    pop.style.top = `${y - 84 > view.top ? y - 52 : y + 52}px`; // over the dot, or under it by the HUD
     if (got >= 95) sfx.solved();
     else if (got) sfx.points(Math.round(got / 8));
     else sfx.drop();
@@ -203,6 +203,9 @@ export default async function start(ctx) {
     keys = true;
     aimT = 0;
   });
+  next = await prepare(0);
+  if (!el.isConnected) { next.env.p.dispose(); return { frame() {} }; } // left or restarted while it loaded: the picture is somebody else's now
+
   const up = (e) => held.delete(e.code);
   const letGo = () => held.clear();
   addEventListener('keyup', up);
@@ -214,8 +217,7 @@ export default async function start(ctx) {
   halt.hidden = !ctx.touch;
   halt.onclick = () => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape' })); };
 
-  next = await prepare(0);
-  if (dead) return { frame() {} };
+  ctx.time(1); // before the shell measures the HUD
   show();
   const raf = requestAnimationFrame(resized); // again once the shell has filled in the HUD
 

@@ -16,6 +16,7 @@ export default async function start(ctx) {
     fetch(`${import.meta.env?.BASE_URL ?? './'}models/dmc/point_mass.xml`).then((r) => { if (!r.ok) throw new Error(`point_mass.xml: ${r.status}`); return r.text(); }),
     ctx.loadPolicy('point_mass-easy', 200000),
   ]);
+  if (!ctx.el.isConnected) return { frame() {} }; // left or restarted while it loaded: the picture is somebody else's now
   const p = Physics.fromXml(mj, chaseXml(xml));
   const game = new ChaseGame(p, hunter, ctx.rng);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -229,10 +230,10 @@ export default async function start(ctx) {
       }
       if (game.over) return;
       if (hold) { hold = Math.max(0, hold - dt); return; }
-      // a stick pushed all the way to a corner is both keys at once
+      // a stick (on the screen or a gamepad's) pushed all the way to a corner is both keys at once
       let [x, y] = ctx.action();
       const m = Math.max(Math.abs(x), Math.abs(y)), len = Math.hypot(x, y);
-      if (ctx.touch && m > 0) { x *= len / m; y *= len / m; }
+      if (m > 0) { x *= len / m; y *= len / m; }
       left += dt;
       while (left >= game.dt && !hold && !game.over) {
         left -= game.dt;

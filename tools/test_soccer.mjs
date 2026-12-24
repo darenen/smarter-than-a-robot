@@ -55,6 +55,16 @@ for (let i = 0; i < 16; i++) {
 off.sort((a, b) => a - b);
 check('the ball follows the arrow', off[8] < 2 && off[13] < 6, off.map((x) => x.toFixed(1)).join(' '));
 
+{
+  const s = new L.Shootout(env, new Rng(2));
+  while (!s.ready) s.step(0, false);
+  for (let k = 0; k < 30; k++) s.step(0, true);
+  const wound = s.charge;
+  s.relax();
+  s.step(0, false);
+  check('a wind-up taken back (let go while paused) is not a shot', wound > 0.4 && s.phase === 'aim' && s.charge === 0, `${wound} ${s.phase} ${s.charge}`);
+}
+
 const nothing = run(env, PLAYERS.nothing, 1);
 check('doing nothing scores 0', nothing.score === 0 && nothing.shots.length === L.SHOTS && nothing.shots.every((s) => s.result === 'late'));
 const again = [0, 1].map(() => JSON.stringify(run(env, PLAYERS.practised, 1004)));

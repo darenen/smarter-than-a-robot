@@ -1,6 +1,6 @@
 // Claw, measured: scripted people and robots through the game's own rules
 // (src/play/claw.logic.js). The two measured robots in src/play/claw.info.js are
-// from `--runs 100 robots`.
+// from `--runs 50 robots`.
 //   node tools/sim_claw.mjs [--runs 60] [--set ring=0.02] [people | skilled] [robots]
 import loadMujoco from '@mujoco/mujoco';
 import fs from 'node:fs';

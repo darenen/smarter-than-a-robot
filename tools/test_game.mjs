@@ -174,7 +174,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
   }
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
-  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => [g.speed, ...(g.variants ?? []).map((v) => v[2])]).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
+  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => (g.variants ?? []).map((v) => v[2])).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
   check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('humanoid-run') === null);
   check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
   {

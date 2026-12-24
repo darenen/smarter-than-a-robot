@@ -214,8 +214,6 @@ input[type='range'] { accent-color: var(--robot); }
 .hud-title .name { font: 14px/1.4 var(--display); text-transform: uppercase; }
 .hud-time { min-width: 220px; flex: 0 1 360px; }
 .hud-time[hidden] { display: none; }
-.hud-hi { display: grid; justify-items: center; gap: 4px; line-height: 1; text-transform: uppercase; }
-.hud-hi b { font: 20px/1.1 var(--display); }
 /* bars are rows of blocks */
 .bar { height: 12px; background: rgba(255, 255, 255, 0.16); overflow: hidden; position: relative; }
 .bar > i { --c: var(--text); position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 8px); }
@@ -335,7 +333,7 @@ input[type='range'] { accent-color: var(--robot); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* nothing blinks */
-  .banner, .io-start, .hs-row.you, .io-new { animation: none !important; }
+  .banner, .io-start, .hs-row.you { animation: none !important; }
   .loading .spinner { animation-duration: 2.4s; }
   .stick .knob { transition: none; }
 }
@@ -385,11 +383,8 @@ kbd.unbound { opacity: 0.5; }
 .io-game:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .io-level { display: grid; justify-items: center; gap: 6px; }
 .io-level .field { margin: 0; justify-items: center; }
-.io-level .ctrl-label { display: none; }
 .io-level p { margin: 0; max-width: 46ch; line-height: 1.15; }
 .io-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: var(--muted); }
-.io-keys details { text-align: left; width: 100%; }
-.io-keys summary { cursor: pointer; text-align: center; }
 .io-go { display: grid; gap: 12px; justify-items: center; }
 .io-go .btn { min-width: 240px; }
 .io-start { animation: prompt 1.4s steps(1) infinite; }
@@ -456,12 +451,6 @@ kbd.unbound { opacity: 0.5; }
 .io-line { margin: 0 0 14px; }
 .io-trail { margin: 12px 0 0; }
 .trail-a { color: #9fdcff; }
-.runs-wrap { margin: 4px auto 16px; width: min(280px, 100%); }
-.runs { width: 100%; height: auto; display: block; }
-.runs rect { fill: #8a4a1c; }
-.runs rect.now { fill: var(--human); }
-.runs .next { stroke: var(--robot); stroke-width: 2; stroke-dasharray: 4 4; }
-.runs-wrap figcaption { margin-top: 4px; }
 .io-extra { display: flex; justify-content: center; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
 .linkish { background: none; border: 0; padding: 0; color: var(--robot); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .linkish:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }

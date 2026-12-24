@@ -176,5 +176,24 @@ for (const [key, vec] of Object.entries(vectors)) {
   p.dispose();
 }
 
+// Get up on Easy: pumping the legs gets the walker up, holding a key doesn't
+{
+  const task = DMC_TASKS.find((t) => t.id === 'walker-stand');
+  const p = Physics.fromXml(mj, fs.readFileSync(new URL('../public/models/dmc/walker.xml', import.meta.url), 'utf8'));
+  const env = new DmcEnv(p, task);
+  env.setLevel('easy');
+  env.setEndless(true, 600);
+  const ups = (keys) => [31, 62, 93, 124, 155, 186].filter((seed) => {
+    env.reset(seed);
+    while (!env.done) env.step(keys(env.t * env.controlDt));
+    return p.xpos('torso')[2] > 1.1;
+  }).length;
+  const none = ups(() => [0, 0]), held = ups(() => [1, 0]), pump = ups((t) => (Math.floor(t / 0.5) % 2 ? [-1, 0] : [0, -1]));
+  const ok = pump >= 4 && pump > held + 1 && pump > none + 1;
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} Get up on easy: pumping beats holding a key or nothing (stood up in ${pump} of 6 pumping, ${held} holding, ${none} doing nothing)`);
+  p.dispose();
+}
+
 console.log(failures ? `${failures} FAILURES` : 'all DMC reward checks passed');
 process.exit(failures ? 1 : 0);

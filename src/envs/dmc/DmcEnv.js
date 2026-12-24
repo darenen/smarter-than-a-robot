@@ -20,6 +20,9 @@ const PD = { kp: 6, kd: 0.25 };
 // length of a normal episode, so it compares with the robots' returns.
 export const WINDOW = 1000;
 
+/** How long a new key press helps a body on the floor (task.easy.steady.lift), in seconds. */
+const SHOVE = 0.25;
+
 /** One DeepMind Control Suite episode: 1000 control steps, return in [0, 1000]. */
 export class DmcEnv {
   constructor(physics, task) {
@@ -98,6 +101,8 @@ export class DmcEnv {
     if (!this.respawns) task.init(p, this.rng);
     p.forward();
     this.down = 0; // seconds spent fallen
+    this._held = []; // last inputs, to spot a new key press
+    this._shove = 0;
     this.falls = 0;
     this.t = 0;
     this.ret = 0;
@@ -182,9 +187,13 @@ export class DmcEnv {
     const { qpos, qvel, ctrl } = p.data;
     const bal = this._bal;
     const steady = easy?.steady;
+    if (u.some((x, i) => x && Math.sign(x) !== Math.sign(this._held[i] ?? 0))) this._shove = SHOVE;
+    this._held = Array.from(u);
+    const pushing = this._shove > 0;
+    this._shove -= this.controlDt;
     for (let k = 0; k < task.nSubSteps; k++) {
       const lean = bal ? bal.state() : null;
-      if (steady) this._steady(steady);
+      if (steady) this._steady(steady, pushing);
       for (let i = 0; i < js.length; i++) {
         const j = js[i];
         let tgt = this.targets[i];
@@ -201,16 +210,19 @@ export class DmcEnv {
   /**
    * Easy's training wheels (task.easy.steady = {kp, kd}): a torque on the
    * torso toward upright. Like the balance it fades out past ~37 degrees of
-   * tilt, so a big stumble still falls and a body on the ground stays there.
+   * tilt, so a big stumble still falls and a body on the ground stays there...
+   * unless there's a `lift`: past that tilt, each new key press gives the torso
+   * a shove upward that lasts SHOVE seconds, so pumping the legs gets you up and
+   * holding a key doesn't (Get up).
    */
-  _steady({ kp, kd }) {
+  _steady({ kp, kd, lift = 0 }, pushing) {
     const { p } = this;
     const d = p.data;
     this._st ??= { pa: p.qposAdr('rooty'), pv: p.dofAdr('rooty'), i: 6 * p.id('body', 'torso') + 4 };
     const { pa, pv, i } = this._st;
     const pitch = Math.atan2(Math.sin(d.qpos[pa]), Math.cos(d.qpos[pa]));
     const w = Math.max(0, Math.min(1, (Math.cos(pitch) - 0.5) / 0.3));
-    d.xfrc_applied[i] = -w * (kp * pitch + kd * d.qvel[pv]);
+    d.xfrc_applied[i] = -w * (kp * pitch + kd * d.qvel[pv]) - (pushing && w < 1 ? (1 - w) * lift * Math.sign(pitch) : 0);
   }
 
   /**

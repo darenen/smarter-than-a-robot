@@ -33,24 +33,28 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   from above with your path drawn in (pale blue at the start to gold at the
   end) and a ring where you found each ball. On phones: turn buttons under
   the left thumb, a big forward button under the right.
-- **Catch and Reach (home screen):** the two short DMC games a person can
-  win: swing a cup to catch a ball on a string (ball-in-cup catch), and put a
-  two-link arm's tip on a target (reacher easy; pick **Small** for reacher
-  hard's tiny target). These keep the benchmark's
-  own 20-second episode, so getting there fast is the whole game. Catch skips
+- **Park, Reach and Catch (home screen):** the short DMC games a person can
+  win: steer a sliding ball onto a target (point mass), put a two-link arm's
+  tip on a target (reacher easy; pick **Small target** for reacher hard's), and
+  swing a cup to catch a ball on a string (ball-in-cup catch). These keep the
+  benchmark's own 1,000-step episode, so getting there fast is the whole game.
+  Catch and the small target run at half speed, or they're over before a
+  person can react. Catch skips
   the starts (about 1 in 5) where the ball drops into the cup with no help, so
   a win always takes a catch. `node tools/sim_catch_reach.mjs` plays them with
   simple lagged players to check they're winnable (cartpole balance isn't at
   real time, so it's not on the home screen).
-- **Play (home screen):** pick one of the six movement games (Balance, Walk,
-  Sprint, Get up, Run, Swing) with the arrow keys, a difficulty and optionally
+- **Play (home screen):** pick one of the four movement games (Balance, Walk,
+  Sprint, Get up) with the arrow keys, a difficulty and optionally
   a name, and press Enter. Balance (cartpole swing-up) runs at half speed: the pole falls faster
   than a person reacts, and the benchmark counts steps, not seconds. There's no time
   limit: your score is your best 1,000 steps in a row (the length of the
   robots' episodes). A leaderboard on the right lists the robots, from each
   algorithm's published checkpoints (25K, 100K and 500K training steps) and
   the SAC agents trained for this site down to a random policy, and a toast
-  pops up each time you pass one. Press **R** to restart, **Esc** to end and
+  pops up each time you pass one. Every 100 points gets a
+  call-out too, so there's always something within reach. Press **R** to
+  restart (a new best is saved first), **Esc** to end and
   see your rank, the next robot to beat and how far off it is. The run ends on
   its own once you top the board. While you pick, the game's best trained
   robot plays live behind the menu.
@@ -86,8 +90,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   wheels: a torque on the torso toward upright that fades out once the body
   tips past about 40 degrees, so a big stumble still falls. On Easy and Medium,
   Walk, Run and Sprint start on your feet, and a fall puts you back up where
-  you fell a second later (Get up keeps its random start: getting up is the
-  game). The acrobot and humanoid only have Hard.
+  you fell a second later. Get up keeps its random start, since getting up is
+  the game; on Easy every new key press shoves the body up off the floor, so
+  pumping the legs gets you standing (`node tools/sim_getup.mjs`). The acrobot and humanoid only have Hard.
 - **Results:** every result tells you how many training steps each algorithm
   needed to match you, plotted on its learning curve.
 - **Replays:** your best run on each benchmark is saved (seed + inputs, a few

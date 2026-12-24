@@ -2,7 +2,7 @@
 // best 1,000 steps in a row, respawn after falls on easy and medium. Players:
 // doing nothing, a grid of simple two-leg rhythms (tools/sim_easy.mjs), and
 // random key mashing. Prints score spread and falls per minute.
-//   node tools/sim_fun.mjs walker-walk [--level easy] [--secs 60] [--bal 1] [--steady kp]
+//   node tools/sim_fun.mjs walker-walk [--level easy] [--secs 60] [--bal 1] [--steady kp] [--lift torque]
 //   node tools/sim_fun.mjs walker-walk --search 12 --seed 1   (tune easy balance)
 import loadMujoco from '@mujoco/mujoco';
 import fs from 'node:fs';
@@ -16,9 +16,11 @@ const level = opt('level', 'easy');
 const secs = Number(opt('secs', 60));
 const bal = Number(opt('bal', 1));
 const steady = opt('steady', null);
+const lift = Number(opt('lift', -1));
 const id = args[0] ?? 'walker-walk';
 const task = DMC_TASKS.find((t) => t.id === id);
 if (steady !== null) task.easy = { ...task.easy, steady: { kp: Number(steady), kd: Number(steady) / 10 } };
+if (lift >= 0) task.easy = { ...task.easy, steady: { ...task.easy.steady, lift } };
 if (bal !== 1 && task.balance) {
   task.balance = { ...task.balance, gains: Object.fromEntries(Object.entries(task.balance.gains).map(([j, g]) => [j, g.map((x) => x * bal)])) };
 }

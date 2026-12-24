@@ -25,6 +25,8 @@ html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text)
 body { overflow: hidden; }
 button { font: inherit; color: inherit; }
 a { color: var(--robot); }
+code { font: inherit; color: var(--gold); }
+code.muted { color: var(--muted); }
 .muted { color: var(--muted); }
 .small { font-size: 0.9rem; }
 kbd, .key {
@@ -232,6 +234,7 @@ input[type='range'] { accent-color: var(--robot); }
 .reward-meter > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--good); }
 .countdown { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 28px; pointer-events: none; }
 .countdown p { margin: 0; padding: 10px 14px; max-width: 92vw; background: #000; font: 14px/1.6 var(--display); text-align: center; text-transform: uppercase; }
+.countdown .how { margin-top: -14px; color: var(--gold); font: 1.1rem/1.2 var(--body); text-transform: none; }
 .countdown span { font: clamp(40px, 14vw, 96px)/1 var(--display); color: var(--gold); text-shadow: 6px 6px 0 #000; text-transform: uppercase; }
 .banner { position: fixed; left: 50%; top: 22%; width: max-content; max-width: 92vw; transform: translateX(-50%); padding: 14px 18px; background: #000; font: clamp(16px, 4vw, 28px)/1.4 var(--display); text-align: center; color: var(--good); pointer-events: none; animation: blink 0.4s steps(1) 3; }
 
@@ -366,7 +369,7 @@ kbd.unbound { opacity: 0.5; }
 .io-scores small { font: 1rem/1 var(--body); color: var(--muted); }
 .io-title { margin: 0; font-size: clamp(11px, 3.4vw, 17px); line-height: 1.5; }
 .io-title span { display: block; font-size: clamp(38px, 11.5vw, 60px); line-height: 1.15; color: var(--robot); text-shadow: 4px 4px 0 #0a4a8f; }
-.io-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.io-games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .io-game { position: relative; display: grid; gap: 1px; padding: 9px 2px 5px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .io-game b { font: 12px/1.4 var(--display); text-transform: uppercase; }
 .io-game span { font-size: 0.95rem; line-height: 1; color: var(--muted); }
@@ -403,7 +406,8 @@ kbd.unbound { opacity: 0.5; }
 @media (max-width: 560px) {
   .io-card { gap: 12px; padding: 16px 12px; }
   .io-go { position: sticky; bottom: 0; z-index: 1; gap: 8px; margin: 0 -12px -16px; padding: 8px 12px 12px; background: #000; } /* start is always on screen */
-  .io-game b { font-size: 11px; }
+  .io-game b { font-size: 10px; }
+  .io-game span { font-size: 0.85rem; }
   .io-links { gap: 0 10px; }
 }
 
@@ -459,3 +463,15 @@ kbd.unbound { opacity: 0.5; }
 .io-more { text-align: left; }
 .io-more[open] { flex-basis: 100%; order: 2; }
 .io-more summary { cursor: pointer; color: var(--muted); text-align: center; }
+/* phones, after a maze: just the rows around yours, so the map above has room */
+@media (max-width: 999px) {
+  .modal.reveal { padding: 10px; }
+  .modal.reveal .sheet { padding: 14px; }
+  .modal.reveal .hs-row:not(.head):not(.you):not(:has(+ .you)):not(.you + .hs-row) { display: none; }
+  .modal.reveal .io-result h2 { margin-bottom: 6px; font-size: 20px; }
+  .modal.reveal .io-you { margin-bottom: 6px; }
+  .modal.reveal .io-line { margin-bottom: 10px; }
+}
+@media (max-width: 560px) {
+  .io-result .btn.big { padding: 14px 16px; font-size: 14px; }
+}

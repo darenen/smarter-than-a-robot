@@ -8,7 +8,7 @@ import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, gameForTask, gameTitle, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
+import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, rankOf, MAZE_SIZES, mazeId } from './game/games.js';
 import { learningChart, runsChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
 import { policyIndex, loadPolicy } from './game/policy.js';
@@ -58,6 +58,7 @@ const resultKey = (task, level) => (levelOf(task, level) === 'hard' ? task.id : 
 const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
 /** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
 function ctrlNote(level, task) {
+  if (level === 'easy' && task?.easy?.steady?.lift) return 'One key pair per leg. Pump them: every new press shoves you up off the floor.';
   if (level === 'easy') return `${task?.easy ? 'One key pair per leg' : 'Springy keys'}, and training wheels keep you upright.`;
   if (level === 'medium') return `Each key swings one joint. Balancing is up to you.`;
   return 'Raw motors, the same controls the robots learn with. The real benchmark.';
@@ -468,7 +469,7 @@ function homeScreen() {
     ioPlay(task(), level);
   };
   // the arrows move the cursor around the menu from anywhere on the screen, Enter starts
-  const COLS = 3;
+  const COLS = 4;
   $app.querySelector('.io-home').addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Enter') {
@@ -516,7 +517,8 @@ function revealMaze(task, trail) {
     const px = Math.max(120, Math.min(a.x1 - a.x0, a.y1 - a.y0) - 32);
     const d = (arena * H) / (2 * Math.tan((45 * Math.PI) / 360) * px);
     r3.setShift(((a.x0 + a.x1) / 2 - W / 2) / W, ((a.y0 + a.y1) / 2 - H / 2) / H);
-    r3.setCamera({ pos: [0, -d * Math.sin(tilt), d * Math.cos(tilt)], target: [0, 0, 0], fov: 45 });
+    r3.setCamera({ pos: [0, -d * Math.sin(tilt), d * Math.cos(tilt)], target: [0, 0, 0], fov: 45, far: d + 100 });
+    r3.sync(); // the headlight follows the camera
     r3.render();
     fitting = false;
   };
@@ -576,9 +578,10 @@ async function ioPlay(task, level) {
   const maze = task.suite === 'maze';
   const episodic = maze || !!task.episodic;
   const title = maze ? `Maze ${task.size}×${task.size}` : gameTitle(task.id) ?? task.name;
-  const seed = await fairSeed(task).catch(() => null);
+  const reseed = () => fairSeed(task).catch(() => null);
+  const seed = await reseed();
   const prev = S.getBest(resultKey(task, level))?.score ?? 0;
-  const r = await playEpisode({ task, speed: gameForTask(task.id)?.speed ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, myBest: prev > 0 ? prev : null });
+  const r = await playEpisode({ task, speed: gameSpeed(task.id) ?? defaultSpeed(task), title, allowRestart: true, endless: !episodic, level, board, player, target: episodic ? null : board[0].value, seed, reseed, myBest: prev > 0 ? prev : null, bank: (x) => S.recordResult(resultKey(task, level), x) });
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   ioResult({ task, level, board, title, r, pb, fresh: true });
@@ -605,8 +608,10 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   const beaten = board.filter((b) => b.value < you).length;
   const robotsBeaten = board.filter((b) => b.value < you && !b.human).length;
   const next = [...board].reverse().find((b) => b.value >= you);
-  // a maze score is a whole number of balls against published averages: "1.4 to go" reads fine
-  const toGo = next && (maze ? num(task, Math.max(0.1, next.value - you)) : Math.max(1, Math.ceil(next.value - you)));
+  const aim = nextGoal(board, you, maze ? 5 : 100);
+  // a maze score is a whole number of balls against published averages: "1.4 more" reads fine
+  const toGo = aim && (maze ? num(task, Math.max(0.1, aim.value - you)) : Math.max(1, Math.ceil(aim.value - you)));
+  pb = pb && you > 0; // a first run that scores nothing is still your "best", but no cause to cheer
   if (fresh && !next) sfx.win();
   else if (fresh && pb) sfx.solved();
   const canReplay = !maze && r.tape?.length > 0;
@@ -621,7 +626,7 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
         ? '<div class="hs-row gap" aria-hidden="true">·····</div>'
         : `<div class="hs-row${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${ordinal(row.rank)}</span><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('')}
     </div>
-    <p class="io-line">${next ? `<b class="you">${toGo}</b> more to pass <b class="${next.human ? '' : 'bot'}">${esc(next.name)}</b>` : '<b class="gold">You beat every robot on the board.</b>'}</p>
+    <p class="io-line">${aim ? `<b class="you">${toGo}</b> more to ${aim.name ? `pass <b class="${aim.human ? '' : 'bot'}">${esc(aim.name)}</b>` : `reach <b class="gold">${num(task, aim.value)}</b>`}` : '<b class="gold">You beat every robot on the board.</b>'}</p>
     ${runsChart(S.getHistory(resultKey(task, level)), { next: next && { name: esc(next.name), value: next.value }, fmt: (v) => num(task, v) })}
     <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Replay</button>' : ''}<button class="btn ghost" id="home">Games</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
@@ -875,7 +880,7 @@ async function arcadePlay(task, speed, opponent, level = 'hard') {
   stopAttract();
   level = levelOf(task, level);
   // DMC: no time limit (best 1000 steps in a row), except reach-and-hold tasks; Meta-World keeps its 500-step benchmark
-  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc' && !task.episodic, level });
+  const r = await playEpisode({ task, speed, opponent, title: task.name, allowRestart: true, endless: task.suite === 'dmc' && !task.episodic, level, myBest: S.getBest(resultKey(task, level))?.score ?? null, bank: (x) => S.recordResult(resultKey(task, level), x) });
   if (!r) return taskScreen(task.id);
   const pb = S.recordResult(resultKey(task, level), r);
   showResult({
@@ -918,7 +923,7 @@ const fmtDist = (d, unit) => (unit === 'rad' ? `${((Math.max(0, d) * 180) / Math
  * Loads the task, shows the HUD, counts down, runs one episode.
  * Resolves with {suite, score, success, successStep, steps, seed} or null if quit.
  */
-async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard', board = null, player = 'You', myBest = null }) {
+async function playEpisode({ task, speed, autopilot = false, opponent = null, title, allowRestart = false, target = null, seed: fixedSeed = null, replay = null, practice = false, endless = false, level = 'hard', board = null, player = 'You', myBest = null, bank = null, reseed = null }) {
   // `replay` = {actions: Float32Array, n, endless, level}: play back recorded inputs (your best run)
   // `practice` (Meta-World): no step limit, distance readout, nothing recorded
   // `endless` (DMC): no time limit; the score is your best WINDOW steps in a
@@ -926,6 +931,9 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   // `level` (DMC legged bodies): 'easy' | 'medium' | 'hard', see DmcEnv.setLevel
   // `board`: robots [{name, value}], best first, shown as a live leaderboard
   // `myBest`: your best score so far, shown on that board as "Your best"
+  // `bank(result)`: saves a no-time-limit run you walk away from (restart, quit)
+  //   if it was your best: its score is as real as one you End
+  // `reseed()`: a new start for each restart (otherwise the same `seed` again)
   if (replay) {
     autopilot = true;
     endless = !!replay.endless;
@@ -1047,6 +1055,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       ? '<div class="brow gap" aria-hidden="true">⋯</div>'
       : `<div class="brow${row.you ? ' you' : ''}${row.human ? ' human' : ''}${row.mine ? ' mine' : ''}"><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('');
     const below = board.filter((b) => b.value < best).length;
+    if (!acted) { passed = below; return false; } // standing there isn't passing anyone
     const pass = below > passed && (below < board.length || !endless);
     const pb = !pbShown && myBest !== null && best > myBest;
     if (pb) pbShown = true;
@@ -1067,7 +1076,11 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   };
   // small rewards along the way: a rising blip for every 100 points, and in
   // the hold-it games (Catch, Reach) a call when you get there or lose it
+  let acted = isMaze; // have you touched the controls yet?
   let hundreds = 0;
+  let rose = { score: 0, t: 0 }; // when your score last went up
+  let stage = 0;
+  const calls = board && gameForTask(task.id)?.calls;
   let holding = false;
   let heldAt = -Infinity;
   const juice = (e, score, toasted) => {
@@ -1078,8 +1091,23 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       els.ynum.classList.remove('pop');
       void els.ynum.offsetWidth; // restart the animation
       els.ynum.classList.add('pop');
+      if (!toasted && acted) { toast(`${h * 100}!`); toasted = true; }
     }
-    if (endless) return;
+    const secs = (e.t * e.controlDt) / speed;
+    if (calls && secs > 2) { // the first two seconds are the random start falling over
+      const v = calls.at(e);
+      const now = calls.steps.filter(([x]) => v >= x).length;
+      if (now > stage && !toasted) { toast(calls.steps[now - 1][1]); sfx.points(now * 3); }
+      if (now > stage || now === 0) stage = now; // back on the floor: start over
+    }
+    if (endless) {
+      if (score > rose.score + 5) rose = { score, t: secs };
+      else if (e.t > WINDOW && secs - rose.t > 15) { // going nowhere: it's fine to stop here
+        rose.t = secs;
+        if (!toasted) toast(unTouch ? 'Stuck? Pause to finish' : 'Stuck? Esc: finish, R: again');
+      }
+      return;
+    }
     const on = e.lastReward > 0.5;
     if (on === holding) return;
     holding = on;
@@ -1109,6 +1137,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const updateHud = (e) => {
     if (e.t === lastT) return;
     lastT = e.t;
+    acted ||= !!runner?.lastAction?.some((v) => v);
     const frac = Math.min(1, e.t / e.horizon);
     if (noLimit) els.tlabel.textContent = `${(e.t * e.controlDt / speed).toFixed(1)} s`;
     else {
@@ -1140,7 +1169,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       if (e.ret > shownRet) {
         shownRet = e.ret;
         if (at && shownColor) trail.finds.push({ ...at, rgb: shownColor.rgb, i: trail.path.length - 1 }); // the ball you just found
-        if (!passedOne) { toast('+1'); sfx.tick(); }
+        if (!passedOne) { toast(e.ret % 5 ? '+1' : `${e.ret} balls!`); sfx.points(e.ret); }
       }
       const col = e.targetColor;
       if (col !== shownColor) {
@@ -1205,17 +1234,28 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
       cleanup();
       resolve(val);
     };
+    const resultOf = (e) => ({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs, trail });
+    const bankRun = () => {
+      if (!bank || !endless || autopilot || finished || !(env.best > (myBest ?? 0))) return;
+      bank(resultOf(env));
+      myBest = env.best;
+    };
     cancelEpisode = () => {
       if (finished) return;
+      bankRun();
       finished = true;
       stopRunner();
       cleanup();
     };
-    const restart = () => {
+    const restart = async () => {
+      bankRun();
       stopRunner();
       cleanup();
       finished = true;
-      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: fixedSeed, replay, practice, endless, level, board, player, myBest }).then(resolve);
+      const from = location.hash;
+      const next = reseed ? await reseed() : fixedSeed;
+      if (location.hash !== from) return; // left the page meanwhile
+      playEpisode({ task, speed, autopilot, opponent, title, allowRestart, target, seed: next, replay, practice, endless, level, board, player, myBest, bank, reseed }).then(resolve);
     };
     let focusBeforePause = null;
     const togglePause = () => {
@@ -1229,7 +1269,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         overlay.querySelector('#resume').onclick = togglePause;
         overlay.querySelector('#end')?.addEventListener('click', () => { overlay.innerHTML = ''; paused = false; env.finish(); runner.finish(); });
         overlay.querySelector('#restart')?.addEventListener('click', restart);
-        overlay.querySelector('#quit').onclick = () => { stopRunner(); done(null); };
+        overlay.querySelector('#quit').onclick = () => { bankRun(); stopRunner(); done(null); };
         asDialog(overlay.querySelector('.modal'));
         overlay.querySelector('#resume').focus();
       } else {
@@ -1256,13 +1296,15 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         setTimeout(() => {
           stopRunner();
           if (trail) notePose();
-          done({ suite: e.suite, score: e.score, ret: e.ret, success: !!e.success, successStep: e.successStep ?? null, steps: e.t, seed, speed, autopilot, endless, level: e.level ?? 'hard', tape: run.tape, nInputs: env.nInputs, trail });
+          done(resultOf(e));
         }, (isMw && e.success) || beat ? 1300 : 500);
       },
     }));
     runner.show();
     // countdown: 3-2-1 with the goal the first time, just READY? when you go again
-    const goal = board && (isMaze ? GAMES.find((g) => g.maze) : gameForTask(task.id))?.goal;
+    const game = board && (isMaze ? GAMES.find((g) => g.maze) : gameForTask(task.id));
+    const goal = game?.goal;
+    const how = game?.teach ? game.note : ''; // Catch takes a trick: show it
     const quick = autopilot || lastPlayed === task.id;
     lastPlayed = autopilot ? null : task.id;
     let n = quick ? 1 : 3;
@@ -1276,7 +1318,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
         runner.play();
         return;
       }
-      overlay.innerHTML = `<div class="countdown"><span>${quick ? 'Ready?' : n}</span>${goal ? `<p>${esc(goal)}</p>` : ''}</div>`;
+      overlay.innerHTML = `<div class="countdown"><span>${quick ? 'Ready?' : n}</span>${goal ? `<p>${esc(goal)}</p>` : ''}${how ? `<p class="how">${esc(how)}</p>` : ''}</div>`;
       sfx.tick();
       n--;
       setTimeout(tick, quick ? 650 : 800);

@@ -164,6 +164,8 @@ export class MjRenderer {
     this.cameraMode = cam;
     this.cameraIndex = this.cameraList.indexOf(cam);
     this.controls.enabled = cam.kind === 'orbit';
+    this.camera.far = cam.far ?? 100;
+    this.camera.updateProjectionMatrix();
     if (cam.kind === 'free') {
       this.camera.matrixAutoUpdate = true;
       this.camera.position.set(...cam.pos);

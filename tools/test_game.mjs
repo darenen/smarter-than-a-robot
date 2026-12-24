@@ -159,14 +159,22 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
     const board = G.robotBoard(g.id, policies);
-    check(`${g.name}: leaderboard has robots, best first`, board.length >= 5 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
+    check(`${g.name}: leaderboard has robots, best first`, board.length >= 4 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
     check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
     // without difficulty levels the home screen shows the game's own note instead
     if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
     check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
   }
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
-  check('game speeds are the arcade\'s', G.GAMES.every((g) => g.speed === undefined || [0.25, 0.5, 1].includes(g.speed)));
+  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => [g.speed, ...(g.variants ?? []).map((v) => v[2])]).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
+  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('cup-catch') === 0.5 && G.gameSpeed('humanoid-run') === null);
+  check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
+  {
+    const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];
+    const goal = (you, step) => { const g = G.nextGoal(bd, you, step); return g && `${g.name ?? 'round'} ${g.value}`; };
+    check('next goal: a close robot, else the next round number', goal(100) === 'C 137' && goal(140) === 'round 200' && goal(250) === 'B 310' && goal(310) === 'B 310' && goal(850) === 'A 900' && goal(901) === null);
+    check('next goal in a maze: fives', G.nextGoal([{ name: 'I', value: 23.4 }], 3, 5).value === 5 && G.nextGoal([{ name: 'I', value: 23.4 }], 20, 5).name === 'I');
+  }
   check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
   check('every game says what to do', G.GAMES.every((g) => g.goal && g.goal.length <= 40));
   // the game-over table: ranks, and fewer places above yours than the live board

@@ -279,9 +279,12 @@ function walker(moveSpeed) {
     // tuned with tools/sim_fun.mjs --search: no falls for simple rhythms
     balance: { gains: { 0: [0.57, -0.13, 0, 0.51], 3: [0.57, -0.13, 0, 0.51], 1: [-0.33, 0, 0, -0.69], 4: [-0.33, 0, 0, -0.69] } },
     easy: {
-      // training wheels: firm when walking; on Get up just enough that the
-      // right rhythm (about a quarter of simple ones) gets you up
-      steady: moveSpeed > 0 ? { kp: 270, kd: 27 } : { kp: 120, kd: 12 },
+      // training wheels: firm when walking. On Get up each new key press also
+      // shoves the torso off the floor: without that, most ways of using the
+      // keys scored no more than lying there. With it, pumping the legs stands
+      // up in 10 to 13 of 15 starts for most patterns, and holding one key
+      // still scores about the same as nothing (tools/sim_getup.mjs)
+      steady: moveSpeed > 0 ? { kp: 270, kd: 27 } : { kp: 120, kd: 12, lift: 350 },
       controls: [
         easyCtl('Right leg: back / forward', ['KeyA'], ['KeyQ'], 'ly', true, { pos: { 0: 0.83, 1: -0.66 }, neg: { 0: -0.07, 1: -0.01 } }),
         easyCtl('Left leg: back / forward', ['KeyJ'], ['KeyU'], 'ry', true, { pos: { 3: 0.83, 4: -0.66 }, neg: { 3: -0.07, 4: -0.01 } }),

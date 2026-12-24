@@ -47,6 +47,7 @@ export default async function start(ctx) {
     phase = 'load';
     const policies = await minds[run.i], round = run.round; // in this order: a failed download swaps the round
     const envs = policies ? await Promise.all([0, 1].map(() => ctx.createEnv(round.task))) : [];
+    gone ||= !ctx.el.isConnected; // left or restarted while it loaded: the picture is somebody else's now
     if (gone || !policies) return void envs.forEach((env) => env.p.dispose());
     drop();
     pair = envs.map((env, k) => ({ env, step: robot(env, policies[k], round.start) }));
@@ -54,9 +55,10 @@ export default async function start(ctx) {
     job.textContent = round.job;
     job.classList.remove('bad');
     bar.style.width = '100%';
-    panes.forEach((p, k) => { p.className = 'j-pane'; tags[k].innerHTML = `${ctx.touch ? '' : `<kbd>${(upright() ? '↑↓' : '←→')[k]}</kbd> `}This one`; won[k].textContent = ''; });
+    panes.forEach((p, k) => { p.className = 'j-pane'; won[k].textContent = ''; });
     phase = 'still';
     t = owed = 0;
+    nameSides();
   }
 
   function answer(side) {
@@ -84,6 +86,10 @@ export default async function start(ctx) {
 
   // ---- choosing: a key, a click or tap on a robot, or a gamepad's stick ----
   const upright = () => matchMedia('(orientation: portrait)').matches;
+  const nameSides = () => {
+    if (phase !== 'still' && phase !== 'watch') return;
+    tags.forEach((tag, k) => { tag.innerHTML = `${ctx.touch ? '' : `<kbd>${(upright() ? '↑↓' : '←→')[k]}</kbd> `}This one`; });
+  };
   ctx.onPress((code) => { const side = (upright() ? STACKED : SIDE)[code]; if (side !== undefined) answer(side); });
   ctx.onTap(({ x, y }) => {
     const side = panes.findIndex((p) => { const b = p.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; });
@@ -102,11 +108,12 @@ export default async function start(ctx) {
   const layout = () => {
     ctx.el.style.setProperty('--top', `${Math.round(hud?.getBoundingClientRect().bottom ?? 80)}px`);
     const o = r3.container.getBoundingClientRect();
+    nameSides(); // turning the screen changes the keys
     boxes = panes.map((p) => { const b = p.getBoundingClientRect(); return { x: b.left - o.left, y: b.top - o.top, w: Math.max(1, b.width), h: Math.max(1, b.height) }; });
   };
   const watcher = new ResizeObserver(layout);
   for (const el of [hud, r3.container, ...panes]) if (el) watcher.observe(el);
-  r3.render = () => {
+  const draw = () => {
     if (!pair || !boxes.length) return;
     const gl = r3.renderer, W = r3.container.clientWidth, H = r3.container.clientHeight;
     const ratio = r3.retro ? Math.min(1, LINES / Math.min(boxes[0].w, boxes[0].h)) : gl.getPixelRatio();
@@ -133,8 +140,7 @@ export default async function start(ctx) {
   const dispose = () => {
     gone = true;
     watcher.disconnect();
-    delete r3.render; // back to the renderer's own
-    r3.resize();
+    if (r3.render === draw) { delete r3.render; r3.resize(); } // back to the renderer's own
     drop();
   };
   ctx.tries(run.marks);
@@ -145,6 +151,8 @@ export default async function start(ctx) {
     dispose();
     throw e;
   }
+  if (gone) return { frame() {}, dispose };
+  r3.render = draw;
 
   return {
     frame(dt) {

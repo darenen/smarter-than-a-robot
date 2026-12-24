@@ -16,6 +16,7 @@ export default async function start(ctx) {
   const { r3, sfx } = ctx;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const env = await ctx.getEnv(TASK);
+  if (!ctx.el.isConnected) return { frame() {} }; // left or restarted while it loaded: arm and picture are somebody else's now
   const game = new ClawGame(env.sawyer, ctx.seed);
   ctx.setupScene(env);
   r3.setInset(null);
@@ -103,6 +104,7 @@ export default async function start(ctx) {
   nameButton();
   const showTries = () => ctx.tries(game.results.map((x) => (x === null ? null : x > 0 ? 'hit' : 'miss')));
   showTries();
+  ctx.time(1, `${points(0)} pts`); // before the shell measures the HUD: on a phone the clock adds a row
 
   let missed = ''; // why the last grab failed
   const tell = (said) => {
@@ -144,7 +146,7 @@ export default async function start(ctx) {
         ctx.el.innerHTML = calm ? '' : '<div class="claw-cut"></div>';
       }
       // a gamepad's A button (the stick is already in ctx.action)
-      const pad = !!navigator.getGamepads?.()?.[0]?.buttons[0]?.pressed;
+      const pad = !![...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected)?.buttons[0]?.pressed;
       if (pad && !padWas) press = true;
       padWas = pad;
       const [a, b] = ctx.action();

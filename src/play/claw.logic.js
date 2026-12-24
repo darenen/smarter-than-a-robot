@@ -1,23 +1,22 @@
 // Claw: the rules, no DOM. The browser and tools/sim_claw.mjs run this file.
 //
-// Eight tries (TRIES) at Meta-World's basketball-v3. Every try is a benchmark episode:
+// Twenty seconds at Meta-World's basketball-v3: as many balls as you can. Every
+// ball is a benchmark episode:
 // its own random start, its own arm at its real speed, its own action (move x,
 // y, z and grip) and its own success check. The player only aims: an autopilot
 // does the up, the down and the grip.
 //
-// Points: a ball in within 2.75 seconds scores 100, then 20 fewer for every
-// second more, down to 10. Ten seconds and the try is over.
+// A ball in is 100 points. The clock stands still between balls, and a ball
+// already let go when it runs out still counts.
 
 import { Rng } from '../core/rng.js';
 
 export const TASK = 'basketball-v3';
-export const TRIES = 8;
 export const STEPS_PER_S = 80; // real time: a control step is 12.5 ms
-export const FULL = 100;
-export const FULL_STEPS = 2.75 * STEPS_PER_S;
-export const TRY_STEPS = 10 * STEPS_PER_S;
-const PER_S = 20;
-const LEAST = 10;
+export const TIME = 20; // seconds
+export const RUN_STEPS = TIME * STEPS_PER_S;
+export const POINTS = 100; // for a ball in
+const SORTED = 8, MOST = 24; // the first eight balls go from easy to awkward; nobody gets through 24
 
 /** What the game was tuned with; tools/sim_claw.mjs --set tries others. */
 export const T = {
@@ -43,12 +42,9 @@ export const HOOP_POINT = 0.3;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** What a ball in is worth `t` steps into its try. */
-export const points = (t) => Math.max(LEAST, Math.round(FULL - (PER_S * Math.max(0, t - FULL_STEPS)) / STEPS_PER_S));
-
 /**
  * The run's starts, drawn the way the benchmark draws them, the longest
- * carry last. About one in 25 is drawn again: the hoop hangs over the ball
+ * carry last among the first eight. About one in 25 is drawn again: the hoop hangs over the ball
  * there, so a claw that comes straight down can't reach it.
  */
 export function makeTries(sawyer, seed) {
@@ -56,7 +52,8 @@ export function makeTries(sawyer, seed) {
   const carry = (v) => Math.hypot(v[0] - v[3], v[1] - (v[4] - HOOP_OUT));
   const draw = () => { for (;;) { const v = sawyer.sampleRandVec(rng); if (carry(v) > MIN_CARRY) return v; } };
   const hard = (v) => (carry(v) < CLEAR ? 1 : 0) + carry(v); // a ball half under the hoop comes last
-  return Array.from({ length: TRIES }, draw).sort((a, b) => hard(a) - hard(b));
+  const first = Array.from({ length: SORTED }, draw).sort((a, b) => hard(a) - hard(b));
+  return [...first, ...Array.from({ length: MOST - SORTED }, draw)];
 }
 
 export class ClawGame {
@@ -64,14 +61,17 @@ export class ClawGame {
   constructor(sawyer, seed) {
     this.env = sawyer;
     this.starts = makeTries(sawyer, seed);
-    this.results = Array(TRIES).fill(null); // points per try
+    this.results = []; // points per ball
+    this.clock = 0; // steps played, all balls together
     this.begin(0);
   }
 
-  get score() { return this.results.reduce((s, x) => s + (x ?? 0), 0); }
-  get finished() { return this.over && this.i === TRIES - 1; }
+  get score() { return this.results.reduce((s, x) => s + x, 0); }
+  /** Balls in so far. */
+  get made() { return this.results.filter((x) => x > 0).length; }
+  get finished() { return this.over && (this.clock >= RUN_STEPS || this.i === MOST - 1); }
 
-  /** Set up try `i`. */
+  /** Set up ball `i`. */
   begin(i) {
     const { env } = this;
     env.maxPath = Infinity; // the clock is ours
@@ -157,11 +157,12 @@ export class ClawGame {
 
     const { success } = env.step(u);
     this.t++;
+    this.clock++;
     this.n++;
     this.look();
 
     // only a ball that was let go counts, by the benchmark's own check
-    if (this.phase === 'fall' && success) return this.end(points(this.t), 'in');
+    if (this.phase === 'fall' && success) return this.end(POINTS, 'in');
     if (this.phase === 'down' && (this.claw[2] < LOW + 0.006 || this.n > 130)) {
       this.off = [0, 1].map((k) => this.claw[k] - this.ball[k]);
       this.go('close');
@@ -177,7 +178,7 @@ export class ClawGame {
     const gone = bz < 0.1 && (bx < X[0] || bx > X[1] || by < Y[0] || by > this.hoop[1] - 0.06);
     this.away = gone ? this.away + 1 : 0;
     if (this.away > 40) return this.end(0, 'lost');
-    if (this.t >= TRY_STEPS) return this.end(0, 'late');
+    if (this.clock >= RUN_STEPS && this.phase !== 'fall') return this.end(0, said ?? 'late');
     return said;
   }
 
@@ -209,10 +210,14 @@ export class ClawGame {
   }
 }
 
-/** A robot's try, same clock and points: `act()` gives plain benchmark actions. */
-export function robotTry(sawyer, start, act) {
+/** A robot's run, same clock and points: `act()` gives plain benchmark actions. */
+export function robotRun(sawyer, seed, act) {
   sawyer.maxPath = Infinity;
-  sawyer.reset(start);
-  for (let t = 1; t <= TRY_STEPS; t++) if (sawyer.step(act()).success) return points(t);
-  return 0;
+  let clock = 0, score = 0;
+  for (const start of makeTries(sawyer, seed)) {
+    sawyer.reset(start);
+    for (let done = false; !done; done = sawyer.step(act()).success) if (clock++ >= RUN_STEPS) return score;
+    score += POINTS;
+  }
+  return score;
 }

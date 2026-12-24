@@ -3,7 +3,7 @@
 //   node tools/test_rating.mjs
 import fs from 'node:fs';
 import * as R from '../src/game/rating.js';
-import { GAMES, robotBoard, mazeId } from '../src/game/games.js';
+import { GAMES, robotBoard } from '../src/game/games.js';
 
 let fail = 0;
 const check = (name, ok, detail = '') => {
@@ -37,21 +37,16 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 
 // --- points
 {
-  const board = [{ name: 'Oracle (reads the map)', value: 50 }, { name: 'Person', value: 40, human: true }, { name: 'A', value: 30 }, { name: 'Random robot', value: 10 }, { name: 'B', value: 0 }];
-  check('the Oracle and people are not the 100 mark', R.topRobot(board).name === 'A' && R.pointsFor(board, 30) === 100);
+  const board = [{ name: 'A', value: 30 }, { name: 'Random robot', value: 10 }, { name: 'B', value: 0 }];
+  check('the best robot is the 100 mark', R.topRobot(board).name === 'A' && R.pointsFor(board, 30) === 100);
   check('a straight line, rounded down', R.pointsFor(board, 20) === 50 && R.pointsFor(board, 29.9) === 99 && R.pointsFor(board, 10) === 0);
   check('capped at both ends', R.pointsFor(board, 1e6) === 100 && R.pointsFor(board, -5) === 0);
   check('a board without robots pays nothing', R.pointsFor([{ name: 'Random robot', value: 3 }], 9) === 0 && R.pointsFor([], 9) === 0);
   for (const g of GAMES) {
-    for (const [key, taskId] of R.scoreKeys(g)) {
-      if (g.points) {
-        const p = Array.from({ length: 200 }, (_, i) => pts({ [key]: i }, g.id));
-        check(`${g.name}: its own points stay in 0..100 and never fall`, p.every((v, i) => v >= 0 && v <= 100 && (i === 0 || v >= p[i - 1])));
-        continue;
-      }
-      const bd = robotBoard(taskId, policies), top = R.topRobot(bd);
-      check(`${g.name} (${key}): best robot 100, random robot 0`, pts({ [key]: top.value }, g.id) === 100 && pts({ [key]: bd.find((b) => /^Random/.test(b.name)).value }, g.id) === 0);
-    }
+    const key = R.scoreKey(g), bd = robotBoard(g.id, policies), top = R.topRobot(bd);
+    check(`${g.name}: best robot 100, random robot 0`, pts({ [key]: top.value }, g.id) === 100 && pts({ [key]: bd.find((b) => /^Random/.test(b.name)).value }, g.id) === 0);
+    const p = Array.from({ length: 200 }, (_, i) => pts({ [key]: (i * top.value) / 150 }, g.id));
+    check(`${g.name}: points stay in 0..100 and never fall`, p.every((v, i) => v >= 0 && v <= 100 && (i === 0 || v >= p[i - 1])));
   }
 }
 
@@ -59,15 +54,12 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 {
   const none = sheet({});
   check('nothing played: 0, untrained', none.total === 0 && none.played === 0 && none.title === R.LADDER[0] && none.games.every((g) => g.points === null));
-  const all = Object.fromEntries(GAMES.flatMap((g) => R.scoreKeys(g).map(([key]) => [key, 1e9])));
+  const all = Object.fromEntries(GAMES.map((g) => [R.scoreKey(g), 1e9]));
   check('best robot matched everywhere: full marks, top title', sheet(all).total === R.MAX_TOTAL && sheet(all).title === R.LADDER.at(-1));
   check('a zero is played, not missing', pts({ 'point_mass-easy': 0 }, 'point_mass-easy') === 0);
-  const m9 = pts({ [mazeId(9)]: 12 }, 'memory-maze'), m15 = pts({ [mazeId(15)]: 20 }, 'memory-maze');
-  check('maze: your best size counts', m15 > m9 && pts({ [mazeId(9)]: 12, [mazeId(15)]: 20 }, 'memory-maze') === m15);
-  check('Reach: your best target counts', pts({ 'reacher-easy': 100, 'reacher-hard': 900 }, 'reacher-easy') === pts({ 'reacher-hard': 900 }, 'reacher-easy'));
-  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cup-catch+easy': 900, 'walker-walk': 900, 'play:gone': 50 }).total === 0);
+  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cup-catch+easy': 900, 'walker-walk': 900, 'reacher-easy': 900, 'memory-maze-9x9': 20, 'play:soccer': 500, 'play:claw': 700 }).total === 0);
   let prev = -1, ok = true;
-  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'reacher-easy': s, 'reacher-hard': 300 }).total; if (t < prev) ok = false; prev = t; }
+  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'point_mass-easy': s, 'play:race': 60 }).total; if (t < prev) ok = false; prev = t; }
   check('a better score never lowers the total', ok);
 }
 
@@ -75,26 +67,26 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 {
   const S = (points) => ({ games: GAMES.map((g, i) => ({ id: g.id, name: g.name, points: points[i] })) });
   const at = (points, i) => { const n = R.nextGame(S(points), GAMES[i].id); return n && GAMES.findIndex((g) => g.id === n.id); };
-  check('next: the first unplayed game after this one', at([50, null, 50, 50, null, 50, 50, null], 3) === 4);
-  check('next: wraps round to one you skipped', at([50, null, 50, 50, 50, 50, 50, 50], 5) === 1);
-  check('next: all played, the most points left', at([90, 80, 20, 70, 60, 30, 50, 40], 0) === 2);
-  check('next: never this game again', at([90, 80, 20, 70, 60, 30, 50, 40], 2) === 5);
-  check('next: a full-marks game is not suggested', at([100, 100, 100, 99, 100, 100, 100, 10], 7) === 3);
-  check('next: nothing when all the others are at 100', at([100, 100, 100, 20, 100, 100, 100, 100], 3) === null);
+  check('next: the first unplayed game after this one', at([50, null, 50, 50, null, 50], 3) === 4);
+  check('next: wraps round to one you skipped', at([50, null, 50, 50, 50, 50], 5) === 1);
+  check('next: all played, the most points left', at([90, 80, 20, 70, 60, 30], 0) === 2);
+  check('next: never this game again', at([90, 80, 20, 70, 60, 30], 2) === 5);
+  check('next: a full-marks game is not suggested', at([100, 100, 100, 99, 100, 10], 5) === 3);
+  check('next: nothing when all the others are at 100', at([100, 100, 100, 20, 100, 100], 3) === null);
   const seen = [0], points = GAMES.map(() => null);
   points[0] = 10;
   while (seen.length < GAMES.length) { const n = at(points, seen.at(-1)); points[n] = 10; seen.push(n); }
-  check('next, next, next plays all eight once', new Set(seen).size === GAMES.length);
+  check('next, next, next plays all six once', new Set(seen).size === GAMES.length);
 }
 
 // --- the text to paste
 {
-  const s = sheet({ 'point_mass-easy': 2000, 'play:chase': 0 });
+  const s = sheet({ 'point_mass-easy': 2000, 'play:chase-20s': 0 });
   const text = R.shareText(s);
-  check('share: title, year and total', /^I'm a 60M model, straight out of 2012\. 100\/800\n/.test(text), text);
+  check('share: title, year and total', /^I'm a 117M model, straight out of 2018\. 100\/600\n/.test(text), text);
   const row = GAMES.map((g) => (g.id === 'point_mass-easy' ? '🟩' : '⬛')).join('');
   check('share: a square per game, nothing given away', text.split('\n')[1] === row, text);
-  check('share: untrained and human read well', R.shareText(sheet({})).startsWith("I'm an untrained model, fresh out of the box. 0/800") && R.titleWords(R.LADDER.at(-1)) === 'human');
+  check('share: untrained and human read well', R.shareText(sheet({})).startsWith("I'm an untrained model, fresh out of the box. 0/600") && R.titleWords(R.LADDER.at(-1)) === 'human');
 }
 
 console.log(fail ? `\n${fail} rating check(s) failed` : '\nall rating checks passed');

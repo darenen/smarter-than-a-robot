@@ -1,4 +1,4 @@
-/* Freeze: marks drawn over the picture, the points that pop up, a pause button for touch */
+/* Freeze: marks drawn over the picture, the points that pop up */
 .play-freeze canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .play-freeze canvas.retro { image-rendering: pixelated; }
 .play-freeze .flash { position: absolute; inset: 0; background: #fff; animation: freeze-flash 0.16s steps(3) forwards; }
@@ -8,7 +8,7 @@
 .play-freeze .pts small.bot { color: var(--bot, #00e5ff); }
 .play-freeze .ask { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; margin: 0; padding: 10px 14px; background: #000; color: var(--gold); font: 14px/1.6 var(--display); text-align: center; text-transform: uppercase; }
 .play-freeze .ask small { display: block; color: var(--muted); font: 1rem/1.2 var(--body); text-transform: none; }
-.play-freeze .halt { position: absolute; right: 12px; bottom: 12px; width: 56px; height: 48px; border: 0; background: rgba(0, 0, 0, 0.72); color: var(--text); font: 14px/1 var(--display); pointer-events: auto; }
-/* no keys to list, and the pause button sits where the key hints are */
+/* no keys to list */
 .play-freeze ~ .hud .hud-keys { visibility: hidden; }
-.play-freeze:has(.halt:not([hidden])) ~ .hud .hud-bottom { display: none; }
+/* the pause button for touch stays off the picture */
+.play-freeze ~ .hud .tbar { top: auto; left: auto; right: 14px; bottom: 14px; transform: none; }

@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { Physics } from '../src/core/physics.js';
 import { Rng } from '../src/core/rng.js';
 import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
-import { SCENES, plan, prepareEnv, makeRound } from '../src/play/freeze.logic.js';
+import { SCENES, ROUNDS, plan, prepareEnv, makeRound } from '../src/play/freeze.logic.js';
 
 export const SIZES = { 100: 100, '1K': 1000, '10K': 10000 };
 const LAGS = [1, 2, 3, 5, 8, 12, 16, 20, 25, 30, 35]; // frames back from the freeze
@@ -135,7 +135,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     while (have() < most && Date.now() < until) {
       const first = have();
       for (let i = 0; i < 500; i++) {
-        const { key, seed } = plan(2 ** 31 + Math.floor((first + i) / 7))[(first + i) % 7];
+        const { key, seed } = plan(2 ** 31 + Math.floor((first + i) / ROUNDS))[(first + i) % ROUNDS];
         const r = makeRound(envs[key], key, new Rng(seed)), { reach } = SCENES[key];
         const x = features(r), now = r.track[r.freeze], end = r.track.at(-1);
         out.set(x, i * W);

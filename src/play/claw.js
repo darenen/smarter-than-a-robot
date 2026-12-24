@@ -1,7 +1,7 @@
 // Claw: the picture and the controls. The rules are in claw.logic.js.
 import * as THREE from 'three';
 import './claw.css';
-import { ClawGame, T, TASK, TRY_STEPS, STEPS_PER_S, HOOP_POINT, points } from './claw.logic.js';
+import { ClawGame, T, TASK, RUN_STEPS, STEPS_PER_S, HOOP_POINT, POINTS } from './claw.logic.js';
 
 // From the side: the arm reaches in from the left and the hoop stands on the
 // right, so nothing hides behind anything. Upright phones step back a little.
@@ -102,9 +102,12 @@ export default async function start(ctx) {
     if (button && button.textContent !== word) button.textContent = word;
   };
   nameButton();
-  const showTries = () => ctx.tries(game.results.map((x) => (x === null ? null : x > 0 ? 'hit' : 'miss')));
-  showTries();
-  ctx.time(1, `${points(0)} pts`); // before the shell measures the HUD: on a phone the clock adds a row
+  const showClock = () => {
+    const left = Math.max(0, RUN_STEPS - game.clock);
+    ctx.time(left / RUN_STEPS, `${(left / STEPS_PER_S).toFixed(1)} s left`);
+    ctx.label(`${game.made} in`);
+  };
+  showClock(); // before the shell measures the HUD: on a phone the clock adds a row
 
   let missed = ''; // why the last grab failed
   const tell = (said) => {
@@ -115,18 +118,16 @@ export default async function start(ctx) {
     else if (said === 'slip') { missed = 'Slipped!'; ctx.toast(missed); sfx.drop(); }
     else if (said === 'wide') { missed = 'Missed the hoop'; ctx.toast(missed); sfx.drop(); }
     else if (said === 'lost') ctx.toast(missed || 'It rolled away');
-    else if (said === 'late') { ctx.toast('Too slow!'); sfx.drop(); }
+    else if (said === 'late') sfx.drop();
     else if (said === 'in') {
-      const got = game.results[game.i], off = Math.hypot(game.ball[0] - game.hoop[0], game.ball[1] - game.hoop[1]);
+      const off = Math.hypot(game.ball[0] - game.hoop[0], game.ball[1] - game.hoop[1]);
       game.hopIn();
-      sfx.points(Math.round(got / 10));
+      sfx.points(game.made + 2); // up the scale, ball by ball
       burst();
       ctx.score(game.score);
-      pop(`${off < 0.03 ? 'Swish!' : off > 0.055 ? 'Just in!' : 'In!'}<b>+${got}</b>`, [game.hoop[0], game.hoop[1] - 0.17, 0.3]);
+      pop(`${off < 0.03 ? 'Swish!' : off > 0.055 ? 'Just in!' : 'In!'}<b>+${POINTS}</b>`, [game.hoop[0], game.hoop[1] - 0.17, 0.3]);
     }
   };
-
-  ctx.time(1, `${points(0)} pts`);
 
   let press = false, acc = 0, wait = 0, padWas = true;
   ctx.onPress((code) => { if (code === 'Space') press = true; });
@@ -159,8 +160,8 @@ export default async function start(ctx) {
         press = false;
         if (said) tell(said);
       }
-      ctx.time(1 - game.t / TRY_STEPS, `${points(game.t)} pts`);
-      if (game.over) { showTries(); wait = game.finished ? 0.9 : 0.8; }
+      showClock();
+      if (game.over) wait = game.finished ? 0.8 : 0.5;
     },
     dispose() {
       env.setPractice(false); // other games use this arm with the benchmark's own limit

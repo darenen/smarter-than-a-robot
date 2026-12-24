@@ -17,7 +17,7 @@ const envs = await loadScenes();
 const make = ({ key, seed }) => makeRound(envs[key], key, new Rng(seed));
 
 // --- a run
-check('a run has 7 rounds, the same for the same seed', plan(3).length === ROUNDS && JSON.stringify(plan(3)) === JSON.stringify(plan(3)) && JSON.stringify(plan(3)) !== JSON.stringify(plan(4)));
+check('a run has 4 rounds, the same for the same seed', plan(3).length === ROUNDS && JSON.stringify(plan(3)) === JSON.stringify(plan(3)) && JSON.stringify(plan(3)) !== JSON.stringify(plan(4)));
 const seen = new Set();
 for (let s = 0; s < 40; s++) for (const r of plan(s)) seen.add(r.key);
 check('every scene turns up', Object.keys(SCENES).every((k) => seen.has(k)));

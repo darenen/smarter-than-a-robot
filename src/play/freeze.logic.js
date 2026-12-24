@@ -15,8 +15,8 @@ import { Rng } from '../core/rng.js';
 
 export const FPS = 50; // clip frames per second of screen time
 export const AHEAD = FPS; // frames to predict: one second
-export const ROUNDS = 7;
-export const ANSWER = 6; // seconds to answer
+export const ROUNDS = 4;
+export const ANSWER = 4; // seconds to answer
 export const MAX_SCORE = ROUNDS * 100;
 
 const sign = (rng) => (rng.random() < 0.5 ? -1 : 1);
@@ -121,13 +121,12 @@ export const SCENES = {
 };
 
 // easiest first; where there's a choice, each run draws one
-const ORDER = [['puck'], ['pendulum'], ['cup'], ['arm'], ['cart'], ['walker', 'cheetah', 'hopper'], ['acrobot']];
+const ORDER = [['puck'], ['pendulum', 'cup'], ['arm', 'cart'], ['walker', 'cheetah', 'hopper', 'acrobot']];
 
 /** The scenes of one run, in order: [{key, seed}]. */
 export function plan(seed) {
   const rng = new Rng(seed);
-  const mix = (list) => list.map((k) => [rng.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  return [ORDER[0], ...mix(ORDER.slice(1, 4)), ...mix(ORDER.slice(4))].map((keys) => ({ key: keys[Math.floor(rng.random() * keys.length)], seed: Math.floor(rng.random() * 2 ** 32) }));
+  return ORDER.map((keys) => ({ key: keys[Math.floor(rng.random() * keys.length)], seed: Math.floor(rng.random() * 2 ** 32) }));
 }
 
 /** Get an env of your own ready for its scene: friction, no targets lying around. */

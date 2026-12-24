@@ -173,7 +173,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  for (const g of G.GAMES.filter((x) => !x.maze && !x.task)) {
+  for (const g of G.GAMES.filter((x) => !x.task)) {
     const task = DMC_TASKS.find((t) => t.id === g.id);
     check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
@@ -192,10 +192,8 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${g.name}: a robot to play behind the menu`, [...DMC_TASKS, ...MW_TASKS].some((t) => t.id === g.attract));
     check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
   }
-  // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
-  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => (g.variants ?? []).map((v) => v[2])).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
-  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('point_mass-easy') === null && G.gameSpeed('humanoid-run') === null);
-  check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
+  check('the menu is a full 3 by 2 grid', G.GAMES.length === 6 && new Set(G.GAMES.map((g) => g.name)).size === 6);
+  check('every arcade game saves its best in a place of its own', new Set(G.GAMES.filter((g) => g.task).map(G.playKey)).size === 5 && G.playKey(G.gameById('claw')) !== 'play:claw');
   {
     const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];
     const goal = (you, step) => { const g = G.nextGoal(bd, you, step); return g && `${g.name ?? 'round'} ${g.value}`; };
@@ -211,17 +209,6 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check('live board keeps three above you', G.boardRows(bd, 420, 'Me').filter((r) => !r.gap).map((r) => r.rank).join() === '1,2,3,8,9,10,11,12');
   }
 
-  // variants (Reach's target size): real DMC tasks with a board, a robot to watch, and the same kind of episode
-  for (const g of G.GAMES.filter((x) => x.variants)) {
-    const base = DMC_TASKS.find((x) => x.id === g.id);
-    for (const [vid, label] of g.variants) {
-      const vt = DMC_TASKS.find((x) => x.id === vid);
-      check(`${g.name} · ${label}: a DMC task like ${g.id}`, !!vt && !!vt.episodic === !!base.episodic && vt.domain === base.domain);
-      check(`${g.name} · ${label}: board and robot`, G.robotBoard(vid, policies).length >= 5 && (policies[vid] ?? []).length > 0);
-      check(`${g.name} · ${label}: found from its task`, G.gameForTask(vid) === g);
-    }
-  }
-  check('variant titles', G.gameTitle('reacher-hard') === 'Reach · small target' && G.gameTitle('point_mass-easy') === 'Park' && G.gameTitle('humanoid-run') === null);
   // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
   for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
   // rows: short boards in full; long ones keep the top three, you and your neighbours
@@ -251,7 +238,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 {
   const { MAZE_TASKS, MazeEnv, generateLayout, mazeBoard } = await import('../src/envs/maze/maze.js');
   const { Rng } = await import('../src/core/rng.js');
-  check('the home screen has a maze game for every size', G.GAMES.some((g) => g.maze) && G.MAZE_SIZES.every((n) => MAZE_TASKS.some((t) => t.id === G.mazeId(n))));
+  check('All games has a maze of every size', G.MAZE_GOAL.length <= 40 && G.MAZE_SIZES.every((n) => MAZE_TASKS.some((t) => t.id === G.mazeId(n))));
   for (const task of MAZE_TASKS) {
     let sound = true;
     for (let seed = 1; seed <= 25; seed++) {

@@ -7,8 +7,8 @@ import { Rng } from '../core/rng.js';
 import { unpack, rival } from './freeze.rival.js';
 import { SCENES, ROUNDS, FPS, ANSWER, plan, prepareEnv, makeRound, mark, points } from './freeze.logic.js';
 
-const LOOK = 0.6; // seconds the first frame stands still, so you can find the dot
-const SHOW = 1.3; // seconds the answer stays up
+const LOOK = 0.45; // seconds the first frame stands still, so you can find the dot
+const SHOW = 1; // seconds the answer stays up
 const FOV = 40;
 const ORANGE = '#ff9340', CYAN = '#00e5ff';
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -19,7 +19,7 @@ export default async function start(ctx) {
   const picture = r3.renderer.domElement;
   const hud = el.parentElement;
   const todo = plan(ctx.seed);
-  el.innerHTML = '<canvas></canvas><button class="halt" aria-label="Pause" hidden>II</button>';
+  el.innerHTML = '<canvas></canvas>';
   const canvas = el.querySelector('canvas'), g = canvas.getContext('2d');
   const add = (cls, html) => { el.insertAdjacentHTML('beforeend', `<div class="${cls}">${html}</div>`); return el.lastElementChild; };
 
@@ -233,10 +233,6 @@ export default async function start(ctx) {
   addEventListener('blur', letGo);
   const resized = () => { if (!dead) layout(); };
   addEventListener('resize', resized);
-  // The shell has a pause button only for games with on-screen controls: press Esc for them.
-  const halt = el.querySelector('.halt');
-  halt.hidden = !ctx.touch;
-  halt.onclick = () => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape' })); };
 
   ctx.time(1); // before the shell measures the HUD
   show();
@@ -245,7 +241,6 @@ export default async function start(ctx) {
   return {
     frame(dt) {
       t += dt;
-      halt.hidden = !ctx.touch;
       const { round } = now, left = ANSWER - t;
       if (phase === 'look' && t >= LOOK) enter('watch');
       else if (phase === 'watch') {

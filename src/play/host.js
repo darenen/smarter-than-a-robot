@@ -22,7 +22,6 @@
 //   el                      an empty full-screen layer above the picture for your own HTML
 //   score(n)                your score so far: updates the HUD and the board, calls out robots you pass
 //   time(fraction, text)    the bar at the top (fraction left), or time(null) to hide it
-//   tries(list)             instead of a clock: one box per try, 'hit' | 'miss' | null (still to come)
 //   label(text)             a short line under your score
 //   toast(text), sfx        a call-out; sounds
 //   touch                   on-screen controls are showing
@@ -73,7 +72,6 @@ export async function playCustom(info, d) {
     <div class="hud-top">
       <div class="hud-box hud-title"><span class="name">${esc(info.name)}</span></div>
       <div class="hud-box hud-time" id="clock" hidden><div class="row" style="justify-content:space-between"><span class="small muted">TIME</span><span class="small" id="tlabel"></span></div><div class="bar"><i id="tbar"></i></div></div>
-      <div class="hud-box play-tries" id="tries" hidden></div>
       <div class="hud-box hud-score play-score"><div class="line"><span class="you">SCORE</span><span></span><span class="num" id="ynum">${fmt(0)}</span></div><div class="small muted" id="plabel" hidden></div></div>
     </div>
     <div class="hud-box hud-board" id="board"></div>
@@ -83,7 +81,7 @@ export async function playCustom(info, d) {
     </div>
   </div>${loadingHTML}<div id="overlay"></div>`, { playing: true });
   const $ = (s) => $app.querySelector(s);
-  const overlay = $('#overlay'), els = { ynum: $('#ynum'), tbar: $('#tbar'), tlabel: $('#tlabel'), clock: $('#clock'), tries: $('#tries'), label: $('#plabel'), board: $('#board') };
+  const overlay = $('#overlay'), els = { ynum: $('#ynum'), tbar: $('#tbar'), tlabel: $('#tlabel'), clock: $('#clock'), label: $('#plabel'), board: $('#board') };
 
   const toast = (text) => {
     overlay.querySelector('.toast')?.remove();
@@ -134,10 +132,6 @@ export async function playCustom(info, d) {
       els.tbar.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
       els.tlabel.textContent = text;
     },
-    tries(list) {
-      els.tries.hidden = false;
-      els.tries.innerHTML = list.map((t, i) => `<i class="${t ?? ''}" role="img" aria-label="try ${i + 1}: ${t ?? 'to come'}"></i>`).join('');
-    },
     label(text) { els.label.hidden = !text; els.label.textContent = text ?? ''; },
     finish() {
       if (state.over || !state.running) return;
@@ -148,7 +142,7 @@ export async function playCustom(info, d) {
   };
 
   const addTouch = () => {
-    if (unTouch || !controls.length) return;
+    if (unTouch) return;
     $('.hud').classList.add('touch-mode');
     unTouch = mountTouchControls($('.hud'), input, controls, { metaworld: false, camera: false, fine: false });
     placeBoard();

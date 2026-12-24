@@ -371,7 +371,7 @@ kbd.unbound { opacity: 0.5; }
 .io-scores small { font: 1rem/1 var(--body); color: var(--muted); }
 .io-title { margin: 0; font-size: clamp(11px, 3.4vw, 17px); line-height: 1.5; }
 .io-title span { display: block; font-size: clamp(38px, 11.5vw, 60px); line-height: 1.15; color: var(--robot); text-shadow: 4px 4px 0 #0a4a8f; }
-.io-games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.io-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .io-game { position: relative; display: grid; gap: 1px; padding: 9px 2px 5px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
 .io-game b { font: 12px/1.4 var(--display); text-transform: uppercase; }
 .io-game span { font-size: 0.95rem; line-height: 1; color: var(--muted); }
@@ -479,14 +479,15 @@ kbd.unbound { opacity: 0.5; }
 .play-tap { display: none; touch-action: none; cursor: crosshair; }
 .play-tap.on { display: block; pointer-events: auto; } /* #app.playing lets clicks through to the canvas */
 .play-layer { pointer-events: none; }
-.play-tries { display: flex; gap: 6px; }
-.play-tries[hidden] { display: none; }
-.play-tries i { width: 18px; height: 18px; box-shadow: inset 0 0 0 2px var(--line); }
-.play-tries .hit { background: var(--good); box-shadow: none; }
-.play-tries .miss { background: var(--bad); box-shadow: none; }
 /* small windows and phones on their side: clock and score give way, or the score hangs off the screen */
 @media (max-width: 800px) {
   .hud-top:has(.play-score) { flex-wrap: wrap; }
   .hud-top:has(.play-score) .hud-time { flex: 1 1 110px; min-width: 0; }
   .play-score { min-width: 150px; }
 }
+
+/* All games: the maze stands on its own above the two suites */
+.maze-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 24px; padding: 14px 16px; border: 2px solid var(--line); }
+.maze-row > div:first-child { flex: 1 1 320px; }
+.maze-row p { margin: 6px 0 0; max-width: 60ch; }
+.maze-row .row { gap: 8px; }

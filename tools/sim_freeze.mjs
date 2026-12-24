@@ -4,7 +4,7 @@
 //   taskpolicy -b node tools/sim_freeze.mjs <folder from tools/train_freeze.mjs> [runs]
 import fs from 'node:fs';
 import { Rng } from '../src/core/rng.js';
-import { SCENES, AHEAD, FPS, plan, makeRound, advance, mark, points } from '../src/play/freeze.logic.js';
+import { SCENES, AHEAD, FPS, ROUNDS, plan, makeRound, advance, mark, points } from '../src/play/freeze.logic.js';
 import { SIZES, loadScenes, guess as ask } from './train_freeze.mjs';
 
 const dir = process.argv[2], RUNS = Number(process.argv[3] ?? 200);
@@ -74,7 +74,7 @@ for (let run = 0; run < RUNS; run++) {
 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const keys = Object.keys(SCENES);
-console.log(`${RUNS} runs, clips stop after ${(secs / RUNS / 7).toFixed(2)} s on average. Out of 700; then points per round by scene.`);
+console.log(`${RUNS} runs, clips stop after ${(secs / RUNS / ROUNDS).toFixed(2)} s on average. Out of ${100 * ROUNDS}; then points per round by scene.`);
 console.log(`${''.padEnd(26)}mean    ±  p10  p90 | ${keys.map((k) => k.slice(0, 8).padStart(8)).join(' ')}`);
 for (const [name, { runs, by }] of Object.entries(got).sort((a, b) => mean(b[1].runs) - mean(a[1].runs))) {
   const m = mean(runs), se = Math.sqrt(mean(runs.map((x) => (x - m) ** 2)) / runs.length), sorted = [...runs].sort((a, b) => a - b);

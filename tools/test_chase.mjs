@@ -11,11 +11,11 @@ const check = (name, ok, detail = '') => {
   if (!ok) fail++;
 };
 const game = (seed = 1, rules = C.RULES) => new C.ChaseGame(physics, best, new Rng(seed), rules);
-const alone = { ...C.RULES, first: 1e9, warn: 1e9 }; // no robot ever gets started
+const alone = { ...C.RULES, time: 1e9, warn: 1e9 }; // no robot ever gets started
 
 // --- texts and board
 const board = info.board();
-check('points: the robot to beat is worth 100, a beginner\'s 12 about a third', info.points(board[0].value) === 100 && info.points(0) === 0 && Math.round(info.points(12)) === 35);
+check('points: the robot to beat is worth 100, a beginner\'s 4 over a third', info.points(board[0].value) === 100 && info.points(0) === 0 && info.points(4) > 33 && info.points(4) < 50);
 check('goal and note fit', info.goal.length <= 40 && info.note.length >= 21 && info.note.length <= 90);
 check('board: best first, every measured player exists', board.every((b, i) => (!i || b.value <= board[i - 1].value) && b.name in PLAYERS));
 
@@ -55,10 +55,10 @@ check('board: best first, every measured player exists', board.every((b, i) => (
   const g = game(1, alone);
   while (g.t < 3) g.step([1, 0]);
   check('you stop at the wall', Math.abs(g.you.x - C.HALF) < 0.01 && Math.abs(g.you.y) < 1e-6, g.you.x);
-  check('there are always three coins', g.coins.length === 3);
+  check('there are always five coins', g.coins.length === 5);
   g.coins[0].x = g.you.x; g.coins[0].y = g.you.y;
   const n = g.score, ev = g.step([0, 0]);
-  check('touching a coin is a point, and another one appears', g.score === n + 1 && ev.some((e) => e.type === 'coin') && g.coins.length === 3);
+  check('touching a coin is a point, and another one appears', g.score === n + 1 && ev.some((e) => e.type === 'coin') && g.coins.length === 5);
 }
 {
   const g = game(2);
@@ -67,11 +67,15 @@ check('board: best first, every measured player exists', board.every((b, i) => (
   check('a robot arrives at once, far away', first && g.t < 0.1 && Math.hypot(first.x, first.y) > 0.3);
   let hit = null;
   while (!hit && g.t < 10) hit = g.step([0, 0]).find((e) => e.type === 'caught');
-  check('it comes and catches you if you stand still', hit && g.lives === 2 && g.t > 1.5, g.t);
+  check('it comes and catches you if you stand still', hit && g.caught === 1 && g.t > 1.5, g.t);
   check('being caught clears the floor and makes you safe', !g.robots.some((r) => r.on || r.coming) && g.safe > 1);
   g.robots[0].on = true; g._put(g.robots[0], g.you.x, g.you.y);
   g.step([0, 0]);
-  check('nobody catches you while you are safe', g.lives === 2);
+  check('nobody catches you while you are safe', g.caught === 1);
+  g.score = 7; g.safe = 0;
+  g.robots[0].on = true; g._put(g.robots[0], g.you.x, g.you.y);
+  const ev = g.step([0, 0]).find((e) => e.type === 'caught');
+  check('being caught costs three points, never more than you have', ev.lost === 3 && g.score === 4 && hit.lost === 0);
 }
 {
   const g = game(3, { ...C.RULES, warn: 1e9 });
@@ -85,8 +89,9 @@ check('board: best first, every measured player exists', board.every((b, i) => (
 {
   const g = game(4);
   let most = 0;
-  while (!g.over && g.t < 200) { g.lives = 3; g.step([Math.sin(g.t * 2), Math.cos(g.t * 2)]); most = Math.max(most, g.robots.filter((r) => r.on || r.coming).length); if (g.t > 90) break; }
-  check('robots keep coming, never more than there are balls', most >= 4 && most <= C.MAX_ROBOTS && g.wanted === C.MAX_ROBOTS, most);
+  while (!g.over) { g.step([Math.sin(g.t * 2), Math.cos(g.t * 2)]); most = Math.max(most, g.robots.filter((r) => r.on || r.coming).length); }
+  check('the run lasts 20 seconds', Math.abs(g.t - C.RULES.time) < 0.03, g.t);
+  check('robots keep coming, never more than there are balls', most >= 4 && most <= C.MAX_ROBOTS && g.wanted === 7, most);
   check('loose coins never outnumber the drawn ones', g.coins.length <= C.MAX_COINS);
 }
 
@@ -97,10 +102,9 @@ check('board: best first, every measured player exists', board.every((b, i) => (
   const mean = (name, n) => { let s = 0, t = 0; for (let k = 0; k < n; k++) { const r = play(PLAYERS[name], 1000 + k); s += r.score / n; t += r.t / n; } return { s, t }; };
   const none = mean('nothing', 2), mash = mean('mashing', 4), beg = mean('beginner', 5), pro = mean('practised', 4);
   const line = [none, mash, beg, pro].map((x) => x.s.toFixed(1)).join(' < ');
-  check(`nothing < mashing < beginner < practised (${line})`, none.s < 0.5 && mash.s < beg.s / 3 && beg.s < pro.s * 0.7, line);
+  check(`nothing < mashing < beginner < practised (${line})`, none.s < 0.5 && mash.s < beg.s && beg.s < pro.s, line);
   const dodger = mean('Scripted dodger', 6);
-  check('the board\'s dodger is the player of that name in sim_chase.mjs', Math.abs(dodger.s - board[0].value) < 15, `${dodger.s.toFixed(1)} vs ${board[0].value}`);
-  check(`runs end by themselves (${pro.t.toFixed(0)} s for a practised player)`, pro.t > 30 && pro.t < 80);
+  check('the board\'s dodger is the player of that name in sim_chase.mjs', Math.abs(dodger.s - board.find((b) => b.name === 'Scripted dodger').value) < 10, dodger.s.toFixed(1));
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nall ok');

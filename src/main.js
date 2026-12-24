@@ -8,7 +8,7 @@ import { Input } from './input/input.js';
 import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
-import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
+import { GAMES, gameById, playKey, nextGoal, robotBoard, boardRows, MAZE_SIZES, MAZE_GOAL, mazeId } from './game/games.js';
 import { remember } from './core/remember.js';
 import { scoreSheet, nextGame, shareText, topRobot } from './game/rating.js';
 import { homeLine, pointsHTML, resultTotal, showTitle, openScoreCard } from './ui/total.js';
@@ -50,7 +50,6 @@ const defaultSpeed = (task) => ({ metaworld: 0.5, maze: 1.5 }[task.suite] ?? 1);
 /** A score as shown: maze results have a decimal (published means), the rest are whole numbers. */
 const num = (task, v) => (task.fmt ? task.fmt(v) : task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
 const mazeMinutes = (t) => Math.round((t.steps / 6 / 60) * 2) / 2;
-const mazeNote = (t) => `Find the ball that matches the border, over and over. The maze never changes, so remember it. ${mazeMinutes(t)} minutes.`;
 
 // Control levels for the legged bodies (DmcEnv.setLevel). Easy and medium
 // results are kept apart from hard ones: their own personal bests and replays.
@@ -58,7 +57,7 @@ const assistable = (task) => task.assist === true;
 const LEVELS = ['easy', 'medium', 'hard'];
 const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const levelOf = (task, level) => (assistable(task) && (level === 'easy' || level === 'medium') ? level : 'hard');
-const resultKey = (task, level) => (task.suite === 'play' ? `play:${task.id}` : levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
+const resultKey = (task, level) => (task.suite === 'play' ? playKey(task) : levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
 const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
 /** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
 function ctrlNote(level, task) {
@@ -415,14 +414,8 @@ const wideHome = matchMedia('(min-width: 1000px)');
 /** Wide screens: the menu's card sits left and the game's robot walks on the right. */
 const placeRobot = () => renderer?.setShift(wideHome.matches && $app.querySelector('.io-home') ? 0.22 : 0);
 wideHome.addEventListener('change', () => { if (attractOn) placeRobot(); });
-const savedMazeSize = () => (MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0]);
-/** The task a game starts: a game with variants (Reach's target size) or maze sizes remembers which one you picked. */
-function taskOf(g) {
-  if (g.task) return g.task;
-  if (g.maze) return mazeTaskById(mazeId(savedMazeSize()));
-  const saved = S.getSetting(`variant:${g.id}`);
-  return taskById(g.variants?.some(([id]) => id === saved) ? saved : g.variants?.[0][0] ?? g.id);
-}
+/** The task a game starts. */
+const taskOf = (g) => g.task ?? taskById(g.id);
 /** Your points in every home-screen game, the total and its title. */
 const mySheet = () => scoreSheet(S.getBest, POLICIES);
 function homeScreen() {
@@ -454,27 +447,9 @@ function homeScreen() {
       b.tabIndex = on ? 0 : -1;
     });
     const lv = $app.querySelector('#io-level');
-    if (t.suite === 'maze') {
-      // the maze's "difficulty" is its size, as in the benchmark
-      lv.innerHTML = `<div class="field"><div class="seg" id="mazesize" role="group" aria-label="Maze size">${MAZE_SIZES.map((n) => `<button data-size="${n}" class="${n === t.size ? 'on' : ''}" aria-pressed="${n === t.size}">${n}×${n}</button>`).join('')}</div></div>
-        <p class="small muted">${esc(mazeNote(t))}</p>`;
-      lv.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
-        S.setSetting('mazeSize', +b.dataset.size);
-        update();
-      }));
-    } else if (game.variants) {
-      lv.innerHTML = `<div class="field"><div class="seg" id="variant" role="group" aria-label="Target">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label)}</button>`).join('')}</div></div>
-        <p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
-      lv.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
-        S.setSetting(`variant:${game.id}`, b.dataset.variant);
-        update();
-      }));
-    } else {
-      lv.innerHTML = `<p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
-    }
+    lv.innerHTML = `<p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
     const km = KEYS.getKeyMap(t);
-    $app.querySelector('#io-keys').innerHTML = t.suite === 'play' ? playKeys(t) : t.suite === 'maze'
-      ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
+    $app.querySelector('#io-keys').innerHTML = t.suite === 'play' ? playKeys(t)
       : controlsOf(t).map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + '<span><kbd>Shift</kbd> small moves</span>';
     const mine = S.getBest(resultKey(t));
     const board = robotBoard(t.id, POLICIES);
@@ -499,7 +474,7 @@ function homeScreen() {
   };
   // the arrows move the cursor around the menu from anywhere on the page, Enter
   // starts: on the window, because a click on a blank spot takes the focus away
-  const COLS = 4;
+  const COLS = 3;
   const home = $app.querySelector('.io-home');
   const onKeys = (e) => {
     if (!home.isConnected) return removeEventListener('keydown', onKeys);
@@ -583,10 +558,10 @@ const mazeAboutHTML = (task) => `<p class="small">The scores are from the Memory
 async function ioPlay(task) {
   if (task.suite === 'play') return arcadeRun(task);
   const board = robotBoard(task.id, POLICIES);
-  const title = task.suite === 'maze' ? `Maze ${task.size}×${task.size}` : gameTitle(task.id) ?? task.name;
+  const title = task.suite === 'maze' ? `Maze ${task.size}×${task.size}` : gameById(task.id)?.name ?? task.name;
   const prev = S.getBest(resultKey(task))?.score ?? 0;
   const before = mySheet();
-  const r = await playEpisode({ task, speed: gameSpeed(task.id) ?? defaultSpeed(task), title, allowRestart: true, board, player: S.getSetting('name', '') || 'You', myBest: prev > 0 ? prev : null });
+  const r = await playEpisode({ task, speed: defaultSpeed(task), title, allowRestart: true, board, player: S.getSetting('name', '') || 'You', myBest: prev > 0 ? prev : null });
   if (!r) return homeScreen();
   afterRun({ task, board, title, r, before });
 }
@@ -596,7 +571,7 @@ async function afterRun({ task, board, title, r, before }) {
   const key = resultKey(task), first = !S.getBest(key);
   const pb = S.recordResult(key, r) && !first; // your first score is no record
   const now = mySheet();
-  const all = now.played === GAMES.length && before.played < GAMES.length; // the last of the eight: the verdict, new or not
+  const all = now.played === GAMES.length && before.played < GAMES.length; // the last of the six: the verdict, new or not
   if (now.title.at > before.title.at || all) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
   ioResult({ task, board, title, r, pb, before: before.total, fresh: first ? 'first' : true });
 }
@@ -655,7 +630,8 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   const placed = fresh === 'first' && robotsBeaten > 0 && rank <= board.length / 2; // a good first go: say so (it can't be a "new best")
   const best = S.getBest(resultKey(task))?.score ?? 0;
   const sheet = mySheet();
-  const after = gameById(nextGame(sheet, (mine ? task : gameForTask(task.id) ?? GAMES.find((g) => g.maze)).id)?.id);
+  const after = gameById(nextGame(sheet, task.id)?.id);
+  const goOn = after && S.getBest(resultKey(taskOf(after))) === null; // on your first way round, the big button goes on to the next game
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}</div>
     <h2 class="${next && !pb && !placed ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : placed ? `${ordinal(rank)} place` : 'Game over'}</h2>
@@ -667,8 +643,8 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
         : `<div class="hs-row${row.you ? ' you' : ''}${row.human ? ' human' : ''}"><span>${ordinal(row.rank)}</span><span>${esc(row.name)}</span><b>${num(task, row.value)}</b></div>`)).join('')}
     </div>
     <p class="io-line">${aim ? `<b class="you">${toGo}</b> more to ${aim.name ? `pass <b class="${aim.human ? '' : 'bot'}">${esc(aim.name)}</b>` : `reach <b class="gold">${num(task, aim.value)}</b>`}` : '<b class="gold">You beat every robot on the board.</b>'}</p>
-    ${resultTotal(sheet, before, fresh)}
-    <div class="row io-next"><button class="btn big" id="again">Play again</button>${after ? `<button class="btn ghost" id="next">Next: ${esc(after.name)}</button>` : ''}<button class="btn ghost" id="home">Games</button></div>
+    ${gameById(task.id) ? resultTotal(sheet, before, fresh) : ''}
+    <div class="row io-next">${goOn ? `<button class="btn big" id="next">Next: ${esc(after.name)}</button><button class="btn ghost" id="again">Play again</button>` : `<button class="btn big" id="again">Play again</button>${after ? `<button class="btn ghost" id="next">Next: ${esc(after.name)}</button>` : ''}`}<button class="btn ghost" id="home">Games</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
     <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${mine ? task.about : maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details>${canReplay ? '<button class="linkish" id="watch">Replay</button>' : ''}<button class="linkish" id="share">Copy result</button></div>
   </div></div>`);
@@ -694,7 +670,7 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
     ioResult({ task, board, title, r, pb, before, fresh: false });
   });
   $app.querySelector('#home').addEventListener('click', () => (location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
-  again.focus();
+  (goOn ? $app.querySelector('#next') : again).focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -740,9 +716,12 @@ function arcadeScreen(arg) {
   setScreen(`${topbar('arcade')}<section class="screen"><div class="wrap">
     <h2>Arcade</h2>
     <p class="muted">Pick a benchmark, then any task in it. Play as often as you like.</p>
+    <section class="maze-row" aria-labelledby="maze-h"><div><h3 id="maze-h">Memory Maze</h3><p class="small muted">Find the ball that matches the border, over and over. The maze never changes, so remember it. The smallest takes ${mazeMinutes(mazeTaskById(mazeId(MAZE_SIZES[0])))} minutes, the biggest ${mazeMinutes(mazeTaskById(mazeId(MAZE_SIZES.at(-1))))}.</p></div>
+      <div class="row">${MAZE_SIZES.map((n) => `<button class="btn ghost small" data-size="${n}">${n}×${n}</button>`).join('')}</div></section>
     <div class="suite-tabs" role="tablist" aria-label="Benchmarks">${SUITES.map(tabBtn).join('')}</div>
     <div id="arcade-panel" role="tabpanel"></div>
   </div></section>`);
+  $app.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => ioPlay(mazeTaskById(mazeId(+b.dataset.size)))));
   const tabs = [...$app.querySelectorAll('[role=tab]')];
   const panel = $app.querySelector('#arcade-panel');
   const select = (id, focus = false) => {
@@ -1123,7 +1102,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     setTimeout(() => t.remove(), 1900);
   };
   // small rewards along the way: a rising blip for every 100 points, and a
-  // call when you get to the target or lose it (Park, Reach)
+  // call when you get to the target or lose it (Park)
   let acted = isMaze; // have you touched the controls yet?
   let hundreds = 0;
   let holding = false;
@@ -1331,8 +1310,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
     }));
     runner.show();
     // countdown: 3-2-1 with the goal the first time, just READY? when you go again
-    const game = board && (isMaze ? GAMES.find((g) => g.maze) : gameForTask(task.id));
-    const goal = game?.goal;
+    const goal = board && (isMaze ? MAZE_GOAL : gameById(task.id)?.goal);
     const quick = autopilot || lastPlayed === task.id;
     lastPlayed = autopilot ? null : task.id;
     let n = quick ? 1 : 3;
@@ -1573,13 +1551,13 @@ function aboutScreen() {
     <ul>
       ${B.METHOD_IDS.map((m) => `<li><b>${B.METHODS[m].name}</b> (${B.METHODS[m].year}): ${esc(B.METHODS[m].blurb)}</li>`).join('')}
       <li><b>Scripted expert</b> (Meta-World): the hand-written policies that ship with Meta-World. They run live in your browser when you press "Watch the robot".</li>
-      <li><b>SAC robots trained for this site:</b> for ${Object.keys(POLICIES).length} DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port, and they are on the Park and Reach leaderboards because their early checkpoints are real (the published curves jump straight from 0 to 100K steps).</li>
+      <li><b>SAC robots trained for this site:</b> for ${Object.keys(POLICIES).length} DeepMind Control tasks, SAC agents were trained on the real dm_control tasks and saved at several training budgets (10K to 1M steps). Watch one play live from any of those task pages. Their scores are averaged over 10 episodes, measured in this browser port, and they are on Park's leaderboard because their early checkpoints are real (the published curves jump straight from 0 to 100K steps). The robots in Knockdown, Race and Chase are these same agents.</li>
       <li><b>Random policy</b> and <b>do nothing</b> baselines, measured with this exact port.</li>
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
-    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Meta-World and Reach run at half speed) doesn't change the benchmark: it counts control steps, not seconds.</p>
-    <p>Maze, Park and Reach are the benchmarks as they are. Chase, Claw, Soccer, Freeze and Judge are arcade games built from the same robots and physics: "How the robots compare", on each result, says what we changed and how we got the robots' scores. The titles your total earns are real models, at the sizes their makers published. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
+    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Meta-World runs at half speed) doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Park, the Memory Maze and everything under All games are the benchmarks as they are. Knockdown, Race, Claw, Freeze and Chase are arcade games built from the same robots and physics, so their scores aren't benchmark scores: "How the robots compare", on each result, says what we changed and how we got the robots' scores. The titles your total earns are real models, at the sizes their makers published. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
     <p>MuJoCo, dm_control and LabMaze (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · Memory Maze (MIT, J. Pasukonis) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
   </div></section>`);

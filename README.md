@@ -1,19 +1,19 @@
 # Are You Smarter Than a Robot?
 
-Eight short arcade games built on real robot-learning benchmarks (**DeepMind
-Control Suite**, **Meta-World** and **Memory Maze**). Dodge trained robots,
-work a claw machine, guess what physics does next, and climb a high-score
-table of real robots. Your total over all eight says what size of AI model you
-are. The original benchmarks are all there to play too. It looks like an old
+Six arcade games of about 20 seconds each, built on real robot-learning
+benchmarks (**DeepMind Control Suite** and **Meta-World**). Knock down walking
+robots, outrun them, dodge them, work a claw machine, and climb a high-score
+table of real robots. Your total over all six says what size of AI model you
+are. The original benchmarks, **Memory Maze** included, are all there to play too. It looks like an old
 arcade machine: pixel type, and the 3D view drawn at about 300 lines (the
 **Pixels** link on the menu turns that off).
 
 ![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
 
-| Chase: grab the coins, dodge the trained robots | Meta-World Pick & Place, side view inset |
+| Knockdown: stop the trained walkers before they reach you | Meta-World Pick & Place, side view inset |
 |---|---|
-| ![Chase with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
-| **Watch a robot learn: SAC walker at 500K steps** | **Your total over all eight games is a title** |
+| ![Knockdown with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| **Watch a robot learn: SAC walker at 500K steps** | **Your total over all six games is a title** |
 | ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![You are a 175B model, straight out of 2020](docs/screenshots/results.jpg) |
 
 <img src="docs/screenshots/phone.jpg" width="200" align="right" alt="Phone layout with a stick, grip and up/down buttons">
@@ -23,7 +23,31 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Maze (home screen):** DeepMind's Memory Maze in first person. Roll a
+- **Knockdown (home screen):** trained walkers and runners come at you down
+  five lanes; click or tap one to fire a ball at it. A robot that stays up is
+  the trained policy catching its balance, so go for the head. Walkers pay 10,
+  runners 30, and one that gets past you costs 10.
+- **Race (home screen):** run DeepMind's walker against three trained ones. Tap
+  left, right, left, right: each tap plays half a stride of the best runner's
+  own gait, so rhythm wins and mashing trips you up. You also get a small push
+  while you're in stride, or no person would keep up.
+- **Claw (home screen):** Meta-World's basketball task as an arcade claw
+  machine. You aim, an autopilot does the drop, the grip and the lift. As many
+  balls as you can in 20 seconds.
+- **Freeze (home screen):** a robot moves, time stops, and you tap where the
+  orange dot will be one second later. Four rounds, from a sliding puck to a
+  whole robot in motion, with a small robot guessing next to you. The robots to beat
+  are small neural networks trained on this physics (`tools/train_freeze.mjs`)
+  and two simple rules.
+- **Chase (home screen):** grab coins while real trained robots hunt you. Each
+  hunter is a SAC agent trained for this site to drive a ball to the middle of
+  the point-mass arena; here it is told that you are the middle. Two robots
+  that touch crash, and each crash makes coins worth more (up to three times)
+  until you're caught. Being caught costs 3 points.
+- **Park (home screen):** DeepMind Control's point mass: steer a sliding ball
+  onto a target and hold it there. The benchmark's own 1,000-step episode, so
+  getting there fast is the whole game.
+- **Memory Maze (All games):** DeepMind's Memory Maze in first person. Roll a
   ball through a random maze and touch the coloured ball shown on the border;
   each catch scores 1 and asks for another colour. The maze stays the same for
   the whole run, so remembering where things are is the game. Four sizes
@@ -34,32 +58,9 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   from above with your path drawn in (pale blue at the start to gold at the
   end) and a ring where you found each ball. On phones: turn buttons under
   the left thumb, a big forward button under the right.
-- **Park and Reach (home screen):** two short DeepMind Control games a person
-  can win: steer a sliding ball onto a target (point mass), and put a two-link
-  arm's tip on a target (reacher easy, or **Small target** for reacher hard),
-  at half speed, or it's over before a person can react.
-  Both keep the benchmark's own 1,000-step episode, so getting there fast is
-  the whole game.
-- **Chase (home screen):** grab coins while real trained robots hunt you. Each
-  hunter is a SAC agent trained for this site to drive a ball to the middle of
-  the point-mass arena; here it is told that you are the middle. Two robots
-  that touch crash, and each crash makes coins worth more (up to three times)
-  until you're caught. Three lives.
-- **Claw (home screen):** Meta-World's basketball task as an arcade claw
-  machine. You aim, an autopilot does the drop, the grip and the lift. Eight
-  balls, and faster is worth more.
-- **Soccer (home screen):** Meta-World's soccer task as a penalty shoot-out.
-  Turn the arrow, hold to wind up, let go to strike, past a keeper that gets
-  quicker every shot.
-- **Freeze (home screen):** a robot moves, time stops, and you tap where the
-  orange dot will be one second later. Seven rounds, from a sliding puck to a
-  double pendulum, with a small robot guessing next to you. The robots to beat are small neural networks trained on
-  this physics (`tools/train_freeze.mjs`) and two simple rules.
-- **Judge (home screen):** two robots do the same job side by side; pick the
-  one that trained longer. Ten rounds, and right answers build a bonus.
-- **Total score and title (home screen):** each of the eight games pays 0 to
+- **Total score and title (home screen):** each of the six games pays 0 to
   100 points for your best score in it: the random robot is 0, the best robot
-  on that game's board is 100. The total, out of 800, says what size of AI
+  on that game's board is 100. The total, out of 600, says what size of AI
   model you are, from *Untrained* through *a 1.5B model, straight out of 2019*
   to *Human*. Every step is a real model with the size its makers published
   (sources in `src/game/rating.js`). Click your title for a score card you can
@@ -129,7 +130,7 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     schedule and share line, saved bests, replays and score history, key
     bindings, touch button names, the arcade's task groups, the home
     leaderboards and the maze generator. `tools/test_rating.mjs` checks the
-    total and the titles, and `tools/test_<game>.mjs` each of the five new
+    total and the titles, and `tools/test_<game>.mjs` each of the five arcade
     games.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.

@@ -1,0 +1,14 @@
+/* Knockdown: points that float off a fallen robot, a crosshair for keys, a red flash when one gets past */
+.play-knock .pts { position: absolute; transform: translate(-50%, -50%); font: 22px/1 var(--display); color: var(--gold); text-shadow: 3px 3px 0 #000; animation: knock-up 0.9s steps(12) forwards; }
+.play-knock .pts.big { font-size: 32px; }
+.play-knock .pts.lost { color: var(--red, #ff5468); }
+@keyframes knock-up { 70% { opacity: 1; } to { margin-top: -46px; opacity: 0; } }
+.play-knock .cross { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: linear-gradient(#fff, #fff) center / 100% 4px no-repeat, linear-gradient(#fff, #fff) center / 4px 100% no-repeat; }
+.play-knock .hurt { position: absolute; inset: 0; border: 14px solid var(--red, #ff5468); animation: knock-hurt 0.4s steps(4) forwards; }
+@keyframes knock-hurt { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .play-knock .pts { animation-duration: 0.9s; animation-name: knock-fade; } }
+@keyframes knock-fade { 99% { opacity: 1; } to { opacity: 0; } }
+/* no keys to list */
+.play-knock ~ .hud .hud-keys { visibility: hidden; }
+/* the pause button for touch stays off the lanes */
+.play-knock ~ .hud .tbar { top: auto; left: auto; right: 14px; bottom: 14px; transform: none; }

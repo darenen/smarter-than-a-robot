@@ -1,7 +1,4 @@
-/* Chase: your lives are balls like yours, and the screen flashes when you're caught */
-.play-chase ~ .hud .play-tries i { border-radius: 50%; }
-.play-chase ~ .hud .play-tries i.hit { background: var(--human); }
-.play-chase ~ .hud .play-tries i.miss { background: none; box-shadow: inset 0 0 0 2px var(--line); }
+/* Chase: the screen flashes when you're caught */
 /* call-outs, the pause button and the phone's board stay off the arena */
 .play-chase ~ #overlay .toast { top: auto; bottom: 14px; }
 .play-chase ~ .hud .tbar { top: auto; left: auto; right: 14px; bottom: 14px; transform: none; }

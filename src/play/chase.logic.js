@@ -25,15 +25,15 @@ export const TOP = 0.1 * MOTOR * SPEED; // top speed along one axis, metres per 
 export const TAU = 0.3 / SPEED; // how long a ball takes to pick up speed, real seconds
 
 export const RULES = {
-  lives: 3,
-  coins: 3, // on the floor at any time (a crash adds more)
+  time: 20, // seconds
+  cost: 3, // points you drop when you're caught
+  coins: 5, // on the floor at any time (a crash adds more)
   safe: 1.6, // seconds nobody can catch you after being caught
   warn: 0.9, // seconds a robot's arrival is announced
   most: 3, // each crash makes coins worth one more, up to this, until you're caught
-  first: 2, // seconds with one robot (it takes two to crash)
-  more: 12, // after that, one more robot every this many seconds
-  gap: 0.9, // seconds between two arrivals
-  power: [0.5, 1, 70], // the robots' share of the motor: from, to, after this many seconds
+  more: 4, // two robots to start with, then one more every this many seconds
+  gap: 0.6, // seconds between two arrivals
+  power: [0.6, 1, 18], // the robots' share of the motor: from, to, after this many seconds
   leads: [0, 0.45, 0.15, 0.7], // robots aim where you'll be in this many seconds, in turn
   reach: 0.25, // how far away (per axis) a robot is told you are, at most: it never saw more in training
 };
@@ -110,7 +110,7 @@ export class ChaseGame {
     this.t = 0;
     this.coins = [];
     this.score = 0;
-    this.lives = rules.lives;
+    this.caught = 0; // times
     this.safe = 0;
     this.worth = 1; // points a coin is worth
     this.over = false;
@@ -144,7 +144,7 @@ export class ChaseGame {
   }
 
   /** Robots wanted on the floor by now. */
-  get wanted() { return this.t < this.rules.first ? 1 : Math.min(MAX_ROBOTS, 2 + Math.floor((this.t - this.rules.first) / this.rules.more)); }
+  get wanted() { return Math.min(MAX_ROBOTS, 2 + Math.floor(this.t / this.rules.more)); }
 
   /** The robots' share of the motor by now. */
   get power() {
@@ -228,10 +228,11 @@ export class ChaseGame {
 
     const by = this.safe ? null : robots.find((r) => r.on && dist(r, you) < TOUCH);
     if (by) {
-      this.lives--;
+      const lost = Math.min(rules.cost, this.score);
+      this.caught++;
+      this.score -= lost;
       this.worth = 1;
-      ev.push({ type: 'caught', x: by.x, y: by.y, lives: this.lives });
-      if (!this.lives) { this.over = true; return ev; }
+      ev.push({ type: 'caught', x: by.x, y: by.y, lost });
       // a clean floor and a moment to breathe
       for (const r of robots) r.on = false, r.coming = 0;
       this.safe = rules.safe;
@@ -248,6 +249,7 @@ export class ChaseGame {
       if (r) ev.push({ type: 'arrive', x: r.x, y: r.y, n: this.came });
     }
     if (this._moved) { this.p.forward(); this._moved = false; }
+    if (this.t >= rules.time) this.over = true;
     return ev;
   }
 }

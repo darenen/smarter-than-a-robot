@@ -18,14 +18,13 @@ const mj = await loadMujoco();
 const sac = Object.fromEntries(JSON.parse(read('policies/point_mass-easy.json')).checkpoints.map((c) => [c.step, new MlpPolicy(c)]));
 export const physics = Physics.fromXml(mj, C.chaseXml(read('models/dmc/point_mass.xml')));
 export const best = sac[200000];
-const MAX_T = 300; // seconds: stop a player that never gets caught
 
 /** One run. `make(rng)` returns act(game). */
 export function play(make, seed, rules = C.RULES) {
   const g = new C.ChaseGame(physics, best, new Rng(seed), rules);
   const act = make(new Rng(seed ^ 0x5bd1e995));
   const n = { coin: 0, crash: 0, caught: 0, arrive: 0 };
-  while (!g.over && g.t < MAX_T) for (const e of g.step(act(g))) n[e.type]++;
+  while (!g.over) for (const e of g.step(act(g))) n[e.type]++;
   return { score: g.score, t: g.t, ...n };
 }
 

@@ -1,53 +1,44 @@
-// The games on the home screen: three benchmarks that are fun to play as they
-// are (Memory Maze, point mass, reacher), and five arcade games built on the
-// same robots and physics (src/play). Every other benchmark is under "All
-// benchmarks", including the walking, balancing and catching ones: they all
-// came down to tapping two keys in rhythm, so they felt like the same game.
+// The games on the home screen: six, about 20 seconds each, so a whole run is
+// two minutes. Five are arcade games built on the benchmarks' robots and
+// physics (src/play); Park is a benchmark as it is, which happens to last 20
+// seconds too. Everything else, the Memory Maze included, is under "All games".
 //
 // `note`: one line under the game's buttons on the home screen.
 // `goal`: what to do, in a few words, shown during the countdown.
-// `variants`: [[taskId, label, speed?], ...] for a game with a choice of task,
-// picked like the maze's size (Reach: the big target or reacher-hard's small
-// one, at half speed: it's over before a person can react otherwise. The
-// benchmark counts control steps, not seconds, so the score means the same).
 // `points(score)`: optional, the game's own 0 to 100 for the total; otherwise
 // it's worked out from the robots on its board (rating.js).
 // `task`: an arcade game's stand-in for a benchmark task ({suite: 'play'}).
+// `save`: what its best score is saved under, if not its id: a new name when
+// the rules changed so much that old scores mean something else.
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
-import chase from '../play/chase.info.js';
+import knock from '../play/knock.info.js';
+import race from '../play/race.info.js';
 import claw from '../play/claw.info.js';
-import soccer from '../play/soccer.info.js';
 import freeze from '../play/freeze.info.js';
-import judge from '../play/judge.info.js';
+import chase from '../play/chase.info.js';
 
 export const MAZE_SIZES = [9, 11, 13, 15];
 export const mazeId = (n) => `memory-maze-${n}x${n}`;
+export const MAZE_GOAL = 'Find the ball that matches the border';
 // Random robot on each size: tools/sim_maze.mjs, mean of 30 episodes.
 export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 
 const arcade = (info) => ({ ...info, task: { ...info, suite: 'play' } });
 
 export const GAMES = [
-  arcade(soccer),
+  arcade(knock),
+  arcade(race),
   arcade(claw),
   arcade(freeze),
-  arcade(judge),
   arcade(chase),
   { id: 'point_mass-easy', name: 'Park', body: 'Braking', goal: 'Steer the ball onto the target', note: 'It slides like it\'s on ice: brake before you get there.' },
-  { id: 'reacher-easy', name: 'Reach', body: 'Control', goal: 'Touch the red target', variants: [['reacher-easy', 'Big target', 0.5], ['reacher-hard', 'Small target', 0.5]], note: 'Get the arm\'s tip onto the red target and stay on it.' },
-  { id: 'memory-maze', name: 'Maze', body: 'Memory', goal: 'Find the ball that matches the border', maze: true },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
-/** The game a task is played in: its own, or one it's a variant of. */
-export const gameForTask = (taskId) => GAMES.find((g) => g.id === taskId || g.variants?.some(([id]) => id === taskId)) ?? null;
-/** Game speed on the home screen, or null for real time (a variant can have its own). */
-export function gameSpeed(taskId) {
-  const g = gameForTask(taskId);
-  return g?.variants?.find(([id]) => id === taskId)?.[2] ?? null;
-}
+/** Where an arcade game's best score is saved. */
+export const playKey = (info) => `play:${info.save ?? info.id}`;
 /**
  * What to aim for next: the next robot if it's close, otherwise the next round
  * number, so there's always something within reach. {name?, value}, or null at the top.
@@ -58,13 +49,6 @@ export function nextGoal(board, you, step = 100) {
   const round = (Math.floor(you / step) + 1) * step;
   return next.value - you > step && round < next.value ? { value: round } : next;
 }
-/** "Reach · small target" for a variant, else the game's name. */
-export function gameTitle(taskId) {
-  const g = gameForTask(taskId);
-  const v = g?.variants?.find(([id]) => id === taskId);
-  return g ? `${g.name}${v ? ` · ${v[1].toLowerCase()}` : ''}` : null;
-}
-
 // Published checkpoints on each method's curve (25K is read between its 0 and
 // 100K points) plus the SAC agents trained for this site.
 const STEPS = [25000, 100000, 500000];

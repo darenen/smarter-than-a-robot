@@ -9,7 +9,7 @@ import { Physics } from '../src/core/physics.js';
 import { Rng } from '../src/core/rng.js';
 import { SawyerEnv } from '../src/envs/metaworld/sawyer.js';
 import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
-import { ClawGame, TASK, TRIES, STEPS_PER_S, T, makeTries, robotTry } from '../src/play/claw.logic.js';
+import { ClawGame, TASK, TIME, STEPS_PER_S, T, robotRun } from '../src/play/claw.logic.js';
 
 /** The same SawyerEnv the browser makes, from the files on disk. */
 export async function makeEnv() {
@@ -115,7 +115,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       for (let r = 0; r < n; r++) {
         const { game, said } = playRun(env, 5000 + r, make(new Rng(90 + r)));
         scores.push(game.score);
-        balls.push(game.results.filter((x) => x > 0).length);
+        balls.push(game.made);
         let total = 0;
         for (const s of said) if (/^t\d/.test(s)) total += +s.slice(1); else calls[s] = (calls[s] ?? 0) + 1;
         secs.push(total / STEPS_PER_S);
@@ -130,10 +130,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       const scores = [];
       for (let r = 0; r < runs; r++) {
         const act = make(new Rng(90 + r));
-        scores.push(makeTries(env, 5000 + r).reduce((s, v) => s + robotTry(env, v, act), 0));
+        scores.push(robotRun(env, 5000 + r, act));
       }
       const s = stats(scores);
-      console.log(`${name.padEnd(15)} score ${s.mean.toFixed(1)} (10% ${s.lo}, median ${s.mid}, 90% ${s.hi}) over ${runs} runs of ${TRIES}`);
+      console.log(`${name.padEnd(15)} score ${s.mean.toFixed(1)} (10% ${s.lo}, median ${s.mid}, 90% ${s.hi}) over ${runs} runs of ${TIME} s`);
     }
   }
 }

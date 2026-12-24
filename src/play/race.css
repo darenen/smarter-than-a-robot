@@ -1,0 +1,18 @@
+/* Race: where everyone is on the track, and how your rhythm is doing */
+.race-map { position: absolute; left: 50%; top: calc(var(--top, 100px) + 6px); transform: translateX(-50%); width: min(560px, 92vw); height: 34px; background: rgba(0, 0, 0, 0.72); }
+.race-map::before { content: ''; position: absolute; left: 14px; right: 14px; top: 16px; height: 2px; background: #555; }
+.race-map .on { position: absolute; inset: 0 14px; }
+.race-map i { position: absolute; top: 10px; width: 14px; height: 14px; margin-left: -7px; background: var(--bot, #00e5ff); }
+.race-map i.you { top: 5px; height: 24px; background: var(--human); z-index: 1; }
+.race-map span { position: absolute; top: 9px; margin-left: 11px; font: 16px/1 var(--body); color: var(--bot, #00e5ff); white-space: nowrap; }
+.race-beat { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(300px, 44vw); text-align: center; font: 12px/1 var(--display); text-transform: uppercase; color: var(--muted); }
+.race-beat b { display: block; min-height: 12px; margin-bottom: 8px; font-weight: 400; }
+.race-beat.good b { color: var(--green, #39d353); }
+.race-beat .rail { position: relative; height: 14px; background: #222; }
+.race-beat .rail u { position: absolute; top: 0; bottom: 0; left: 36%; width: 28%; background: #1d6b2c; }
+.race-beat .rail s { position: absolute; top: -5px; bottom: -5px; width: 6px; margin-left: -3px; background: #fff; }
+.play-race ~ #overlay .toast { margin-top: 44px; }
+@media (min-width: 701px) and (max-width: 1100px) { .race-map { left: 12px; transform: none; width: calc(100vw - 290px); } }
+/* phones: the meter between the two foot buttons, the pause button off the track */
+.play-race:has(~ .touch-mode) .race-beat { bottom: 44px; width: min(300px, calc(100vw - 260px)); }
+@media (max-width: 700px) { .play-race ~ .hud .tbar { top: 206px; bottom: auto; } }

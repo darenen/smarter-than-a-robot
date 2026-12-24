@@ -184,12 +184,7 @@ export default async function start(ctx) {
     r3.setShift((cx - (b.l + b.r) / 2) / W, ((area.t + area.b) / 2 - (b.t + b.b) / 2) / H);
   }
 
-  const lives = () => {
-    ctx.tries(Array.from({ length: RULES.lives }, (_, i) => (i < game.lives ? 'hit' : 'miss')));
-    const el = document.querySelector('#tries');
-    el?.setAttribute('role', 'img');
-    el?.setAttribute('aria-label', `${game.lives} ${game.lives === 1 ? 'life' : 'lives'} left`);
-  };
+  const clockFace = () => { const s = Math.max(0, RULES.time - game.t); ctx.time(s / RULES.time, `${s.toFixed(1)} s left`); };
 
   function happened(e) {
     if (e.type === 'coin') {
@@ -209,17 +204,16 @@ export default async function start(ctx) {
       hold = 0.6;
       told = 1;
       ctx.label('coins x1');
-      lives();
+      ctx.score(game.score);
       sfx.lose();
       burst(game.you.x, game.you.y, orange, 10);
       pop(game.you.x, game.you.y, 0xff5468);
       ctx.el.innerHTML = '<div class="hurt"></div>';
-      if (e.lives) ctx.toast(e.lives === 1 ? 'Last life!' : 'Caught!');
-      else ctx.finish();
+      ctx.toast(e.lost ? `Caught! -${e.lost}` : 'Caught!');
     }
   }
 
-  lives();
+  clockFace();
   ctx.label('coins x1');
 
   return {
@@ -245,6 +239,8 @@ export default async function start(ctx) {
         for (const e of game.step([x, y])) happened(e);
       }
       if (hold) left = 0;
+      clockFace();
+      if (game.over) ctx.finish();
     },
     dispose() {
       r3.helpers = (r3.helpers ?? []).filter((h) => h.object3d !== root);

@@ -16,6 +16,8 @@ import fs from 'node:fs';
 // storage.js reads localStorage on first use: give it an in-memory one.
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+let otherTab = null; // storage.js's listener for changes made in another tab
+globalThis.addEventListener = (type, fn) => { if (type === 'storage') otherTab = fn; };
 const S = await import('../src/game/storage.js');
 
 let fail = 0;
@@ -102,6 +104,24 @@ localStorage.setItem = realSet;
 const saved = JSON.parse(mem.get('smarter-than-a-robot:v1'));
 check('when storage is full, replays go and bests stay', Object.keys(saved.runs).length === 0 && saved.bests['reacher-easy']?.score === 300);
 
+// --- two tabs open: this one must not save over what the other one did
+{
+  const key = 'smarter-than-a-robot:v1', theirs = JSON.parse(mem.get(key));
+  theirs.bests['play:chase'] = { suite: 'play', score: 33 };
+  mem.set(key, JSON.stringify(theirs));
+  otherTab({ key });
+  S.recordResult('play:claw', { suite: 'play', score: 100 });
+  const both = JSON.parse(mem.get(key)).bests;
+  check('a best from another tab is kept', both['play:chase']?.score === 33 && both['play:claw']?.score === 100);
+}
+
+// --- old or odd saved data: anything missing is filled in, never a crash
+for (const old of ['{"bests":{"cartpole-swingup+easy":{"score":700}}}', '{"settings":{"game":"walker-walk"}}', 'null', 'not json']) {
+  mem.set('smarter-than-a-robot:v1', old);
+  otherTab({ key: null });
+  check(`saved data ${old.slice(0, 24)} loads`, S.getBest('play:chase') === null && S.getRun('x') === null && S.getDaily('x') === null && S.getSetting('nope', 1) === 1);
+}
+
 // --- touch button names
 const names = (controls) => controls.filter((c) => !c.toggle).flatMap((c) => spoken(c, rockerKeys(c)));
 const walker = DMC_TASKS.find((t) => t.id === 'walker-walk').controls;
@@ -174,7 +194,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
   }
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
-  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => [g.speed, ...(g.variants ?? []).map((v) => v[2])]).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
+  check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => (g.variants ?? []).map((v) => v[2])).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
   check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('humanoid-run') === null);
   check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
   {

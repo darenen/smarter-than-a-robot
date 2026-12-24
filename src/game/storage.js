@@ -19,6 +19,9 @@ function load() {
   return cache;
 }
 
+// Another tab saved something: read it again, or this tab's next save would undo it.
+globalThis.addEventListener?.('storage', (e) => { if (e.key === KEY || e.key === null) cache = null; });
+
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(cache));

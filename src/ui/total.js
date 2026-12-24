@@ -80,7 +80,7 @@ export function showTitle(title, { setScreen, sfx, touch }) {
 export function openScoreCard($app, sheet, { asDialog, share }) {
   const { title, total, games } = sheet;
   const back = document.activeElement;
-  $app.insertAdjacentHTML('beforeend', `<div class="modal tt-card"><div class="sheet">
+  $app.insertAdjacentHTML('beforeend', `<div class="modal tt-card" tabindex="-1"><div class="sheet">
     <div class="muted">You are${title.year ? ' a' : ''}</div>
     <h2>${rung(title)}</h2>
     <p>${titleFrom(title)}<br><span class="muted">${title.name ? `${title.name}. ` : ''}${title.line}</span></p>

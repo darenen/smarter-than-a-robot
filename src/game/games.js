@@ -46,7 +46,7 @@ export const gameForTask = (taskId) => GAMES.find((g) => g.id === taskId || g.va
 /** Game speed on the home screen, or null for real time (a variant can have its own). */
 export function gameSpeed(taskId) {
   const g = gameForTask(taskId);
-  return g?.variants?.find(([id]) => id === taskId)?.[2] ?? g?.speed ?? null;
+  return g?.variants?.find(([id]) => id === taskId)?.[2] ?? null;
 }
 /**
  * What to aim for next: the next robot if it's close, otherwise the next round

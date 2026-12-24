@@ -463,13 +463,13 @@ function homeScreen() {
       }));
     } else if (game.variants) {
       lv.innerHTML = `<div class="field"><div class="seg" id="variant" role="group" aria-label="Target">${game.variants.map(([id, label]) => `<button data-variant="${id}" class="${id === t.id ? 'on' : ''}" aria-pressed="${id === t.id}">${esc(label)}</button>`).join('')}</div></div>
-        <p class="small muted">${esc(game.note ?? '')}</p>`;
+        <p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
       lv.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
         S.setSetting(`variant:${game.id}`, b.dataset.variant);
         update();
       }));
     } else {
-      lv.innerHTML = `<p class="small muted">${esc(game.note ?? '')}</p>`;
+      lv.innerHTML = `<p class="small">${esc(game.goal)}.</p><p class="small muted">${esc(game.note ?? '')}</p>`;
     }
     const km = KEYS.getKeyMap(t);
     $app.querySelector('#io-keys').innerHTML = t.suite === 'play' ? playKeys(t) : t.suite === 'maze'
@@ -592,10 +592,12 @@ async function ioPlay(task) {
 
 /** Save a home-screen run, make a show of a new title, then the result. `before`: your sheet from before the run. */
 async function afterRun({ task, board, title, r, before }) {
-  const pb = S.recordResult(resultKey(task), r);
+  const key = resultKey(task), first = !S.getBest(key);
+  const pb = S.recordResult(key, r) && !first; // your first score is no record
   const now = mySheet();
-  if (now.title.at > before.title.at) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
-  ioResult({ task, board, title, r, pb, before: before.total, fresh: true });
+  const all = now.played === GAMES.length && before.played < GAMES.length; // the last of the eight: the verdict, new or not
+  if (now.title.at > before.title.at || all) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
+  ioResult({ task, board, title, r, pb, before: before.total, fresh: first ? 'first' : true });
 }
 
 /** An arcade game's keys, for the menu and the HUD. */
@@ -654,7 +656,7 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   const after = gameById(nextGame(sheet, (mine ? task : gameForTask(task.id) ?? GAMES.find((g) => g.maze)).id)?.id);
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}</div>
-    <h2 class="${next && !pb ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : 'Game over'}</h2>
+    <h2 class="${next && !pb && !(fresh === 'first' && robotsBeaten) ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : fresh === 'first' && robotsBeaten ? `${ordinal(rank)} place` : 'Game over'}</h2>
     <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b>${best > you ? ` <span class="tt-best">best ${num(task, best)}</span>` : ''}</p>
     <div class="hs">
       <div class="hs-row head"><span>Rank</span><span>Name</span><span>${maze ? 'Balls' : 'Score'}</span></div>

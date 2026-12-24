@@ -87,6 +87,7 @@ export class MjRenderer {
   clear() {
     this.scene.traverse((o) => {
       o.geometry?.dispose();
+      if (o.isLight) o.dispose?.(); // its shadow map
       if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); });
     });
     this.scene.clear();

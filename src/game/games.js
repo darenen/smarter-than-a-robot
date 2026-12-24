@@ -30,14 +30,14 @@ export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 const arcade = (info) => ({ ...info, task: { ...info, suite: 'play' } });
 
 export const GAMES = [
-  { id: 'memory-maze', name: 'Maze', body: 'Memory', goal: 'Find the ball that matches the border', maze: true },
-  { id: 'point_mass-easy', name: 'Park', body: 'Point mass', goal: 'Steer the ball onto the target', note: 'It slides like it\'s on ice: brake before you get there.' },
-  { id: 'reacher-easy', name: 'Reach', body: 'Arm', goal: 'Touch the red target', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target', 0.5]], note: 'Get the arm\'s tip onto the red target and stay on it.' },
-  arcade(chase),
-  arcade(claw),
   arcade(soccer),
+  arcade(claw),
   arcade(freeze),
   arcade(judge),
+  arcade(chase),
+  { id: 'point_mass-easy', name: 'Park', body: 'Braking', goal: 'Steer the ball onto the target', note: 'It slides like it\'s on ice: brake before you get there.' },
+  { id: 'reacher-easy', name: 'Reach', body: 'Control', goal: 'Touch the red target', variants: [['reacher-easy', 'Big target', 0.5], ['reacher-hard', 'Small target', 0.5]], note: 'Get the arm\'s tip onto the red target and stay on it.' },
+  { id: 'memory-maze', name: 'Maze', body: 'Memory', goal: 'Find the ball that matches the border', maze: true },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;

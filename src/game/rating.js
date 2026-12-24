@@ -24,23 +24,23 @@ export const LADDER = [
   // LeCun et al. 1998, section II.B: 60,000 trainable parameters. http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf
   { at: 10, size: 60e3, label: '60K', year: 1998, name: 'LeNet-5', line: 'Reads handwritten digits. That is all.' },
   // "60 million parameters and 650,000 neurons". https://papers.nips.cc/paper_files/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html
-  { at: 50, size: 60e6, label: '60M', year: 2012, name: 'AlexNet', line: 'Knows a cat when it sees one.' },
+  { at: 60, size: 60e6, label: '60M', year: 2012, name: 'AlexNet', line: 'Knows a cat when it sees one.' },
   // Released June 2018 (https://openai.com/index/language-unsupervised/); the GPT-2 paper's table 2 gives its size, 117M:
   // https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
-  { at: 120, size: 117e6, label: '117M', year: 2018, name: 'GPT-1', line: 'Starts sentences well. Endings are harder.' },
+  { at: 110, size: 117e6, label: '117M', year: 2018, name: 'GPT-1', line: 'Starts sentences well. Endings are harder.' },
   // Held back for most of 2019 over misuse worries. https://openai.com/index/gpt-2-1-5b-release/
-  { at: 220, size: 1.5e9, label: '1.5B', year: 2019, name: 'GPT-2', line: 'Once thought too risky to release.' },
+  { at: 180, size: 1.5e9, label: '1.5B', year: 2019, name: 'GPT-2', line: 'Once thought too risky to release.' },
   // https://arxiv.org/abs/2005.14165
-  { at: 340, size: 175e9, label: '175B', year: 2020, name: 'GPT-3', line: 'Show it two examples and it gets the idea.' },
+  { at: 320, size: 175e9, label: '175B', year: 2020, name: 'GPT-3', line: 'Show it two examples and it gets the idea.' },
   // https://arxiv.org/abs/2204.02311
-  { at: 460, size: 540e9, label: '540B', year: 2022, name: 'PaLM', line: 'Can explain a joke. Working on telling one.' },
+  { at: 480, size: 540e9, label: '540B', year: 2022, name: 'PaLM', line: 'Can explain a joke. Working on telling one.' },
   // https://arxiv.org/abs/2412.19437
-  { at: 580, size: 671e9, label: '671B', year: 2024, name: 'DeepSeek-V3', line: 'Learned a lot on a small budget.' },
+  { at: 600, size: 671e9, label: '671B', year: 2024, name: 'DeepSeek-V3', line: 'Learned a lot on a small budget.' },
   // https://huggingface.co/moonshotai/Kimi-K3
   { at: 700, size: 2.8e12, label: '2.8T', year: 2026, name: 'Kimi K3', line: 'As new as it gets. Enjoy it while it lasts.' },
   // Not a model any more: a brain has an estimated 100 trillion synapses.
   // https://bri.ucla.edu/brain-fact/billions-of-neurons-trillions-of-synapses/
-  { at: MAX_TOTAL, size: 100e12, label: 'Human', human: true, from: 'about 100T connections, no GPU', line: 'Yes. You are smarter than a robot.' },
+  { at: 760, size: 100e12, label: 'Human', human: true, from: 'about 100T connections, no GPU', line: 'Yes. You are smarter than a robot.' },
 ];
 
 /** The title for a total, and the one after it (null at the top). */

@@ -19,7 +19,7 @@ export const homeLine = (sheet) => (sheet.played
   : '');
 
 /** "94 more to 175B" */
-const toNext = ({ total, next }) => (next ? `<b>${next.at - total}</b> more to <b>${next.label}</b>` : 'Full marks');
+const toNext = ({ total, next }) => (next ? `<b>${next.at - total}</b> more to <b>${next.label}</b>` : 'Top of the ladder');
 
 /**
  * Under a result: the total with what this run added, and how far the next

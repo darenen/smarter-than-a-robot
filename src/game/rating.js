@@ -17,7 +17,9 @@ export const MAX_TOTAL = PER_GAME * GAMES.length;
 /**
  * The ladder, lowest first: {at, size, label, year, name, line}. `at` is the
  * total it takes, `size` the parameter count its makers published. The first
- * rungs take a game or two; the last means matching the best robot everywhere.
+ * rungs take a game or two, a first go at all eight ends in the middle, and the
+ * top is close to level with the best robot everywhere: a perfect total needs
+ * near-perfect runs in every game, and nobody should have to play for that.
  */
 export const LADDER = [
   { at: 0, size: 0, label: 'Untrained', from: 'fresh out of the box', line: 'Random weights. Every move is a guess.' },

@@ -3,6 +3,7 @@
 import { getMujoco } from '../core/mujoco.js';
 import { Physics } from '../core/physics.js';
 import { Rng } from '../core/rng.js';
+import { remember } from '../core/remember.js';
 import { DMC_TASKS } from './dmc/tasks.js';
 import { DmcEnv } from './dmc/DmcEnv.js';
 import { MW_TASKS } from './metaworld/tasks.js';
@@ -22,16 +23,10 @@ const url = (p) => `${BASE}${p}`;
 
 const textCache = new Map();
 const bytesCache = new Map();
-async function fetchText(p) {
-  if (!textCache.has(p)) textCache.set(p, fetch(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.text(); }));
-  return textCache.get(p);
-}
-async function fetchBytes(p) {
-  if (!bytesCache.has(p)) bytesCache.set(p, fetch(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)));
-  return bytesCache.get(p);
-}
-let manifestPromise = null;
-const mwManifest = () => (manifestPromise ??= fetchText('models/mw/manifest.json').then(JSON.parse));
+const get = async (p) => { const r = await fetch(url(p)); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; };
+const fetchText = (p) => remember(textCache, p, () => get(p).then((r) => r.text()));
+const fetchBytes = (p) => remember(bytesCache, p, () => get(p).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)));
+const mwManifest = () => fetchText('models/mw/manifest.json').then(JSON.parse);
 
 /** Meta-World episode wrapper with the same surface as DmcEnv. */
 class MwEnv {

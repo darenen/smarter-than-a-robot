@@ -13,8 +13,8 @@ arcade machine: pixel type, and the 3D view drawn at about 300 lines (the
 | Chase: grab the coins, dodge the trained robots | Meta-World Pick & Place, side view inset |
 |---|---|
 | ![Chase with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
-| **Watch a robot learn: SAC walker at 500K steps** | **Results, on the published learning curves** |
-| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![Results chart with TD-MPC2, DreamerV3, SAC and TD-MPC curves](docs/screenshots/results.jpg) |
+| **Watch a robot learn: SAC walker at 500K steps** | **Your total over all eight games is a title** |
+| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![You are a 175B model, straight out of 2020](docs/screenshots/results.jpg) |
 
 <img src="docs/screenshots/phone.jpg" width="200" align="right" alt="Phone layout with a stick, grip and up/down buttons">
 
@@ -36,14 +36,15 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   the left thumb, a big forward button under the right.
 - **Park and Reach (home screen):** two short DeepMind Control games a person
   can win: steer a sliding ball onto a target (point mass), and put a two-link
-  arm's tip on a target (reacher easy; pick **Small target** for reacher
-  hard's, which runs at half speed, or it's over before a person can react).
+  arm's tip on a target (reacher easy, or **Small target** for reacher hard),
+  at half speed, or it's over before a person can react.
   Both keep the benchmark's own 1,000-step episode, so getting there fast is
   the whole game.
 - **Chase (home screen):** grab coins while real trained robots hunt you. Each
   hunter is a SAC agent trained for this site to drive a ball to the middle of
   the point-mass arena; here it is told that you are the middle. Two robots
-  that touch turn into coins, so lure them together. Three lives.
+  that touch crash, and each crash makes coins worth more (up to three times)
+  until you're caught. Three lives.
 - **Claw (home screen):** Meta-World's basketball task as an arcade claw
   machine. You aim, an autopilot does the drop, the grip and the lift. Eight
   balls, and faster is worth more.
@@ -52,10 +53,10 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   quicker every shot.
 - **Freeze (home screen):** a robot moves, time stops, and you tap where the
   orange dot will be one second later. Seven rounds, from a sliding puck to a
-  double pendulum. The robots to beat are small neural networks trained on
+  double pendulum, with a small robot guessing next to you. The robots to beat are small neural networks trained on
   this physics (`tools/train_freeze.mjs`) and two simple rules.
 - **Judge (home screen):** two robots do the same job side by side; pick the
-  one that trained longer. Ten rounds, with a streak.
+  one that trained longer. Ten rounds, and right answers build a bonus.
 - **Total score and title (home screen):** each of the eight games pays 0 to
   100 points for your best score in it: the random robot is 0, the best robot
   on that game's board is 100. The total, out of 800, says what size of AI

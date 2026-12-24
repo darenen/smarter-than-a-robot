@@ -55,7 +55,8 @@ export function makeTries(sawyer, seed) {
   const rng = new Rng(seed);
   const carry = (v) => Math.hypot(v[0] - v[3], v[1] - (v[4] - HOOP_OUT));
   const draw = () => { for (;;) { const v = sawyer.sampleRandVec(rng); if (carry(v) > MIN_CARRY) return v; } };
-  return Array.from({ length: TRIES }, draw).sort((a, b) => carry(a) - carry(b));
+  const hard = (v) => (carry(v) < CLEAR ? 1 : 0) + carry(v); // a ball half under the hoop comes last
+  return Array.from({ length: TRIES }, draw).sort((a, b) => hard(a) - hard(b));
 }
 
 export class ClawGame {

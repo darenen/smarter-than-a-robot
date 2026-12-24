@@ -9,6 +9,7 @@ import { EpisodeRunner } from './game/runner.js';
 import * as B from './game/baselines.js';
 import * as S from './game/storage.js';
 import { GAMES, gameById, gameForTask, gameTitle, gameSpeed, nextGoal, robotBoard, boardRows, MAZE_SIZES, mazeId } from './game/games.js';
+import { remember } from './core/remember.js';
 import { scoreSheet, nextGame, shareText, topRobot } from './game/rating.js';
 import { homeLine, pointsHTML, resultTotal, showTitle, openScoreCard } from './ui/total.js';
 import { learningChart } from './ui/chart.js';
@@ -219,7 +220,7 @@ async function getEnv(taskId) {
     envCache.delete(taskId);
     envCache.set(taskId, p);
   } else {
-    envCache.set(taskId, createEnv(taskId));
+    remember(envCache, taskId, () => createEnv(taskId));
     if (envCache.size > 4) {
       const [oldId, oldP] = envCache.entries().next().value;
       envCache.delete(oldId);
@@ -262,7 +263,7 @@ function setScreen(html, { playing = false } = {}) {
 function loadFailed(name, e) {
   console.error(e);
   setScreen(`<div class="modal"><div class="sheet"><h2>Couldn't load ${esc(name)}</h2><p class="muted">${esc(e.message)}</p><div class="row"><button class="btn" id="retry">Try again</button><button class="btn ghost" id="back">Back</button></div></div></div>`, { playing: true });
-  $app.querySelector('#retry').onclick = () => location.reload(); // a failed download is remembered until then
+  $app.querySelector('#retry').onclick = () => location.reload(); // a clean start, whatever failed
   return new Promise((resolve) => { $app.querySelector('#back').onclick = () => resolve(null); });
 }
 
@@ -651,12 +652,13 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   else if (fresh && pb) sfx.solved();
   const canReplay = !maze && r.tape?.length > 0;
   const rank = board.length - beaten + 1;
+  const placed = fresh === 'first' && robotsBeaten > 0 && rank <= board.length / 2; // a good first go: say so (it can't be a "new best")
   const best = S.getBest(resultKey(task))?.score ?? 0;
   const sheet = mySheet();
   const after = gameById(nextGame(sheet, (mine ? task : gameForTask(task.id) ?? GAMES.find((g) => g.maze)).id)?.id);
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}</div>
-    <h2 class="${next && !pb && !(fresh === 'first' && robotsBeaten) ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : fresh === 'first' && robotsBeaten ? `${ordinal(rank)} place` : 'Game over'}</h2>
+    <h2 class="${next && !pb && !placed ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : placed ? `${ordinal(rank)} place` : 'Game over'}</h2>
     <p class="io-you">${maze ? 'Balls found' : 'Score'} <b id="count">${num(task, you)}</b>${best > you ? ` <span class="tt-best">best ${num(task, best)}</span>` : ''}</p>
     <div class="hs">
       <div class="hs-row head"><span>Rank</span><span>Name</span><span>${maze ? 'Balls' : 'Score'}</span></div>
@@ -1115,6 +1117,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const toast = (text) => {
     const ov = $('#overlay');
     ov.querySelector('.toast')?.remove();
+    ov.style.setProperty('--under-hud', `${Math.max(92, $app.querySelector('.hud-top').getBoundingClientRect().bottom + 6)}px`); // clear of the score on a phone
     ov.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(text)}</div>`);
     const t = ov.lastElementChild;
     setTimeout(() => t.remove(), 1900);
@@ -1575,8 +1578,8 @@ function aboutScreen() {
     </ul>
     <p>Learning curves are the mean over three seeds from the <a href="${B.SOURCE_URL}" target="_blank" rel="noopener">TD-MPC2 results release</a>, evaluated every 100K environment steps. Scores between checkpoints are linearly interpolated.</p>
     <h2>Is it fair?</h2>
-    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Meta-World runs at half speed, and so does Reach's small target) doesn't change the benchmark: it counts control steps, not seconds.</p>
-    <p>Maze, Park and Reach are the benchmarks as they are. Chase, Claw, Soccer, Freeze and Judge are arcade games built from the same robots and physics: "How the robots compare", on each result, says what we changed and how we got the robots' scores. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
+    <p>Mostly. You see pixels from a nicer camera, while state-based agents see joint angles. You get to read the rules first, while the robots learn from reward alone. The robots, for their part, never get tired and don't need a countdown. Slowing the clock down (Meta-World and Reach run at half speed) doesn't change the benchmark: it counts control steps, not seconds.</p>
+    <p>Maze, Park and Reach are the benchmarks as they are. Chase, Claw, Soccer, Freeze and Judge are arcade games built from the same robots and physics: "How the robots compare", on each result, says what we changed and how we got the robots' scores. The titles your total earns are real models, at the sizes their makers published. The daily challenge uses the same random seed for everyone, so all players start from the identical state.</p>
     <h2>Credits</h2>
     <p>MuJoCo, dm_control and LabMaze (Apache-2.0, Google DeepMind) · Meta-World (MIT, Farama Foundation) · Memory Maze (MIT, J. Pasukonis) · learning curves from TD-MPC2 (MIT, N. Hansen et al.) · three.js (MIT).</p>
   </div></section>`);

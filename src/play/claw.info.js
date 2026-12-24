@@ -9,7 +9,7 @@ export const EXPERT = 792, RANDOM = 0;
 const robot = (name, method, step) => ({ name, value: Math.round(BALLS * 100 * scoreAt(TASK, method, step)) });
 
 export default {
-  id: 'claw', name: 'Claw', body: 'Robot arm',
+  id: 'claw', name: 'Claw', body: 'Aim',
   goal: 'Put the balls in the hoop',
   note: 'Put the light in the ring and drop the claw, then do the same over the hoop.',
   unit: 'points', // what the score counts

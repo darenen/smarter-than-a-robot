@@ -29,7 +29,8 @@ export const RULES = {
   coins: 3, // on the floor at any time (a crash adds more)
   safe: 1.6, // seconds nobody can catch you after being caught
   warn: 0.9, // seconds a robot's arrival is announced
-  first: 5, // seconds with one robot (it takes two to crash)
+  most: 3, // each crash makes coins worth one more, up to this, until you're caught
+  first: 2, // seconds with one robot (it takes two to crash)
   more: 12, // after that, one more robot every this many seconds
   gap: 0.9, // seconds between two arrivals
   power: [0.5, 1, 70], // the robots' share of the motor: from, to, after this many seconds
@@ -111,6 +112,7 @@ export class ChaseGame {
     this.score = 0;
     this.lives = rules.lives;
     this.safe = 0;
+    this.worth = 1; // points a coin is worth
     this.over = false;
     this.came = 0; // robots so far
     this.next = 0; // when the next one may come
@@ -204,7 +206,7 @@ export class ChaseGame {
 
     this.coins = this.coins.filter((c) => {
       if (dist(c, you) > GRAB) return true;
-      this.score++;
+      this.score += this.worth;
       ev.push({ type: 'coin', x: c.x, y: c.y });
       return false;
     });
@@ -219,6 +221,7 @@ export class ChaseGame {
         for (const s of [-1, 1]) this.coins.push({ x: clamp(x + s * 0.02, -HALF, HALF), y: clamp(y, -HALF, HALF), t: this.t });
         this.coins = this.coins.slice(-MAX_COINS); // the oldest go if nobody picks them up
         this.next = Math.max(this.next, this.t + rules.gap);
+        this.worth = Math.min(rules.most, this.worth + 1);
         ev.push({ type: 'crash', x, y });
       }
     }
@@ -226,6 +229,7 @@ export class ChaseGame {
     const by = this.safe ? null : robots.find((r) => r.on && dist(r, you) < TOUCH);
     if (by) {
       this.lives--;
+      this.worth = 1;
       ev.push({ type: 'caught', x: by.x, y: by.y, lives: this.lives });
       if (!this.lives) { this.over = true; return ev; }
       // a clean floor and a moment to breathe

@@ -126,6 +126,8 @@ export default async function start(ctx) {
     }
   };
 
+  ctx.time(1, `${points(0)} pts`);
+
   let press = false, acc = 0, wait = 0, padWas = true;
   ctx.onPress((code) => { if (code === 'Space') press = true; });
   if (import.meta.env?.DEV) window.__claw = { game, r3 };
@@ -158,7 +160,7 @@ export default async function start(ctx) {
         if (said) tell(said);
       }
       ctx.time(1 - game.t / TRY_STEPS, `${points(game.t)} pts`);
-      if (game.over) { showTries(); wait = game.finished ? 0.9 : 1.2; }
+      if (game.over) { showTries(); wait = game.finished ? 0.9 : 0.8; }
     },
     dispose() {
       env.setPractice(false); // other games use this arm with the benchmark's own limit

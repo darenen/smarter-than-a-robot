@@ -15,6 +15,7 @@ const alone = { ...C.RULES, first: 1e9, warn: 1e9 }; // no robot ever gets start
 
 // --- texts and board
 const board = info.board();
+check('points: the robot to beat is worth 100, a beginner\'s 12 about a third', info.points(board[0].value) === 100 && info.points(0) === 0 && Math.round(info.points(12)) === 35);
 check('goal and note fit', info.goal.length <= 40 && info.note.length >= 21 && info.note.length <= 90);
 check('board: best first, every measured player exists', board.every((b, i) => (!i || b.value <= board[i - 1].value) && b.name in PLAYERS));
 

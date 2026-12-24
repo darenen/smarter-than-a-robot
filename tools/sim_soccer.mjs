@@ -113,9 +113,9 @@ export const ROBOTS = {
 function report(name, runs) {
   const n = runs.length, s = runs.map((r) => r.score).sort((a, b) => a - b);
   const mean = s.reduce((a, b) => a + b, 0) / n;
-  const count = {}, byShot = [0, 0, 0, 0, 0];
+  const count = {}, byShot = Array(L.SHOTS).fill(0);
   for (const r of runs) r.shots.forEach((x, i) => { count[x.result] = (count[x.result] ?? 0) + 1; if (x.result === 'goal') byShot[i]++; });
-  console.log(`${name.padEnd(10)} mean ${mean.toFixed(0).padStart(4)}  p10 ${s[Math.floor(n * 0.1)]}  p90 ${s[Math.floor(n * 0.9)]}  goals ${(byShot.reduce((a, b) => a + b, 0) / n).toFixed(2)}/5  by shot ${byShot.map((x) => `${Math.round((100 * x) / n)}%`).join(' ')}  ${JSON.stringify(count)}`);
+  console.log(`${name.padEnd(10)} mean ${mean.toFixed(0).padStart(4)}  p10 ${s[Math.floor(n * 0.1)]}  p90 ${s[Math.floor(n * 0.9)]}  goals ${(byShot.reduce((a, b) => a + b, 0) / n).toFixed(2)}/${L.SHOTS}  by shot ${byShot.map((x) => `${Math.round((100 * x) / n)}%`).join(' ')}  ${JSON.stringify(count)}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

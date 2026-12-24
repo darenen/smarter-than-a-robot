@@ -74,18 +74,17 @@ check('first unsolved MW run is saved for replay', S.getRun('push-v3')?.success 
 check('solving beats not solving', S.recordResult('push-v3', mwRun(true, 120)) === true);
 check('fewer steps beats more', S.recordResult('push-v3', mwRun(true, 90)) === true && S.recordResult('push-v3', mwRun(true, 95)) === false);
 check('MW replay is the fastest solve', S.getRun('push-v3').successStep === 90);
-check('history keeps every DMC score in order, Meta-World none', eq(S.getHistory('cartpole-swingup'), [100, 50]) && eq(S.getHistory('push-v3'), []));
 check('a maze trail is not saved with the best', (S.recordResult('memory-maze-9x9', { suite: 'maze', score: 2, trail: { path: [[0, 0]], finds: [] } }), !('trail' in S.getBest('memory-maze-9x9'))));
-for (let i = 0; i < 40; i++) S.recordResult('walker-walk', { suite: 'dmc', score: i });
-check('history keeps the last 30 runs', S.getHistory('walker-walk').length === 30 && S.getHistory('walker-walk')[29] === 39);
 
-// --- the result card's chart of your recent runs
-const { runsChart } = await import('../src/ui/chart.js');
-check('runs chart needs two runs', runsChart([5]) === '');
-const near = runsChart([500, 900], { next: { name: 'Robot', value: 958 } });
-check('runs chart: a close robot is a dashed line', near.includes('class="next"') && (near.match(/<rect/g) ?? []).length === 2);
-const far = runsChart([1, 4], { next: { name: 'IMPALA', value: 23.4 }, fmt: String });
-check('runs chart: a far-off robot is only named', !far.includes('class="next"') && far.includes('next: IMPALA at 23.4'));
+// --- downloads: kept once they work, tried again if they failed
+{
+  const { remember } = await import('../src/core/remember.js');
+  const map = new Map();
+  let calls = 0;
+  const flaky = () => remember(map, 'a', async () => { if (++calls === 1) throw new Error('offline'); return 'ok'; });
+  const first = await flaky().catch((e) => e.message);
+  check('a failed download is tried again, a good one is kept', first === 'offline' && await flaky() === 'ok' && await flaky() === 'ok' && calls === 2);
+}
 
 // --- daily records and streak
 check('first daily try is not a "new best"', S.recordDaily('2026-12-01', { suite: 'dmc', score: 10 }) === false);
@@ -195,7 +194,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   }
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
   check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => (g.variants ?? []).map((v) => v[2])).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
-  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('humanoid-run') === null);
+  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('point_mass-easy') === null && G.gameSpeed('humanoid-run') === null);
   check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
   {
     const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];

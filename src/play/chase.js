@@ -30,7 +30,7 @@ export default async function start(ctx) {
   let hold = 0; // the picture stands still for a moment when you're caught
   let field = []; // the robots on the floor, kept in view while it does
   let clock = 0; // for the spinning coins
-  let streak = 0, lastCoin = -9, told = false;
+  let streak = 0, lastCoin = -9, told = 1;
 
   // ---- things the model doesn't have: coins, eyes, rings, sparks
   const flat = (color, more) => new THREE.MeshBasicMaterial({ color, ...more });
@@ -202,10 +202,13 @@ export default async function start(ctx) {
       sfx.drop();
       burst(e.x, e.y, cyan, 10);
       pop(e.x, e.y, CYAN);
-      if (!told) ctx.toast('Crash! Grab the coins');
-      told = true;
+      if (game.worth !== told) ctx.toast(`Crash! Coins x${game.worth}`);
+      told = game.worth;
+      ctx.label(`coins x${game.worth}`);
     } else if (e.type === 'caught') {
       hold = 0.6;
+      told = 1;
+      ctx.label('coins x1');
       lives();
       sfx.lose();
       burst(game.you.x, game.you.y, orange, 10);
@@ -217,6 +220,7 @@ export default async function start(ctx) {
   }
 
   lives();
+  ctx.label('coins x1');
 
   return {
     frame(dt) {

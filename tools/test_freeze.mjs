@@ -5,6 +5,8 @@ import { Rng } from '../src/core/rng.js';
 import info from '../src/play/freeze.info.js';
 import { SCENES, ROUNDS, AHEAD, MAX_SCORE, plan, makeRound, points } from '../src/play/freeze.logic.js';
 import { loadScenes, features, NIN } from './train_freeze.mjs';
+import { unpack, rival } from '../src/play/freeze.rival.js';
+import fs from 'node:fs';
 
 let fail = 0;
 const check = (name, ok, detail = '') => {
@@ -46,6 +48,14 @@ let sum = 0;
 for (const { round } of all) for (let i = 0; i < 20; i++) { const b = SCENES[round.key].box; sum += points(round, [b[0] + rng.uniform(-b[2], b[2]), b[1] + rng.uniform(-b[3], b[3])]); }
 const random = sum / 20 / 40;
 check('board: the random robot scores what it says', Math.abs(random - board.at(-1).value) < 15, `${random.toFixed(1)} vs ${board.at(-1).value}`);
+{
+  const net = unpack(JSON.parse(fs.readFileSync(new URL('../public/policies/freeze-100.json', import.meta.url))));
+  let sum = 0;
+  const runs = 40;
+  for (let r = 0; r < runs; r++) for (const { key, seed } of plan(9000 + r)) { const round = makeRound(envs[key], key, new Rng(seed)); sum += points(round, rival(net, round)); }
+  const says = board.find((b) => b.name === 'World model · 100').value;
+  check('the robot that plays along is as good as the board says', Math.abs(sum / runs - says) < 45, `${(sum / runs).toFixed(1)} vs ${says}`);
+}
 check('texts fit', info.goal.length <= 40 && info.note.length >= 21 && info.note.length <= 90);
 
 console.log(fail ? `${fail} failed` : 'all ok');

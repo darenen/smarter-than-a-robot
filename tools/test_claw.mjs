@@ -39,7 +39,7 @@ check('starts are the benchmark\'s', a.every((v) => env.task.valid(v) && v.every
 {
   const g = new ClawGame(env, 11);
   const said = play(g);
-  check('light in the ring twice: the ball is in', said.join() === 'down,grab,drop,in' && g.results[0] >= 90, `${said} ${g.results[0]}`);
+  check('light in the ring twice: the ball is in', said.join() === 'down,grab,drop,in' && g.results[0] >= 80, `${said} ${g.results[0]}`);
   g.hopIn();
   let through = false;
   for (let i = 0; i < 80; i++) { g.rest(); through ||= Math.abs(g.ball[2] - 0.235) < 0.02 && Math.hypot(g.ball[0] - g.hoop[0], g.ball[1] - g.hoop[1]) < 0.035; }

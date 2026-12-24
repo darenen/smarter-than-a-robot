@@ -7,7 +7,7 @@
 // does is a normal Meta-World action [dx, dy, dz, grip], and a goal is the
 // benchmark's own success check (ball within 7 cm of the goal's centre).
 
-export const SHOTS = 5;
+export const SHOTS = 7;
 export const STEP = 0.0125; // seconds of physics per control step (benchmark)
 export const LIMIT = 500; // steps per shot, the benchmark's own limit
 export const SHOOT_BY = 400; // the last step to let go, so the ball still has time to roll
@@ -30,10 +30,12 @@ const TIP = [0.015, 0.0235]; // the closed fingers' front corner, from the hand 
 // For the first it just stands to one side, so there is an obvious gap.
 export const LEVELS = [
   { pace: 0.05, period: Infinity, react: 0.4, dive: 0.04 },
-  { pace: 0.064, period: 4.6, react: 0.25, dive: 0.09 },
-  { pace: 0.064, period: 3.8, react: 0.18, dive: 0.15 },
-  { pace: 0.064, period: 3.2, react: 0.14, dive: 0.21 },
-  { pace: 0.064, period: 2.7, react: 0.1, dive: 0.24 },
+  { pace: 0.064, period: 2.7, react: 0.25, dive: 0.09 },
+  { pace: 0.064, period: 2.8, react: 0.21, dive: 0.12 },
+  { pace: 0.064, period: 3, react: 0.18, dive: 0.15 },
+  { pace: 0.064, period: 3.2, react: 0.15, dive: 0.19 },
+  { pace: 0.064, period: 3.4, react: 0.12, dive: 0.22 },
+  { pace: 0.064, period: 3.8, react: 0.1, dive: 0.24 },
 ];
 
 // How far (degrees) the ball strays from the line of the stroke, measured over a

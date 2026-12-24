@@ -4,12 +4,13 @@
 // seen square on, so metres map straight to pixels).
 import './freeze.css';
 import { Rng } from '../core/rng.js';
+import { unpack, rival } from './freeze.rival.js';
 import { SCENES, ROUNDS, FPS, ANSWER, plan, prepareEnv, makeRound, mark, points } from './freeze.logic.js';
 
 const LOOK = 0.6; // seconds the first frame stands still, so you can find the dot
 const SHOW = 1.3; // seconds the answer stays up
 const FOV = 40;
-const ORANGE = '#ff9340';
+const ORANGE = '#ff9340', CYAN = '#00e5ff';
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export default async function start(ctx) {
@@ -26,7 +27,9 @@ export default async function start(ctx) {
   let n = -1, now = null, next = null; // round number, the round on screen and the one ready to follow: {env, round}
   let phase = 'look', t = 0; // seconds into this phase
   let guess = null, total = 0, view = null, beep = 0;
-  let aim = null, aimT = 0; // the keyboard's crosshair, in metres
+  let aim = null, aimT = 0; // the crosshair for keys and gamepads, in metres
+  let robot = null, theirs = null; // the robot playing along, and its guess (none if its file didn't load)
+  fetch(`${import.meta.env?.BASE_URL ?? './'}policies/freeze-100.json`).then((r) => r.json()).then((l) => { robot = unpack(l); }).catch(() => {});
   const held = new Set();
 
   // ---- rounds -----------------------------------------------------------------
@@ -82,7 +85,7 @@ export default async function start(ctx) {
     const top = (hud.querySelector('.hud-top')?.getBoundingClientRect().bottom ?? 80) + 10;
     const board = hud.querySelector('.hud-board')?.getBoundingClientRect();
     const low = board?.height && board.top > H / 2; // phones: the board is under the picture
-    const foot = low ? H - board.top + 10 : 20, bottom = foot + (n === 0 ? 62 : 0); // the first round has a line of text there
+    const foot = low ? H - board.top + 10 : !ctx.touch && W < 920 ? 76 : 20, bottom = foot + (n === 0 ? 62 : 0); // the first round has a line of text there
     let right = 0;
     const scale = () => Math.min((W - right) / (2 * hw), (H - top - bottom) / (2 * hh));
     if (!low && board?.width && W / 2 + hw * scale() > board.left) right = W - board.left + 10;
@@ -128,6 +131,13 @@ export default async function start(ctx) {
         g.fillRect(x - Math.floor(w / 2) - e, y - r - e, w + 2 * e, 2 * r + 1 + 2 * e);
       }
     };
+    const diamond = (p) => {
+      const [x, y] = px(p), r = size(9);
+      for (const [c, q] of [['#000', r + size(3)], [CYAN, r]]) {
+        g.fillStyle = c;
+        for (let j = -q; j <= q; j++) g.fillRect(x - q + Math.abs(j), y + j, 2 * (q - Math.abs(j)) + 1, 1);
+      }
+    };
     g.clearRect(0, 0, canvas.width, canvas.height);
     // where it has been: dots that fade with age
     const seen = Math.min(at, round.freeze);
@@ -141,6 +151,7 @@ export default async function start(ctx) {
     const here = mark(now.env.p, SCENES[round.key]);
     if (phase === 'show' && guess) line(guess, here, size(3), '#fff', size(6));
     if (guess) cross(guess);
+    if (phase === 'show' && theirs) diamond(theirs);
     const beat = phase === 'think' && !calm ? 2 * Math.abs(Math.sin(t * 5)) : 0;
     const ring = phase === 'look' && !calm ? Math.max(0, 1 - t / 0.4) * 60 : 0; // closes in on the dot
     if (ring > 0) { const [x, y] = px(here), r = size(12 + ring); g.strokeStyle = ORANGE; g.lineWidth = size(3); g.strokeRect(x - r, y - r, 2 * r, 2 * r); }
@@ -175,11 +186,20 @@ export default async function start(ctx) {
     pose(now.round.frames.length - 1);
     enter('show');
     const got = points(now.round, guess);
+    theirs = robot && rival(robot, now.round);
+    const bot = theirs ? `<small class="bot">Robot +${points(now.round, theirs)}</small>` : '';
     const word = !guess ? 'Too slow' : got >= 95 ? 'Spot on!' : '';
-    const pop = add('pts', `+${got}${word && `<small>${word}</small>`}`);
-    const [x, y] = toPx(now.round.track.at(-1));
-    pop.style.left = `${Math.max(70, Math.min(view.W - 70, x))}px`;
-    pop.style.top = `${y - 84 > view.top ? y - 52 : y + 52}px`; // over the dot, or under it by the HUD
+    const pop = add('pts', `+${got}${word && `<small>${word}</small>`}${bot}`);
+    // beside the dot, on the side that hides neither the guesses nor the HUD
+    const [x, y] = toPx(now.round.track.at(-1)), w = pop.offsetWidth / 2, h = pop.offsetHeight / 2;
+    const marks = [guess, theirs].filter(Boolean).map((p) => toPx(p));
+    const spots = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, b]) => {
+      const X = Math.max(w + 4, Math.min(view.W - w - 4, x + a * (w + 22))), Y = Math.max(view.top + h, Math.min(view.H - h - 4, y + b * (h + 22)));
+      return { X, Y, hides: [[x, y], ...marks].filter(([p, q]) => Math.abs(p - X) < w + 14 && Math.abs(q - Y) < h + 14).length };
+    });
+    const spot = spots.reduce((a, b) => (b.hides < a.hides ? b : a));
+    pop.style.left = `${spot.X}px`;
+    pop.style.top = `${spot.Y}px`;
     if (got >= 95) sfx.solved();
     else if (got) sfx.points(Math.round(got / 8));
     else sfx.drop();
@@ -188,6 +208,7 @@ export default async function start(ctx) {
   }
 
   let keys = false; // playing with the arrow keys
+  let pressed = false; // the gamepad's A button
   ctx.onTap(({ nx, ny }) => {
     keys = false;
     if (phase === 'show' && t > 0.6) t = SHOW; // no need to wait
@@ -231,14 +252,23 @@ export default async function start(ctx) {
         if (t * FPS >= round.freeze) freeze();
         else pose(t * FPS);
       } else if (phase === 'think') {
-        if (aim && held.size) {
+        const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected);
+        const [sx, sy] = [0, 1].map((i) => (Math.abs(pad?.axes[i] ?? 0) > 0.2 ? pad.axes[i] : 0));
+        if (sx || sy) aim ??= [...round.track[round.freeze]];
+        else if (!held.size) aimT = 0;
+        if (aim && (held.size || sx || sy)) {
           aimT += dt;
           const v = ((140 + 600 * Math.min(1, aimT / 0.6)) * dt) / view.k;
           for (const c of held) { aim[0] += KEYS[c][0] * v; aim[1] -= KEYS[c][1] * v; }
+          aim[0] += sx * v;
+          aim[1] -= sy * v;
           const [lo, hi] = [toPlane(10, view.H - 10), toPlane(view.W - 10, view.top)]; // stay in the picture
           aim = aim.map((a, i) => Math.max(lo[i], Math.min(hi[i], a)));
         }
         if (left <= 2 - beep && left > 0) { beep++; sfx.tick(); }
+        const press = !!pad?.buttons[0]?.pressed;
+        if (press && !pressed && aim) answer(aim);
+        pressed = press;
         if (left <= 0) answer(null);
       } else if (phase === 'run') {
         const k = round.freeze + t * FPS;

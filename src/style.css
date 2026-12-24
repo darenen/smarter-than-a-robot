@@ -221,7 +221,7 @@ input[type='range'] { accent-color: var(--robot); }
 .bar.bot > i { --c: var(--robot); }
 .bar.goal > i { --c: var(--good); }
 .bar .mark { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--gold); }
-.hud-score { min-width: 250px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.hud-score { min-width: clamp(160px, 30vw, 250px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .hud-score .line { display: grid; grid-template-columns: 60px 1fr 56px; align-items: center; gap: 8px; }
 .hud-score .num { text-align: right; font: 14px/1.2 var(--display); }
 .hud-score .num.pop { animation: pop 0.45s steps(3) both; }
@@ -396,7 +396,7 @@ kbd.unbound { opacity: 0.5; }
 .io-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; padding: 0 8px; background: #000; }
 .io-links a { padding: 8px 4px; color: var(--muted); text-decoration: none; }
 .io-links a:hover { color: var(--text); }
-.io-links .io-daily.new { color: var(--gold); }
+.io-links .io-daily.new { color: var(--text); }
 @media (hover: none) and (pointer: coarse) { .io-keys { display: none; } } /* touch buttons are labelled in the game */
 @media (min-width: 1000px) {
   .screen.clear.io-home { justify-items: start; padding-left: max(40px, 6vw); background: none; }

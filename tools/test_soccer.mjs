@@ -12,7 +12,7 @@ const seeds = (n) => Array.from({ length: n }, (_, i) => 1000 + i);
 
 check('texts fit', info.goal.length <= 40 && info.note.length > 20 && info.note.length <= 90, `${info.goal.length} ${info.note.length}`);
 const board = info.board();
-check('published robots are 500 x their success rate', board.find((b) => b.name === 'TD-MPC2 · 500K').value === 500 * B.scoreAt('soccer-v3', 'tdmpc2', 5e5));
+check('published robots are 700 x their success rate', board.find((b) => b.name === 'TD-MPC2 · 500K').value === 700 * B.scoreAt('soccer-v3', 'tdmpc2', 5e5));
 check('board is best first and ends in the random robot', board.every((b, i) => i === 0 || b.value <= board[i - 1].value) && board.at(-1).name === 'Random robot');
 
 const xml = '<geom name="objGeom" size="1"/></worldbody>';

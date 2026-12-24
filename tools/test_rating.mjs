@@ -18,7 +18,7 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 {
   const L = R.LADDER;
   const rises = (list) => list.every((v, i) => i === 0 || v > list[i - 1]);
-  check('ladder rises in points', rises(L.map((t) => t.at)) && L[0].at === 0 && L.at(-1).at === R.MAX_TOTAL);
+  check('ladder rises in points', rises(L.map((t) => t.at)) && L[0].at === 0 && L.at(-1).at <= R.MAX_TOTAL);
   check('ladder rises in size', rises(L.map((t) => t.size)));
   check('ladder rises in year', rises(L.filter((t) => t.year).map((t) => t.year)));
   check('every rung between the ends is a named model with a year', L.slice(1, -1).every((t) => t.name && t.year));
@@ -29,7 +29,7 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
   let last = 0, ok = true;
   for (let n = 0; n <= R.MAX_TOTAL; n++) {
     const t = R.titleAt(n), next = R.nextTitle(n), i = L.indexOf(t);
-    if (i < last || t.at > n || (next ? next !== L[i + 1] || next.at <= n : n !== R.MAX_TOTAL)) ok = false;
+    if (i < last || t.at > n || (next ? next !== L[i + 1] || next.at <= n : i !== L.length - 1)) ok = false;
     last = i;
   }
   check(`every total from 0 to ${R.MAX_TOTAL} has a title and the next one`, ok && last === L.length - 1);
@@ -92,7 +92,8 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
   const s = sheet({ 'point_mass-easy': 2000, 'play:chase': 0 });
   const text = R.shareText(s);
   check('share: title, year and total', /^I'm a 60M model, straight out of 2012\. 100\/800\n/.test(text), text);
-  check('share: a square per game, nothing given away', [...text.split('\n')[1]].join('') === '⬛🟩⬛⬛⬛⬛⬛⬛', text);
+  const row = GAMES.map((g) => (g.id === 'point_mass-easy' ? '🟩' : '⬛')).join('');
+  check('share: a square per game, nothing given away', text.split('\n')[1] === row, text);
   check('share: untrained and human read well', R.shareText(sheet({})).startsWith("I'm an untrained model, fresh out of the box. 0/800") && R.titleWords(R.LADDER.at(-1)) === 'human');
 }
 

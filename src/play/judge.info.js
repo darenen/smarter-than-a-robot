@@ -3,18 +3,18 @@
 // Automatic judges playing the same rules: tools/sim_judge.mjs, mean of 4,000 runs each.
 // Names are short enough for the high-score table on a phone (17 letters).
 const ROBOTS = [
-  { name: 'Peeks at reward', value: 523 },
-  { name: 'Judge · 5K pairs', value: 422 },
-  { name: 'Judge · 50 pairs', value: 341 },
-  { name: 'Picks the taller', value: 218 },
-  { name: 'Picks the busier', value: 174 },
-  { name: 'Random robot', value: 122 },
+  { name: 'Peeks at reward', value: 531 },
+  { name: 'Judge · 5K pairs', value: 458 },
+  { name: 'Judge · 50 pairs', value: 379 },
+  { name: 'Picks the taller', value: 242 },
+  { name: 'Picks the busier', value: 190 },
+  { name: 'Random robot', value: 129 },
 ];
 
 export default {
-  id: 'judge', name: 'Judge', body: 'Two robots',
+  id: 'judge', name: 'Judge', body: 'A good eye',
   goal: 'Pick the robot that trained longer',
-  note: 'Be quick, and each right answer in a row is worth more.',
+  note: 'Right answers build a bonus up to ×5. A miss knocks it down.',
   unit: 'points', // what the score counts
   attract: 'walker-walk', // the benchmark whose robot plays behind the menu
   controls: [{ label: 'Pick a side', neg: ['ArrowLeft', 'KeyA'], pos: ['ArrowRight', 'KeyD'], pad: 'lx' }],

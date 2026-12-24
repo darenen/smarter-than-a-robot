@@ -62,6 +62,7 @@ export default async function start(ctx) {
   }
 
   function answer(side) {
+    if (phase === 'reveal' && t > 0.5) t = REVEAL; // seen enough: on to the next
     if (phase !== 'watch') return;
     const round = run.round;
     const { right, points, streak } = run.answer(side, t);
@@ -88,7 +89,7 @@ export default async function start(ctx) {
   const upright = () => matchMedia('(orientation: portrait)').matches;
   const nameSides = () => {
     if (phase !== 'still' && phase !== 'watch') return;
-    tags.forEach((tag, k) => { tag.innerHTML = `${ctx.touch ? '' : `<kbd>${(upright() ? '↑↓' : '←→')[k]}</kbd> `}This one`; });
+    tags.forEach((tag, k) => { tag.innerHTML = `${ctx.touch ? '' : `<kbd>${(upright() ? '↑↓' : '←→')[k]}</kbd> `}Trained longer?`; });
   };
   ctx.onPress((code) => { const side = (upright() ? STACKED : SIDE)[code]; if (side !== undefined) answer(side); });
   ctx.onTap(({ x, y }) => {

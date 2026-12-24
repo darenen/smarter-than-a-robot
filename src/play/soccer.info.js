@@ -2,14 +2,15 @@
 import { scoreAt, METHODS, fmtSteps } from '../game/baselines.js';
 
 const TASK = 'soccer-v3';
-// Published success rates (mean of 3 seeds) as points: five shots at 100 a goal.
+const SHOTS = 7; // in soccer.logic.js
+// Published success rates (mean of 3 seeds) as points: every shot at 100 a goal.
 const PUBLISHED = [['tdmpc2', 2e6], ['tdmpc2', 5e5], ['dreamerv3', 2e5], ['tdmpc', 3e5], ['sac', 2e6], ['sac', 5e5]];
 // Measured in this game's own rules, keeper included: node tools/sim_soccer.mjs 60
-export const MEASURED = [{ name: 'Scripted expert', value: 469 }, { name: 'Random robot', value: 4 }];
+export const MEASURED = [{ name: 'Scripted expert', value: 663 }, { name: 'Random robot', value: 0 }];
 
 export default {
-  id: 'soccer', name: 'Soccer', body: 'Robot arm',
-  goal: 'Five shots: get the ball past the keeper',
+  id: 'soccer', name: 'Soccer', body: 'Timing',
+  goal: 'Get seven shots past the keeper',
   note: 'Aim, hold to wind up, let go to shoot. Closer to the post scores more.',
   unit: 'points', // what the score counts
   attract: TASK, // the benchmark whose robot plays behind the menu
@@ -20,7 +21,7 @@ export default {
   ],
   /** Robots to beat, best first: [{name, value}]. The last one is the random robot. */
   board: () => [
-    ...PUBLISHED.map(([m, step]) => ({ name: `${METHODS[m].name} · ${fmtSteps(step)}`, value: 500 * scoreAt(TASK, m, step) })),
+    ...PUBLISHED.map(([m, step]) => ({ name: `${METHODS[m].name} · ${fmtSteps(step)}`, value: SHOTS * 100 * scoreAt(TASK, m, step) })),
     ...MEASURED,
   ].sort((a, b) => b.value - a.value),
   about: `<p class="small">A goal is 100 points, plus up to 20 for a ball close to the post. This is Meta-World's soccer-v3 with a keeper added: its longer, straighter shots, its limit of 500 moves per shot, and its own check for a goal.</p>

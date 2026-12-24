@@ -126,7 +126,8 @@ const ORDER = [['puck'], ['pendulum'], ['cup'], ['arm'], ['cart'], ['walker', 'c
 /** The scenes of one run, in order: [{key, seed}]. */
 export function plan(seed) {
   const rng = new Rng(seed);
-  return ORDER.map((keys) => ({ key: keys[Math.floor(rng.random() * keys.length)], seed: Math.floor(rng.random() * 2 ** 32) }));
+  const mix = (list) => list.map((k) => [rng.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  return [ORDER[0], ...mix(ORDER.slice(1, 4)), ...mix(ORDER.slice(4))].map((keys) => ({ key: keys[Math.floor(rng.random() * keys.length)], seed: Math.floor(rng.random() * 2 ** 32) }));
 }
 
 /** Get an env of your own ready for its scene: friction, no targets lying around. */

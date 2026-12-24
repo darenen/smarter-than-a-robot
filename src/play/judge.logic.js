@@ -215,7 +215,7 @@ export class JudgeRun {
   answer(side, t = 0) {
     const r = this.round;
     const right = side === r.best && t < LIMIT;
-    this.streak = right ? this.streak + 1 : 0;
+    this.streak = right ? Math.min(this.streak + 1, MAX_STREAK) : Math.max(0, this.streak - 2); // a miss costs two steps, not everything
     const won = right ? points(t, this.streak) : 0;
     this.score += won;
     this.marks[this.i++] = right ? 'hit' : 'miss';

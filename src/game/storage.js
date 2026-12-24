@@ -15,7 +15,6 @@ function load() {
   cache.settings ??= {};
   cache.daily ??= {};
   cache.runs ??= {};
-  cache.history ??= {};
   return cache;
 }
 
@@ -65,10 +64,6 @@ export function getRun(taskId) {
 
 export const getBest = (taskId) => load().bests[taskId] ?? null;
 
-// Your last scores on each task, oldest first, so a result can show how you're getting on.
-const HISTORY = 30;
-export const getHistory = (taskId) => load().history[taskId] ?? [];
-
 /** Record a result; returns true if it is a new personal best. */
 export function recordResult(taskId, run) {
   const { tape, nInputs, trail, ...r } = run; // trail: a maze run's path, only drawn on its result
@@ -80,7 +75,6 @@ export function recordResult(taskId, run) {
   if (!prev && !better) s.bests[taskId] = { ...r, attempts: 1, date: Date.now() };
   else if (better) s.bests[taskId] = { ...r, attempts: (prev?.attempts ?? 0) + 1, date: Date.now() };
   else s.bests[taskId].attempts = (prev.attempts ?? 0) + 1;
-  if (r.suite !== 'metaworld' && Number.isFinite(r.score)) s.history[taskId] = [...(s.history[taskId] ?? []), Math.round(r.score * 10) / 10].slice(-HISTORY);
   if ((better || (!prev && !s.runs[taskId])) && tape?.length && nInputs) {
     if (tape.length <= MAX_TAPE) s.runs[taskId] = { seed: r.seed, speed: r.speed, n: nInputs, actions: f32ToB64(tape), score: r.score, success: r.success, successStep: r.successStep, endless: !!r.endless, level: r.level ?? 'hard' };
     else if (better) delete s.runs[taskId]; // too long to keep; don't leave an older, worse run as "your best"

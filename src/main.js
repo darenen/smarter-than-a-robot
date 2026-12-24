@@ -201,7 +201,12 @@ $app.addEventListener('click', (e) => {
 
 function ensureRenderer() {
   if (!renderer) {
-    renderer = new MjRenderer($stage);
+    try {
+      renderer = new MjRenderer($stage);
+    } catch (e) {
+      console.warn(e);
+      throw new Error('This browser can\'t show 3D graphics (WebGL). Try another one, or turn on hardware acceleration in its settings.');
+    }
     renderer.setRetro(S.getSetting('retro', true));
   }
   return renderer;
@@ -275,6 +280,11 @@ function asDialog(modal) {
 // Holding Enter or Space down doesn't also press the button the next screen focuses.
 addEventListener('keydown', (e) => {
   if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) e.preventDefault();
+});
+
+// Esc gives up on a slow load. (Once the HUD is up, Esc is the game's.)
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $app.querySelector('.loading') && !$app.querySelector('.hud')) route();
 });
 
 // Tab stays inside an open dialog.
@@ -402,7 +412,7 @@ const ordinal = (n) => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'TH' : { 1: 'ST',
 // Home: pick a game, press Enter. The game's trained robot plays behind the card.
 const wideHome = matchMedia('(min-width: 1000px)');
 /** Wide screens: the menu's card sits left and the game's robot walks on the right. */
-const placeRobot = () => ensureRenderer().setShift(wideHome.matches && $app.querySelector('.io-home') ? 0.22 : 0);
+const placeRobot = () => renderer?.setShift(wideHome.matches && $app.querySelector('.io-home') ? 0.22 : 0);
 wideHome.addEventListener('change', () => { if (attractOn) placeRobot(); });
 const savedMazeSize = () => (MAZE_SIZES.includes(+S.getSetting('mazeSize')) ? +S.getSetting('mazeSize') : MAZE_SIZES[0]);
 /** The task a game starts: a game with variants (Reach's target size) or maze sizes remembers which one you picked. */
@@ -597,8 +607,10 @@ async function arcadeRun(task) {
   const board = robotBoard(task.id, POLICIES);
   const key = resultKey(task);
   const before = mySheet();
+  let r3;
+  try { r3 = ensureRenderer(); } catch (e) { return loadFailed(task.name, e).then(homeScreen); }
   const r = await playCustom(task, {
-    $app, input, sfx, esc, r3: ensureRenderer(), board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
+    $app, input, sfx, esc, r3, board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
     policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, loadFailed, asDialog, keysHTML: playKeys(task),
     touch: () => touchSeen, quick: lastPlayed === key, onCancel: (fn) => { cancelEpisode = fn; },
   });
@@ -976,6 +988,7 @@ async function playEpisode({ task, speed, autopilot = false, opponent = null, ti
   const left = new Promise(() => {}); // you left the page while it loaded: no result, ever
   let env;
   try {
+    ensureRenderer();
     env = await getEnv(task.id);
     await sceneFree();
   } catch (e) {

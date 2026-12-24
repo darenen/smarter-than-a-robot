@@ -5,6 +5,7 @@
 //   nothing, mashing    no keys; random arrow keys every fifth of a second
 //   beginner            sees 0.30 s late, looks half a second ahead, presses a wrong key 15% of the time
 //   practised           sees 0.20 s late, looks 0.8 s ahead, 3% wrong keys
+//   Scripted dodger     the board's best: no wrong keys, sees 0.20 s late (Fast dodger: 0.10 s)
 import loadMujoco from '@mujoco/mujoco';
 import fs from 'node:fs';
 import { Physics } from '../src/core/physics.js';
@@ -67,8 +68,8 @@ export const PLAYERS = {
   mashing: mash,
   beginner: late(0.3, 0.5, slips(0.15, 0.25, () => C.planner({ every: 0, margin: 0.05, ahead: 0.5 }))),
   practised: late(0.2, 0.8, slips(0.03, 0.12, () => C.planner({ every: 0, margin: 0.035, ahead: 0.8 }))),
-  'Scripted dodger': late(0.1, 0.5, () => C.planner()),
-  'Slow dodger': late(0.2, 0.5, () => C.planner()),
+  'Scripted dodger': late(0.2, 0.5, () => C.planner()),
+  'Fast dodger': late(0.1, 0.5, () => C.planner()), // quicker than people are: not on the board
   'SAC 200K + dodge': () => C.dodgeRobot(best),
   'SAC 200K + panic': () => C.dodgeRobot(best, 0.14),
   'SAC 200K': () => C.coinRobot(best),

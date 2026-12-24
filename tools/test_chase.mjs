@@ -97,6 +97,8 @@ check('board: best first, every measured player exists', board.every((b, i) => (
   const none = mean('nothing', 2), mash = mean('mashing', 4), beg = mean('beginner', 5), pro = mean('practised', 4);
   const line = [none, mash, beg, pro].map((x) => x.s.toFixed(1)).join(' < ');
   check(`nothing < mashing < beginner < practised (${line})`, none.s < 0.5 && mash.s < beg.s / 3 && beg.s < pro.s * 0.7, line);
+  const dodger = mean('Scripted dodger', 6);
+  check('the board\'s dodger is the player of that name in sim_chase.mjs', Math.abs(dodger.s - board[0].value) < 15, `${dodger.s.toFixed(1)} vs ${board[0].value}`);
   check(`runs end by themselves (${pro.t.toFixed(0)} s for a practised player)`, pro.t > 30 && pro.t < 80);
 }
 

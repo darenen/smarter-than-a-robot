@@ -17,14 +17,16 @@ const TALL = { pos: [0, 0.54, 1.12], target: [0, 0.66, 0], fov: 45 };
 // soccer-v3 with a keeper added to its model, so it can't be the shell's shared
 // env. Compiling it takes about a second, so it is kept for a while after a run:
 // playing again is instant, and leaving for good still frees it.
-let kept = null, freeing = 0;
+let kept = null, users = 0, freeing = 0; // two users: restarted while it still loaded
 async function borrowEnv() {
   clearTimeout(freeing);
-  kept ??= loadEnv();
-  try { return await kept; } catch (e) { kept = null; throw e; }
+  users++;
+  const mine = (kept ??= loadEnv());
+  try { return await mine; } catch (e) { users--; if (kept === mine) kept = null; throw e; }
 }
 function returnEnv() {
   clearTimeout(freeing);
+  if (--users) return;
   freeing = setTimeout(() => { const k = kept; kept = null; k?.then((env) => env.p.dispose()); }, 60000);
 }
 
@@ -83,6 +85,7 @@ function pitch() {
 export default async function start(ctx) {
   const { r3, sfx } = ctx;
   const env = await borrowEnv();
+  if (!ctx.el.isConnected) { returnEnv(); return { frame() {} }; } // left or restarted while it loaded: arm and picture are somebody else's now
   const game = new Shootout(env, ctx.rng);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   r3.setModel(env.p, { modelCameras: false, freeCams: [{ name: 'Behind the ball', ...WIDE }], showSite: () => false });
@@ -96,23 +99,32 @@ export default async function start(ctx) {
     arrow.group.visible = game.phase === 'aim';
     if (arrow.group.visible) arrow.show(game.ball, game.heading, game.charge, game.shaking);
   });
-  let tall = null;
+  let size = '';
   const frameUp = () => {
-    const t = r3.camera.aspect < 0.9;
-    if (t !== tall) { tall = t; r3.setCamera(t ? TALL : WIDE); }
+    const W = r3.container.clientWidth, H = r3.container.clientHeight;
+    if (size === `${W} ${H}`) return;
+    size = `${W} ${H}`;
+    const { pos, target, fov } = r3.setCamera(W / H < 0.9 ? TALL : WIDE);
+    // narrow windows: slide the picture left until the board (262 px at the right;
+    // phones held upright have it below) is clear of the goal, which reaches 0.2 m off centre
+    const half = (0.2 * H) / (2 * Math.hypot(pos[1] - target[1], pos[2]) * Math.tan((fov * Math.PI) / 360));
+    const over = W > 560 ? Math.min(272 + half - W / 2, W / 2 - half - 10) : 0;
+    r3.setShift(-Math.max(0, over) / W);
   };
   frameUp();
 
   // The button: held down to charge. The shell reports presses, not releases, so
   // watch the key, or the finger on the button, here. Pressed early (during the
-  // countdown or after a shot) it still counts.
-  let hold = false, finger = null;
+  // countdown or after a shot) it still counts. Let go while the game is paused
+  // or the window is out of focus, nobody meant to shoot: the arm just relaxes.
+  let hold = false, finger = null, relax = false;
+  const letGo = () => { hold = false; relax ||= !!document.querySelector('#overlay .modal'); };
   const stop = new AbortController(), on = { signal: stop.signal, capture: true };
   addEventListener('keydown', (e) => { if (e.code === 'Space') hold = true; }, on);
-  addEventListener('keyup', (e) => { if (e.code === 'Space') hold = false; }, on);
-  addEventListener('blur', (e) => { if (e.target === window) hold = false; }, on); // not a button losing focus
+  addEventListener('keyup', (e) => { if (e.code === 'Space') letGo(); }, on);
+  addEventListener('blur', (e) => { if (e.target === window) { hold = false; relax = true; } }, on); // not a button losing focus
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('.tbtn.toggle')) { hold = true; finger = e.pointerId; } }, on);
-  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === finger) { hold = false; finger = null; } }, on);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === finger) { letGo(); finger = null; } }, on);
   const pad = () => [...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected && (p.buttons[0]?.pressed || p.buttons[7]?.pressed));
   // both arrows under the left thumb, Shoot alone under the right
   const layTouch = () => {
@@ -134,6 +146,7 @@ export default async function start(ctx) {
       frameUp();
       layTouch();
       const [turn] = ctx.action();
+      if (relax) { relax = false; game.relax(); }
       acc = Math.min(acc + dt * (game.phase === 'aim' ? SPEED.aim : SPEED.roll), 0.1);
       while (acc >= STEP) {
         acc -= STEP;
@@ -166,6 +179,7 @@ export default async function start(ctx) {
     },
     dispose() {
       stop.abort();
+      r3.setShift(0);
       returnEnv();
     },
   };

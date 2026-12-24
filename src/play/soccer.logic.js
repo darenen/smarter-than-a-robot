@@ -147,6 +147,13 @@ export class Shootout {
     this.advance(this.armAction());
   }
 
+  /** Take back the wind-up: no shot. */
+  relax() {
+    if (this.phase !== 'aim') return;
+    this.held = this.charge = 0;
+    this.wasHeld = false;
+  }
+
   /** One control step for a robot that moves the arm itself: same keeper, same 500 steps, as many touches as it likes. */
   robotStep(action) {
     this.free = true;

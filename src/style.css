@@ -402,9 +402,19 @@ kbd.unbound { opacity: 0.5; }
   .screen.clear.io-home { justify-items: start; padding-left: max(40px, 6vw); background: none; }
   .io-links { width: min(560px, 100%); }
 }
-/* phones on their side: start is always on screen, the name beside it */
+/* phones on their side: title and start on the left, the games on the right */
 @media (min-width: 561px) and (max-height: 500px) {
-  .io-go { position: sticky; bottom: 0; z-index: 1; grid-auto-flow: column; justify-content: center; align-items: center; margin-bottom: -20px; padding: 8px 0 12px; background: #000; }
+  .io-home { padding: 8px 16px; gap: 6px; }
+  .io-card { width: min(800px, 100%); grid-template-columns: 1fr 1.25fr; gap: 10px 28px; align-items: center; padding: 12px 20px; }
+  .io-scores { grid-column: 1 / -1; }
+  .io-title { grid-area: 2 / 1; }
+  .io-title span { font-size: 40px; }
+  .io-card > .io-title + * { grid-area: 3 / 1; margin: 0; }
+  .io-go { grid-area: 4 / 1 / span 2; }
+  .io-go .btn { min-width: 0; width: 100%; }
+  .io-games { grid-area: 2 / 2 / span 2; }
+  .io-level { grid-area: 4 / 2; }
+  .io-keys { grid-area: 5 / 2; }
 }
 @media (max-width: 560px) {
   .io-card { gap: 12px; padding: 16px 12px; }

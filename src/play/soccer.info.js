@@ -23,8 +23,8 @@ export default {
     ...PUBLISHED.map(([m, step]) => ({ name: `${METHODS[m].name} · ${fmtSteps(step)}`, value: 500 * scoreAt(TASK, m, step) })),
     ...MEASURED,
   ].sort((a, b) => b.value - a.value),
-  about: `<p class="small">A goal is 100 points, plus up to 20 for a ball close to the post. This is Meta-World's soccer-v3 with a keeper added: its longer shots, its limit of 500 moves per shot, and its own check for a goal.</p>
-    <p class="small">The learning robots show their published success rates on soccer-v3, at 100 points a goal. They had no keeper and some shorter shots, and could push the ball as often as they liked. You get one strike, but the arm lines itself up for you. 500K means 500,000 practice steps.</p>
+  about: `<p class="small">A goal is 100 points, plus up to 20 for a ball close to the post. This is Meta-World's soccer-v3 with a keeper added: its longer, straighter shots, its limit of 500 moves per shot, and its own check for a goal.</p>
+    <p class="small">The learning robots show their published success rates on soccer-v3, at 100 points a goal. They had no keeper, shot from closer and wider spots too, and could push the ball as often as they liked. You get one strike, but the arm lines itself up for you. 500K means 500,000 practice steps.</p>
     <p class="small">We measured the scripted expert and the random robot in this game, keeper included (60 runs each). The expert scores 92% of the time in Meta-World and 83% here.</p>`,
   load: () => import('./soccer.js'),
 };

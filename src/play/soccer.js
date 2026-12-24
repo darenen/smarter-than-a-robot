@@ -11,10 +11,23 @@ const MODELS = `${import.meta.env?.BASE_URL ?? './'}models/mw/`;
 const SAY = { goal: 'Goal!', saved: 'Saved!', post: 'Off the post!', wide: 'Wide!', soft: 'Too soft!', late: 'Too slow!' };
 // Behind the ball and high up: any lower and the arm hides the shot. Phones held
 // upright stand further back, with the shot above the buttons.
-const WIDE = { pos: [0, 0.58, 1.1], target: [0, 0.72, 0], fov: 29 };
+const WIDE = { pos: [0, 0.58, 1.1], target: [0, 0.735, 0], fov: 30 };
 const TALL = { pos: [0, 0.54, 1.12], target: [0, 0.66, 0], fov: 45 };
 
-/** soccer-v3 with a keeper added to its model (so not the shared, cached env). */
+// soccer-v3 with a keeper added to its model, so it can't be the shell's shared
+// env. Compiling it takes about a second, so it is kept for a while after a run:
+// playing again is instant, and leaving for good still frees it.
+let kept = null, freeing = 0;
+async function borrowEnv() {
+  clearTimeout(freeing);
+  kept ??= loadEnv();
+  try { return await kept; } catch (e) { kept = null; throw e; }
+}
+function returnEnv() {
+  clearTimeout(freeing);
+  freeing = setTimeout(() => { const k = kept; kept = null; k?.then((env) => env.p.dispose()); }, 60000);
+}
+
 async function loadEnv() {
   const get = async (f, as) => { const r = await fetch(MODELS + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r[as](); };
   const [mj, manifest, xml] = await Promise.all([getMujoco(), get('manifest.json', 'json'), get('soccer-v3.xml', 'text')]);
@@ -69,7 +82,7 @@ function pitch() {
 
 export default async function start(ctx) {
   const { r3, sfx } = ctx;
-  const env = await loadEnv();
+  const env = await borrowEnv();
   const game = new Shootout(env, ctx.rng);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   r3.setModel(env.p, { modelCameras: false, freeCams: [{ name: 'Behind the ball', ...WIDE }], showSite: () => false });
@@ -97,7 +110,7 @@ export default async function start(ctx) {
   const stop = new AbortController(), on = { signal: stop.signal, capture: true };
   addEventListener('keydown', (e) => { if (e.code === 'Space') hold = true; }, on);
   addEventListener('keyup', (e) => { if (e.code === 'Space') hold = false; }, on);
-  addEventListener('blur', () => { hold = false; }, on);
+  addEventListener('blur', (e) => { if (e.target === window) hold = false; }, on); // not a button losing focus
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('.tbtn.toggle')) { hold = true; finger = e.pointerId; } }, on);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === finger) { hold = false; finger = null; } }, on);
   const pad = () => [...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected && (p.buttons[0]?.pressed || p.buttons[7]?.pressed));
@@ -120,7 +133,7 @@ export default async function start(ctx) {
     frame(dt) {
       frameUp();
       layTouch();
-      const turn = Math.sign(ctx.action()[0]) * Math.min(1, Math.abs(ctx.action()[0]));
+      const [turn] = ctx.action();
       acc = Math.min(acc + dt * (game.phase === 'aim' ? SPEED.aim : SPEED.roll), 0.1);
       while (acc >= STEP) {
         acc -= STEP;
@@ -153,7 +166,7 @@ export default async function start(ctx) {
     },
     dispose() {
       stop.abort();
-      env.p.dispose();
+      returnEnv();
     },
   };
 }

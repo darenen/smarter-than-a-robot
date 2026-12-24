@@ -70,7 +70,7 @@ export function withKeeper(xml) {
     .replace('</worldbody>', `${keeper}</worldbody>`);
 }
 
-/** Ball and goal for a shot: the longer half of the benchmark's own spots. */
+/** Ball and goal for a shot: the longer, straighter ones of the benchmark's own spots. */
 export function sampleSpot(rng) {
   for (;;) {
     const r = [rng.uniform(-0.1, 0.1), rng.uniform(0.6, 0.7), 0.03, rng.uniform(-0.1, 0.1), rng.uniform(0.8, 0.9), 0];
@@ -111,6 +111,7 @@ export class Shootout {
     this.still = 0;
     this.settled = false;
     this.sentAt = null;
+    this.shot = null;
     // point well wide of the goal, so an unaimed shot misses
     const to = (Math.atan2(this.goal[0] - spot[0], this.goal[1] - spot[1]) * 180) / Math.PI;
     this.aim = clamp(to + (to > 0 ? -1 : 1) * 38, -MAX_AIM, MAX_AIM);
@@ -198,7 +199,8 @@ export class Shootout {
       // Keep the tip on the line through the ball while driving along the aim.
       // Halfway between where the finger is and where it was told to go, because
       // it lags; and if the ball sets off to one side, move over to turn it back.
-      // (Gains found by trial: the ball leaves within 1 or 2 degrees of the arrow.)
+      // The finger rises as it pushes, so the ball rolls off it instead of being dragged.
+      // (Gains found by trial.)
       const c = this.tip(sg), m = this.mocap();
       const lat = (x, y) => (this.ball[0] - x) * dy - (this.ball[1] - y) * dx;
       const speed = Math.hypot(...this.v);
@@ -273,6 +275,7 @@ export class Shootout {
 
   /** result: 'goal' | 'saved' | 'post' | 'wide' | 'soft' | 'late'; `corner` 0..1. */
   end(result, corner = 0) {
+    if (this.touched && result !== 'goal' && result !== 'late') result = 'saved'; // however it rolled on
     this.phase = 'done';
     this.after = 0;
     this.result = result;

@@ -23,7 +23,7 @@ async function loadEnv() {
   return new SawyerEnv(Physics.fromXml(mj, withKeeper(xml), Object.fromEntries(files)), MW_TASKS.find((t) => t.id === 'soccer-v3'), cfg);
 }
 
-/** A flat arrow on the table that fills up with power. */
+/** A flat arrow on the table that fills up with power, and goes red when the arm starts to shake. */
 function aimArrow() {
   const FROM = 0.036, SHAFT = 0.085, HEAD = 0.034; // m
   const group = new THREE.Group();
@@ -38,13 +38,33 @@ function aimArrow() {
   const power = mesh(bar, fill, FROM, 0.0001, 4), tip = mesh(tri, fill, FROM + SHAFT, 1, 4);
   return {
     group,
-    show(ball, degrees, charge) {
+    show(ball, degrees, charge, red) {
       group.position.set(ball[0], ball[1], 0.002);
       group.rotation.z = (-degrees * Math.PI) / 180;
       power.scale.y = Math.max(0.0001, SHAFT * Math.min(1, charge));
       tip.visible = charge >= 1;
+      fill.color.setHex(red ? 0xff5468 : 0xff9340);
     },
   };
+}
+
+/** Grass on the table, and lines that move with the goal: the goal line and the box in front of it. */
+function pitch() {
+  const group = new THREE.Group(), lines = new THREE.Group();
+  const stripes = new THREE.DataTexture(new Uint8Array([46, 112, 58, 255, 40, 99, 51, 255]), 2, 1);
+  stripes.wrapS = THREE.RepeatWrapping;
+  stripes.repeat.x = 6;
+  stripes.needsUpdate = true;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.76), new THREE.MeshLambertMaterial({ map: stripes }));
+  grass.position.set(0, 0.6, 0.0006);
+  grass.receiveShadow = true;
+  const white = new THREE.MeshLambertMaterial({ color: 0xd8e8d8 });
+  const line = (x, y, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), white); m.position.set(x, y, 0.0012); m.receiveShadow = true; lines.add(m); };
+  line(0, -0.064, 1.36, 0.004);
+  line(0, -0.144, 0.324, 0.004);
+  for (const x of [-0.16, 0.16]) line(x, -0.104, 0.004, 0.08);
+  group.add(grass, lines);
+  return { group, lines };
 }
 
 export default async function start(ctx) {
@@ -56,10 +76,12 @@ export default async function start(ctx) {
   r3.setSquare(false);
   r3.setInset(null);
 
+  const field = pitch();
+  r3.addHelper(field.group, () => field.lines.position.set(game.goal[0], game.goal[1], 0));
   const arrow = aimArrow();
   r3.addHelper(arrow.group, () => {
     arrow.group.visible = game.phase === 'aim';
-    if (arrow.group.visible) arrow.show(game.ball, game.heading, game.charge);
+    if (arrow.group.visible) arrow.show(game.ball, game.heading, game.charge, game.shaking);
   });
   let tall = null;
   const frameUp = () => {
@@ -68,14 +90,15 @@ export default async function start(ctx) {
   };
   frameUp();
 
-  // The button: held down to charge. The shell reports presses, not releases,
-  // so watch for those here (the key, or the finger that pressed the button).
+  // The button: held down to charge. The shell reports presses, not releases, so
+  // watch the key, or the finger on the button, here. Pressed early (during the
+  // countdown or after a shot) it still counts.
   let hold = false, finger = null;
   const stop = new AbortController(), on = { signal: stop.signal, capture: true };
-  ctx.onPress((code) => { if (code === 'Space') hold = true; });
+  addEventListener('keydown', (e) => { if (e.code === 'Space') hold = true; }, on);
   addEventListener('keyup', (e) => { if (e.code === 'Space') hold = false; }, on);
   addEventListener('blur', () => { hold = false; }, on);
-  addEventListener('pointerdown', (e) => { if (e.target.closest?.('.tbtn.toggle')) finger = e.pointerId; }, on);
+  addEventListener('pointerdown', (e) => { if (e.target.closest?.('.tbtn.toggle')) { hold = true; finger = e.pointerId; } }, on);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === finger) { hold = false; finger = null; } }, on);
   const pad = () => [...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected && (p.buttons[0]?.pressed || p.buttons[7]?.pressed));
   // both arrows under the left thumb, Shoot alone under the right
@@ -89,7 +112,8 @@ export default async function start(ctx) {
     ctx.el.innerHTML = `<div class="soccer-say ${cls}" role="status">${text}${points ? `<b>+${points}</b>` : ''}</div>`;
   };
   list();
-  ctx.time(1, '');
+  ctx.time(1);
+  layTouch();
 
   let acc = 0, wait = 0, was = 'aim', full = false;
   return {
@@ -105,7 +129,6 @@ export default async function start(ctx) {
       if (game.phase === 'aim') {
         ctx.time(game.clock);
         if (game.charge >= 1 && !full) { full = true; sfx.click(); }
-        if (game.shaking) say('Let go!', 'warn');
       }
       if (game.phase !== was) {
         was = game.phase;
@@ -126,7 +149,6 @@ export default async function start(ctx) {
         game.next();
         ctx.el.innerHTML = '';
         was = 'aim'; full = false; acc = 0;
-        hold = false;
       }
     },
     dispose() {

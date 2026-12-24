@@ -27,12 +27,13 @@ const TIP = [0.015, 0.0235]; // the closed fingers' front corner, from the hand 
 
 // The keeper gets better every shot: how far and how fast it paces (m, s),
 // how long it takes to react to a moving ball (s) and how fast it dives (m/s).
+// For the first it just stands to one side, so there is an obvious gap.
 export const LEVELS = [
-  { pace: 0.064, period: 5.6, react: 0.4, dive: 0.04 },
+  { pace: 0.05, period: Infinity, react: 0.4, dive: 0.04 },
   { pace: 0.064, period: 4.6, react: 0.25, dive: 0.09 },
   { pace: 0.064, period: 3.8, react: 0.18, dive: 0.15 },
   { pace: 0.064, period: 3.2, react: 0.14, dive: 0.21 },
-  { pace: 0.064, period: 2.7, react: 0.1, dive: 0.27 },
+  { pace: 0.064, period: 2.7, react: 0.1, dive: 0.24 },
 ];
 
 // How far (degrees) the ball strays from the line of the stroke, measured over a
@@ -115,6 +116,7 @@ export class Shootout {
     this.aim = clamp(to + (to > 0 ? -1 : 1) * 38, -MAX_AIM, MAX_AIM);
     this.turnFor = 0;
     this.phaseOffset = rng.uniform(0, 2 * Math.PI);
+    if (this.level.period === Infinity) this.phaseOffset = this.phaseOffset > Math.PI ? Math.PI / 2 : -Math.PI / 2;
     this.keeperX = this.level.pace * Math.sin(this.phaseOffset);
     this.ball = env.p.xpos('soccer_ball');
     this.v = [0, 0];
@@ -228,7 +230,7 @@ export class Shootout {
       this.keeperX += clamp(at - this.keeperX, -L.dive * STEP, L.dive * STEP);
     } else if (this.phase !== 'done') {
       const want = L.pace * Math.sin(this.phaseOffset + (this.t * STEP * 2 * Math.PI) / L.period);
-      const max = ((L.pace * 2 * Math.PI) / L.period) * 1.2 * STEP; // walks back after a dive
+      const max = Math.max(0.05, ((L.pace * 2 * Math.PI) / L.period) * 1.2) * STEP; // walks back after a dive
       this.keeperX += clamp(want - this.keeperX, -max, max);
     }
     this.keeperX = clamp(this.keeperX, -0.074, 0.074);

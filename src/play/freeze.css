@@ -11,5 +11,3 @@
 /* no keys to list, and the pause button sits where the key hints are */
 .play-freeze ~ .hud .hud-keys { visibility: hidden; }
 .play-freeze:has(.halt:not([hidden])) ~ .hud .hud-bottom { display: none; }
-/* #app.playing turns pointer events off, the tap layer needs them */
-.play-tap:has(+ .play-freeze) { pointer-events: auto; }

@@ -24,12 +24,11 @@
 @keyframes j-flash { from { opacity: 0.6; } to { opacity: 0; } }
 
 /* the shell around it: each robot shows its own key, and call-outs sit between the two */
-.play-tap:has(+ .play-judge) { pointer-events: auto; cursor: pointer; } /* #app.playing lets clicks through to the canvas */
+.play-tap:has(+ .play-judge) { cursor: pointer; }
 .play-judge ~ .hud .hud-keys, .play-judge ~ .hud .tcluster { display: none; }
 .play-judge ~ .hud .hud-hint { margin-left: auto; }
 .play-judge ~ .hud .tbar { top: auto; bottom: 12px; right: 12px; transform: none; }
 .play-judge ~ #overlay .countdown { right: 262px; }
-.play-judge ~ #overlay .countdown span { will-change: transform; } /* as .j-job */
 .play-judge ~ #overlay .toast { top: 55%; left: calc((100% - 262px) / 2); max-width: calc(100% - 290px); }
 
 @media (orientation: portrait) {
@@ -49,9 +48,8 @@
   .play-judge ~ .hud .play-tries { gap: 4px; }
   .play-judge ~ .hud .play-tries i { width: 14px; height: 14px; }
   .play-judge ~ .hud .hud-board { bottom: 8px; left: 8px; transform: none; }
-  .play-judge ~ #overlay .countdown { right: 262px; }
-.play-judge ~ #overlay .countdown span { will-change: transform; } /* as .j-job */
-.play-judge ~ #overlay .toast { left: 50%; max-width: 92vw; }
+  .play-judge ~ #overlay .countdown { right: 0; }
+  .play-judge ~ #overlay .toast { left: 50%; max-width: 92vw; }
 }
 /* phones on their side: no room to spare above */
 @media (max-height: 500px) {

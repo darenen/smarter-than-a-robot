@@ -1,48 +1,41 @@
-// The games on the home screen: Memory Maze, then the DeepMind Control
-// benchmarks that are most fun to play with keys (tools/sim_levels.mjs,
-// tools/sim_easy.mjs, tools/sim_catch_reach.mjs), easiest first. Every other
-// benchmark is under "All benchmarks".
+// The games on the home screen: three benchmarks that are fun to play as they
+// are (Memory Maze, point mass, reacher), and five arcade games built on the
+// same robots and physics (src/play). Every other benchmark is under "All
+// benchmarks", including the walking, balancing and catching ones: they all
+// came down to tapping two keys in rhythm, so they felt like the same game.
 //
-// A walking or swinging run has no time limit: your score is your best 1,000
-// steps in a row, and you climb a leaderboard of robots while you play. Maze,
-// Catch and Reach are the benchmark's fixed-length episode (task.episodic).
 // `note`: one line under the game's buttons on the home screen.
-// `goal`: what to do, in a few words, shown during the countdown (`teach`: with
-// the note under it, for a game that takes a trick).
-// `fairStart`: skip starts that score with no input at all (see fairSeed in main.js).
-// `speed`: game speed when it isn't real time. Balance (cartpole swing-up)
-// runs at half speed: the pole falls in about a third of a second, quicker
-// than a person reacts. tools/sim_human_dmc.mjs puts a lagged keyboard player
-// at about 300 at real time and 660 at half speed. The benchmark counts
-// control steps, not seconds, so the score means the same either way.
-// Catch and Reach's small target are at half speed for the same reason.
+// `goal`: what to do, in a few words, shown during the countdown.
 // `variants`: [[taskId, label, speed?], ...] for a game with a choice of task,
-// picked like the maze's size (Reach: the big target or reacher-hard's small one).
-// `calls`: progress worth calling out before any points come (Get up scores
-// almost nothing until you stand): `at` measures it, `steps` are [value, words].
-//
-// What's here was picked by playing each one with scripted players: nothing,
-// mashing, a beginner, a practised one. Walker Run (idle 167, the best of 48
-// rhythms 232) and the acrobot (0 to 31 for everyone) didn't reward skill, so
-// they're only under "All benchmarks".
+// picked like the maze's size (Reach: the big target or reacher-hard's small
+// one, at half speed: it's over before a person can react otherwise. The
+// benchmark counts control steps, not seconds, so the score means the same).
+// `task`: an arcade game's stand-in for a benchmark task ({suite: 'play'}).
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
+import chase from '../play/chase.info.js';
+import claw from '../play/claw.info.js';
+import soccer from '../play/soccer.info.js';
+import freeze from '../play/freeze.info.js';
+import judge from '../play/judge.info.js';
 
 export const MAZE_SIZES = [9, 11, 13, 15];
 export const mazeId = (n) => `memory-maze-${n}x${n}`;
 // Random robot on each size: tools/sim_maze.mjs, mean of 30 episodes.
 export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 
+const arcade = (info) => ({ ...info, task: { ...info, suite: 'play' } });
+
 export const GAMES = [
   { id: 'memory-maze', name: 'Maze', body: 'Memory', goal: 'Find the ball that matches the border', maze: true },
   { id: 'point_mass-easy', name: 'Park', body: 'Point mass', goal: 'Steer the ball onto the target', note: 'It slides like it\'s on ice: brake before you get there.' },
   { id: 'reacher-easy', name: 'Reach', body: 'Arm', goal: 'Touch the red target', variants: [['reacher-easy', 'Big target'], ['reacher-hard', 'Small target', 0.5]], note: 'Get the arm\'s tip onto the red target and stay on it.' },
-  { id: 'cup-catch', name: 'Catch', body: 'Ball in cup', goal: 'Get the ball in the cup', fairStart: true, speed: 0.5, teach: true, note: 'Let the ball hang. Hold ↓, flick ↑, then dip ↓ to scoop it up.' },
-  { id: 'cartpole-swingup', name: 'Balance', body: 'Cartpole', goal: 'Swing the pole up', speed: 0.5, note: 'Rock the cart to swing the pole up, then keep it up.' },
-  { id: 'walker-walk', name: 'Walk', body: 'Walker', goal: 'Walk to the right' },
-  { id: 'cheetah-run', name: 'Sprint', body: 'Cheetah', goal: 'Run to the right' },
-  { id: 'walker-stand', name: 'Get up', body: 'Walker', goal: 'Stand up tall', calls: { at: (env) => env.p.xpos('torso')[2], steps: [[0.6, 'Off the floor!'], [0.9, 'Halfway up!'], [1.2, 'Standing!']] } },
+  arcade(chase),
+  arcade(claw),
+  arcade(soccer),
+  arcade(freeze),
+  arcade(judge),
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
@@ -79,6 +72,8 @@ const STEPS = [25000, 100000, 500000];
  * `policies` is public/policies/index.json.
  */
 export function robotBoard(taskId, policies = {}) {
+  const own = gameById(taskId);
+  if (own?.board) return own.board(policies);
   const maze = mazeTaskById(taskId);
   if (maze) return mazeBoard(maze, MAZE_RANDOM[maze.size] ?? null);
   const out = [];

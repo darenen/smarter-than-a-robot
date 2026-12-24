@@ -18,6 +18,7 @@ import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
 import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 import { WINDOW } from './envs/dmc/DmcEnv.js';
+import { playCustom } from './play/host.js';
 
 let POLICIES = {};
 
@@ -44,7 +45,7 @@ const suiteName = (s) => ({ dmc: 'DeepMind Control', maze: 'Memory Maze' }[s] ??
 // Memory Maze's human players stepped it 6 times a second (gui/run_gui.py --fps 6): 1.5x its 4 Hz.
 const defaultSpeed = (task) => ({ metaworld: 0.5, maze: 1.5 }[task.suite] ?? 1);
 /** A score as shown: maze results have a decimal (published means), the rest are whole numbers. */
-const num = (task, v) => (task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
+const num = (task, v) => (task.fmt ? task.fmt(v) : task.suite === 'maze' ? String(Math.round(v * 10) / 10) : String(Math.round(v)));
 const mazeMinutes = (t) => Math.round((t.steps / 6 / 60) * 2) / 2;
 const mazeNote = (t) => `Find the ball that matches the border, over and over. The maze never changes, so remember it. ${mazeMinutes(t)} minutes.`;
 
@@ -54,7 +55,7 @@ const assistable = (task) => task.assist === true;
 const LEVELS = ['easy', 'medium', 'hard'];
 const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const levelOf = (task, level) => (assistable(task) && (level === 'easy' || level === 'medium') ? level : 'hard');
-const resultKey = (task, level) => (levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
+const resultKey = (task, level) => (task.suite === 'play' ? `play:${task.id}` : levelOf(task, level) === 'hard' ? task.id : `${task.id}+${level}`);
 const savedLevel = () => (LEVELS.includes(S.getSetting('level')) ? S.getSetting('level') : 'easy');
 /** One line on what a level means for this task (DmcEnv.setLevel, task.easy, task.fallen). */
 function ctrlNote(level, task) {
@@ -399,7 +400,7 @@ function homeScreen() {
   </section>`);
   // a game with variants (Reach's target size) remembers which one you picked
   const variantOf = (g) => (g.variants?.some(([id]) => id === S.getSetting(`variant:${g.id}`)) ? S.getSetting(`variant:${g.id}`) : g.variants?.[0][0] ?? g.id);
-  const taskOf = (g) => (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(variantOf(g)));
+  const taskOf = (g) => g.task ?? (g.maze ? mazeTaskById(mazeId(mazeSize)) : taskById(variantOf(g)));
   const task = () => taskOf(game);
   const update = () => {
     const t = task();
@@ -441,7 +442,7 @@ function homeScreen() {
     }
     const ctrls = controlsAt(t, level);
     const km = KEYS.getKeyMap(t);
-    $app.querySelector('#io-keys').innerHTML = t.suite === 'maze'
+    $app.querySelector('#io-keys').innerHTML = t.suite === 'play' ? playKeys(t) : t.suite === 'maze'
       ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
       : ctrls.length <= 2
         ? ctrls.map((c) => `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`).join('') + (assistable(t) ? '' : '<span><kbd>Shift</kbd> small moves</span>')
@@ -450,7 +451,7 @@ function homeScreen() {
     const board = robotBoard(t.id, POLICIES);
     const top = board.find((b) => !b.human && !/^Oracle/.test(b.name));
     $app.querySelector('#io-scores').innerHTML = `<div><span>1UP</span><b class="you">${mine ? num(t, mine.score) : '0'}</b></div><div><span>Hi-score</span><b class="bot">${num(t, top.value)}</b> <small>${esc(top.name)}</small></div>`;
-    startAttract(t.id);
+    startAttract(t.attract ?? t.id);
     // wide screens: the card sits left and the game's robot walks on the right
     ensureRenderer().setShift(wideHome.matches ? 0.22 : 0);
   };
@@ -571,6 +572,7 @@ async function fairSeed(task) {
 
 /** A home-screen run: a live leaderboard of robots. Walking and swinging runs have no time limit and end once you top it; maze, catch and reach runs are the benchmark's episode. */
 async function ioPlay(task, level) {
+  if (task.suite === 'play') return arcadeRun(task, level);
   stopAttract();
   level = levelOf(task, level);
   const board = robotBoard(task.id, POLICIES);
@@ -585,6 +587,25 @@ async function ioPlay(task, level) {
   if (!r) return homeScreen();
   const pb = S.recordResult(resultKey(task, level), r);
   ioResult({ task, level, board, title, r, pb, fresh: true });
+}
+
+/** An arcade game's keys, for the menu and the HUD. */
+const playKeys = (t) => (t.controls ?? []).map((c) => `<span class="k">${(c.toggle ? [c.toggle[0]] : pairKeys(c)).map((k) => keycaps([k])).join('')} ${esc(c.label)}</span>`).join('');
+
+/** One run of an arcade game (src/play). */
+async function arcadeRun(task, level) {
+  stopAttract();
+  const board = robotBoard(task.id, POLICIES);
+  const key = `play:${task.id}`;
+  const r = await playCustom(task, {
+    $app, input, sfx, esc, r3: ensureRenderer(), board, player: S.getSetting('name', '') || 'You', best: S.getBest(key)?.score ?? 0,
+    policies: POLICIES, getEnv, createEnv, setupScene, loadPolicy, setScreen, asDialog, keysHTML: playKeys(task),
+    touch: () => touchSeen, quick: lastPlayed === key, onCancel: (fn) => { cancelEpisode = fn; },
+  });
+  if (!r) return homeScreen();
+  lastPlayed = key;
+  const pb = S.recordResult(key, r);
+  ioResult({ task, level, board, title: task.name, r, pb, fresh: true });
 }
 
 /** Roll a number up from 0, like an arcade bonus count. */
@@ -608,9 +629,10 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   const beaten = board.filter((b) => b.value < you).length;
   const robotsBeaten = board.filter((b) => b.value < you && !b.human).length;
   const next = [...board].reverse().find((b) => b.value >= you);
-  const aim = nextGoal(board, you, maze ? 5 : 100);
+  const mine = task.suite === 'play';
+  const aim = nextGoal(board, you, mine ? Infinity : maze ? 5 : 100);
   // a maze score is a whole number of balls against published averages: "1.4 more" reads fine
-  const toGo = aim && (maze ? num(task, Math.max(0.1, aim.value - you)) : Math.max(1, Math.ceil(aim.value - you)));
+  const toGo = aim && (maze || mine ? num(task, Math.max(0.1, aim.value - you)) : Math.max(1, Math.ceil(aim.value - you)));
   pb = pb && you > 0; // a first run that scores nothing is still your "best", but no cause to cheer
   if (fresh && !next) sfx.win();
   else if (fresh && pb) sfx.solved();
@@ -630,7 +652,7 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
     ${runsChart(S.getHistory(resultKey(task, level)), { next: next && { name: esc(next.name), value: next.value }, fmt: (v) => num(task, v) })}
     <div class="row" style="justify-content:center"><button class="btn big" id="again">Play again</button>${canReplay ? '<button class="btn ghost" id="watch">Replay</button>' : ''}<button class="btn ghost" id="home">Games</button></div>
     ${maze && r.trail?.path.length > 1 ? '<p class="small muted io-trail">On the map: your path, <span class="trail-a">pale blue</span> at the start to <span class="gold">gold</span> at the end, with a ring where you found each ball.</p>' : ''}
-    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
+    <div class="io-extra"><details class="io-more"><summary>How the robots compare</summary>${mine ? task.about : maze ? mazeAboutHTML(task) : equivHTML(task, r)}</details><button class="linkish" id="share">Copy result</button></div>
   </div></div>`);
   if (fresh) countUp($app.querySelector('#count'), you, (v) => num(task, v));
   if (maze) revealMaze(task, r.trail);
@@ -638,7 +660,7 @@ function ioResult({ task, level, board, title, r, pb, fresh }) {
   again.addEventListener('click', () => ioPlay(task, level));
   $app.querySelector('#share').addEventListener('click', async (e) => {
     const place = `#${rank} of ${board.length + 1}`;
-    const text = `${place} on ${title}${assistable(task) ? ` (${LEVEL_NAME[level]})` : ''} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} points`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
+    const text = `${place} on ${title}${assistable(task) ? ` (${LEVEL_NAME[level]})` : ''} in Smarter than a Robot?: ${maze ? `${num(task, you)} ball${you === 1 ? '' : 's'}` : `${num(task, you)} ${mine ? task.unit : 'points'}`}${robotsBeaten ? `, ahead of ${robotsBeaten} robot${robotsBeaten === 1 ? '' : 's'}` : ''}. ${next ? `Next up: ${next.name} (${num(task, next.value)}).` : 'Every robot beaten.'}`;
     const url = `${location.origin}${location.pathname}`;
     const b = e.currentTarget;
     if (navigator.share && isTouchOnly()) {

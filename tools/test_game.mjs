@@ -154,7 +154,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  for (const g of G.GAMES.filter((x) => !x.maze)) {
+  for (const g of G.GAMES.filter((x) => !x.maze && !x.task)) {
     const task = DMC_TASKS.find((t) => t.id === g.id);
     check(`${g.name} is a DMC task`, !!task);
     if (!task) continue;
@@ -165,9 +165,17 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
     check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
   }
+  // the arcade games (src/play): a board of robots measured on the same rules
+  for (const g of G.GAMES.filter((x) => x.task)) {
+    const board = G.robotBoard(g.id, policies);
+    check(`${g.name}: four robots or more, best first, the random one last`, board.length >= 4 && board.every((b, i) => b.name && Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)) && /^Random/.test(board.at(-1).name));
+    check(`${g.name}: says where its numbers come from`, /<p/.test(g.about) && g.about.length > 80);
+    check(`${g.name}: a robot to play behind the menu`, [...DMC_TASKS, ...MW_TASKS].some((t) => t.id === g.attract));
+    check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
+  }
   // a slowed-down game is still the benchmark (scores count steps), just not slower than the arcade allows
   check('game speeds are the arcade\'s', G.GAMES.flatMap((g) => [g.speed, ...(g.variants ?? []).map((v) => v[2])]).every((x) => x === undefined || [0.25, 0.5, 1].includes(x)));
-  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('cup-catch') === 0.5 && G.gameSpeed('humanoid-run') === null);
+  check('a variant can have its own speed', G.gameSpeed('reacher-hard') === 0.5 && G.gameSpeed('reacher-easy') === null && G.gameSpeed('humanoid-run') === null);
   check('the menu is a full 4 by 2 grid', G.GAMES.length === 8 && new Set(G.GAMES.map((g) => g.name)).size === 8);
   {
     const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];
@@ -175,7 +183,6 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check('next goal: a close robot, else the next round number', goal(100) === 'C 137' && goal(140) === 'round 200' && goal(250) === 'B 310' && goal(310) === 'B 310' && goal(850) === 'A 900' && goal(901) === null);
     check('next goal in a maze: fives', G.nextGoal([{ name: 'I', value: 23.4 }], 3, 5).value === 5 && G.nextGoal([{ name: 'I', value: 23.4 }], 20, 5).name === 'I');
   }
-  check('Balance is cartpole swing-up at half speed', G.gameById('cartpole-swingup')?.speed === 0.5);
   check('every game says what to do', G.GAMES.every((g) => g.goal && g.goal.length <= 40));
   // the game-over table: ranks, and fewer places above yours than the live board
   {
@@ -195,7 +202,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
       check(`${g.name} · ${label}: found from its task`, G.gameForTask(vid) === g);
     }
   }
-  check('variant titles', G.gameTitle('reacher-hard') === 'Reach · small target' && G.gameTitle('walker-walk') === 'Walk' && G.gameTitle('humanoid-run') === null);
+  check('variant titles', G.gameTitle('reacher-hard') === 'Reach · small target' && G.gameTitle('point_mass-easy') === 'Park' && G.gameTitle('humanoid-run') === null);
   // reach-and-hold games keep the benchmark's episode (no free 1,000 by waiting on the target)
   for (const id of ['cup-catch', 'reacher-easy']) check(`${id} is episodic`, DMC_TASKS.find((t) => t.id === id)?.episodic === true);
   // rows: short boards in full; long ones keep the top three, you and your neighbours

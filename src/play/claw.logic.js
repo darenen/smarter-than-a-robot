@@ -1,6 +1,6 @@
 // Claw: the rules, no DOM. The browser and tools/sim_claw.mjs run this file.
 //
-// Five tries at Meta-World's basketball-v3. Every try is a benchmark episode:
+// Eight tries (TRIES) at Meta-World's basketball-v3. Every try is a benchmark episode:
 // its own random start, its own arm at its real speed, its own action (move x,
 // y, z and grip) and its own success check. The player only aims: an autopilot
 // does the up, the down and the grip.

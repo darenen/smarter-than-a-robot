@@ -24,7 +24,7 @@ export function openBoard($app, sheet, { asDialog, failed = false }) {
     let rows;
     try { rows = await LB.topRows(); } catch { /* down, or over its daily limit */ }
     if (!box.isConnected) return;
-    showMe(); // the server may have said your day is over
+    if (LB.myName() !== shown) showMe(); // the server said your day is over
     if (!rows) { list.innerHTML = '<p class="muted">Can\'t reach the leaderboard right now.</p>'; return; }
     const me = LB.myName();
     list.innerHTML = (rows.length ? rows.map((r) => `<div class="hs-row${r.you ? ' you' : ''}"><span>${r.rank}</span><span>${esc(r.name)}</span><span>${esc(titleAt(r.points).label)}</span><b>${r.points}</b></div>`).join('') : '<p class="muted">Nobody yet.</p>')
@@ -32,8 +32,9 @@ export function openBoard($app, sheet, { asDialog, failed = false }) {
     list.querySelector('.you')?.scrollIntoView({ block: 'nearest' });
   };
 
+  let shown; // whose name is up
   const showMe = (say = '') => {
-    const me = LB.myName();
+    const me = shown = LB.myName();
     foot.innerHTML = `${say ? `<p>${say}</p>` : ''}${me
       ? `<p>You are <b class="you">${esc(me)}</b></p><p class="small"><button class="linkish" data-out>Sign out</button> <button class="linkish" data-remove>Remove me</button></p>`
       : '<button class="btn" data-in>Sign in with GitHub</button><p class="small muted">Shows your GitHub username and points. Nothing else is kept.</p>'}`;

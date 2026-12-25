@@ -16,8 +16,9 @@ export function localDb() {
   sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
   const prepare = (text) => ({
     bind: (...values) => {
-      // D1 binds ?1, ?2... in order, and so does this
-      const all = () => sql.prepare(text).all(...values);
+      // ?1, ?2... spelled out as plain ?s: not every Node version takes the numbers
+      const order = [...text.matchAll(/\?(\d+)/g)].map((m) => values[m[1] - 1]);
+      const all = () => sql.prepare(text.replace(/\?\d+/g, '?')).all(...order);
       return { all: async () => ({ results: all() }), run: async () => { all(); return { success: true }; } };
     },
   });

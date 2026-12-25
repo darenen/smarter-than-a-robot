@@ -35,11 +35,40 @@ for (const t of OTHER_TASKS) {
   const def = (await t.load()).default;
   const run = def.create(new Rng(1));
   check(`${t.name} starts at 0 and has a board, best first`, run.score === 0 && !run.done && t.board.length >= 3 && t.board.every((b, i, a) => !i || a[i - 1].value > b.value));
-  const same = [1, 2].map(() => { const r = def.create(new Rng(9)); for (let i = 0; i < 200 && !r.done; i++) r.step(def.act(t.controls.map((_, k) => ((i >> (3 + k)) % 3) - 1), r.t)); return `${r.score} ${r.t}`; });
+  const same = [1, 2].map(() => { const r = def.create(new Rng(9)); for (let i = 0; i < 200 && !r.done; i++) r.step(def.act(t.controls.map((_, k) => ((i >> (3 + k)) % 3) - 1), r.t, r)); return `${r.score} ${r.t}`; });
   check(`${t.name}: same seed and keys, same run`, same[0] === same[1], same[0]);
   check(`${t.name} says something at the end`, def.ending(run).length > 0 && typeof def.status(run) === 'string');
 }
 check('Next goes round all six', new Set(OTHER_TASKS.map(nextOther)).size === 6);
+
+// --- help for people: what it does, and that it only ever sends the game's own actions
+{
+  let right = 0, marks = 0;
+  for (let e = 0; e < 10; e++) {
+    const v = new SlimeVolley(new Rng(e));
+    let mark = null;
+    while (!v.done && v.t < 1500) {
+      const y = v.ball.y, falling = v.ball.vy < 0;
+      if (falling && y >= 4.3) mark = v.landing();
+      v.step([0, 1, 0]); // out of the way, by the wall
+      if (falling && y >= 4.3 && v.ball.y < 4.3 && v.ball.x > 0 && mark !== null && !v.events.length) { marks++; if (Math.abs(v.ball.x - mark) < 0.01) right++; }
+    }
+  }
+  check('Slime: the mark is where the ball comes down', marks > 20 && right === marks, `${right} of ${marks}`);
+  const { default: car } = await OTHER_TASKS.find((t) => t.id === 'car-racing').load();
+  let fine = true, fastest = 0;
+  for (const keys of [[0, 1], [1, 1], [-1, 1], [1, -1], [0, 0]]) {
+    const run = car.create(new Rng(3));
+    for (let i = 0; i < 400 && !run.done; i++) {
+      const [steer, gas, brake] = car.act(keys, run.t, run);
+      if (!(Math.abs(steer) <= 1 && gas >= 0 && gas <= 1 && brake >= 0 && brake <= 1 && (gas === 0 || brake === 0))) fine = false;
+      run.step([steer, gas, brake]);
+      if (keys[0] === 0) fastest = Math.max(fastest, run.speed);
+    }
+  }
+  check('Car Racing: the keys only send actions the game has', fine);
+  check('Car Racing: holding the gas gets you moving, but not to full speed', fastest > 45 && fastest < 65, fastest); // it can do over 100
+}
 
 // --- Slime Volleyball
 {

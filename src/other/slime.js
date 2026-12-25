@@ -12,6 +12,7 @@ const SPEED_X = 17.5, SPEED_Y = 13.5, MAX_BALL = 22.5;
 const DT = 1 / 30, NUDGE = 0.1, GRAVITY = -9.8 * 2 * 1.5;
 const DELAY = 30; // frames the ball waits before each serve
 export const LIVES = 5, LIMIT = 3000;
+const HIT = 4.3; // about where a jumping slime meets the ball
 
 class Ball {
   constructor(x, y, vx, vy, r) { Object.assign(this, { x, y, vx, vy, r, prevX: x, prevY: y }); }
@@ -127,6 +128,19 @@ export class SlimeVolley {
     this.delay = DELAY;
     this.fresh = true; // a new ball: don't draw it flying over from where the last one landed
   }
+  /** Where the ball comes down through `height` on your side if nobody touches it again, or null if it doesn't. */
+  landing(height = HIT) {
+    const b = Object.assign(new Ball(0, 0, 0, 0, 0), this.ball);
+    for (let i = 0; i < 200; i++) {
+      b.vy += GRAVITY * DT;
+      b.limitSpeed(MAX_BALL);
+      b.move();
+      if (b.touches(this.stub)) b.bounce(this.stub);
+      const down = b.checkEdges() || (b.y < height && b.vy < 0);
+      if (down) return b.x > 0 ? b.x : null;
+    }
+    return null;
+  }
   /** Remember where everything is, so the picture can glide between steps. */
   mark() { for (const o of [this.ball, this.left, this.right]) { o.px = o.x; o.py = o.y; } }
   step(action) {
@@ -206,7 +220,7 @@ export default {
   pilot: () => { const net = new Baseline(); return (s) => net.act(s.right.obs); },
   status: (s) => `You ${LIVES - s.left.life} · Robot ${LIVES - s.right.life}`,
   ending: (s) => (s.score > 0 ? 'You win!' : s.score < 0 ? 'Robot wins' : 'Draw'),
-  draw(g, s, { w, f }) {
+  draw(g, s, { w, f, help = false }) {
     const k = w / W;
     g.save();
     g.scale(k, k);
@@ -227,6 +241,12 @@ export default {
     g.fill();
     g.fillStyle = 'rgb(116,114,117)';
     g.fillRect(-W / 2, -U, W, U);
+    // for a person playing: the network is told the ball's exact speed, you get a mark to stand on
+    const at = help && !s.done ? s.landing() : null;
+    if (at !== null) {
+      g.fillStyle = '#ffd800';
+      g.fillRect(at - 1.5, -U, 3, 0.45);
+    }
     g.restore();
   },
 };

@@ -19,11 +19,11 @@ export const OTHER_TASKS = [
   {
     id: 'slime-volley', name: 'Slime Volleyball', difficulty: 3, digits: 1, step: 2,
     blurb: 'Volleyball against a tiny neural network. First to lose five points is out.',
-    goal: 'Land the ball on the robot\'s side', note: 'You\'re the orange slime on the right. Get under the ball and jump into it.',
+    goal: 'Land the ball on the robot\'s side', note: 'You\'re the orange slime. Stand on the yellow mark, then jump into the ball.',
     controls: [X('Move'), press('Jump', ['ArrowUp', 'Space'], 'ly', '▲')],
     load: () => import('./slime.js'),
     board: [['PPO', 1.377], ['CMA-ES', 1.148], ['Genetic, self-play', 0.353], ['CMA-ES, self-play', -0.071], ['PPO, self-play', -0.371], ['Random robot', -4.866]],
-    about: 'You play the benchmark\'s own opponent, a network with 120 parameters from 2015. The score is points won minus points lost, from 5 to -5, and a game stops after 3000 steps (one minute). The robots on the board played the same opponent; their averages are the ones the benchmark publishes.',
+    about: 'You play the benchmark\'s own opponent, a network with 120 parameters from 2015. The score is points won minus points lost, from 5 to -5, and a game stops after 3000 steps (one minute). You get a yellow mark where to stand, because the robots are told the ball\'s exact position and speed. The robots on the board played the same opponent; their averages are the ones the benchmark publishes.',
     source: ['SlimeVolleyGym', 'https://github.com/hardmaru/slimevolleygym'],
   },
   {
@@ -39,11 +39,11 @@ export const OTHER_TASKS = [
   {
     id: 'car-racing', name: 'Car Racing', difficulty: 2, digits: 0, step: 100,
     blurb: 'One lap of a track nobody has seen before. Cover the road, fast.',
-    goal: 'Drive as much of the road as you can', note: 'Brake before the corners. Too much gas in a turn and you spin.',
+    goal: 'Drive as much of the road as you can', note: 'Hold the gas and steer early. Brake for the sharp corners.',
     controls: [X('Steer'), Y('Brake / gas')],
     load: () => import('./car.js'),
     board: [['World Models', 906], ['PPO + memory', 862.549], ['A3C', 652], ['DQN', 343], ['PPO', 153.897], ['Random robot', -33.5]],
-    about: `The whole road is worth 1000 points, and every step costs a tenth of a point. You have 1000 steps. It runs at half speed for you: the benchmark's own notes say it's rather fast for people, and the score counts steps, not seconds. ${BOX2D} The robots see a small 96×96 picture. World Models learned to drive by imagining the road ahead, the idea Dreamer later grew from. Its score is from its own 2018 paper, and so are A3C's and DQN's, on the first version of this game. The two PPO averages are from the RL Baselines3 Zoo, on a later version; the better one has a memory (an LSTM). The random robot was measured on the original game.`,
+    about: `The whole road is worth 1000 points, and every step costs a tenth of a point. You have 1000 steps. It runs at half speed for you: the benchmark's own notes say it's rather fast for people, and the score counts steps, not seconds. Your keys get some help too: the wheel turns gradually and less at speed, and holding the gas stops short of full speed. The car, the road and the scoring are the original's. ${BOX2D} The robots see a small 96×96 picture. World Models learned to drive by imagining the road ahead, the idea Dreamer later grew from. Its score is from its own 2018 paper, and so are A3C's and DQN's, on the first version of this game. The two PPO averages are from the RL Baselines3 Zoo, on a later version; the better one has a memory (an LSTM). The random robot was measured on the original game.`,
     source: ['World Models', 'https://arxiv.org/abs/1803.10122'],
   },
   {

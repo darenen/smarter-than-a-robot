@@ -211,6 +211,9 @@ const between = (b, f) => { const p = b.getPosition(), w = b.was; return [w.x + 
 const path = (g, poly) => { g.beginPath(); poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
 const GRASS = FIELD / 20;
 
+const TURN_IN = 0.08; // how far the wheel turns in a step
+const TOP_SPEED = 55; // with the gas held: slow enough to get round without braking, fast enough for a lap
+
 const css = (rgb) => `rgb(${rgb.map(Math.round).join(',')})`;
 
 export default {
@@ -236,15 +239,24 @@ export default {
       return [steer, s.speed < want ? 1 - 0.95 * Math.abs(steer) : 0, s.speed > want + 5 ? 0.6 : 0];
     };
   },
-  act: ([x, y]) => [Math.abs(x) > 0.1 ? x : 0, y > 0.1 ? y : 0, y < -0.1 ? -y * 0.8 : 0],
+  // Keys are all or nothing, which spins the car or snakes it off the road. So
+  // the wheel turns over a few steps, and less the faster you go, and the gas
+  // lets up in turns and near top speed. What comes out is still one of the
+  // game's own actions, and the car's physics are untouched.
+  act([x, y], t, s) {
+    const goal = Math.abs(x) > 0.1 ? x * Math.min(1, 13 / Math.max(1, s.speed)) : 0;
+    s.wheel = (s.wheel ?? 0) + Math.max(-TURN_IN, Math.min(TURN_IN, goal - (s.wheel ?? 0)));
+    const room = Math.max(0, Math.min(1, (TOP_SPEED - s.speed) / 10));
+    return [s.wheel, y > 0.1 ? y * room * (1 - 0.95 * Math.abs(s.wheel)) : 0, y < -0.1 ? -y * 0.8 : 0];
+  },
   status: (s) => `${Math.floor((100 * s.visited) / s.track.length)}% of the road · speed ${Math.round(s.speed)}`,
   ending: (s) => (s.lap ? 'Lap done!' : s.off ? 'Off the map!' : 'Time'),
   /** `low`: how much of the bottom the touch controls cover. */
-  draw(g, s, { w, h, f, low = 0 }) {
+  draw(g, s, { w, h, f, low = 0, help = false }) {
     const [x, y, a] = between(s.hull, f);
-    // the original's camera: turned with the car, 49 units tall, the car a quarter of the way up
+    // the original's camera: turned with the car, 49 units tall, the car a quarter of the way up; further away on a narrow screen
     const now = Math.min(1, (s.t + f) / FPS);
-    const k = (h / 800) * (0.1 * SCALE * (1 - now) + 2.7 * SCALE * now);
+    const k = Math.min(h / 800, w / 620) * (0.1 * SCALE * (1 - now) + 2.7 * SCALE * now);
     g.fillStyle = s.paint?.field ?? 'rgb(48,120,58)';
     g.fillRect(0, 0, w, h);
     g.save();
@@ -295,6 +307,19 @@ export default {
     g.rotate(a);
     g.fillStyle = '#ff9340';
     for (const poly of HULL) { path(g, poly); g.fill(); }
+    g.restore();
+    // lost? an arrow to the nearest bit of road
+    if (!help || now < 1) return;
+    let way = null, far = Infinity;
+    for (const [, , tx, ty] of s.track) { const d = Math.hypot(tx - x, ty - y); if (d < far) { far = d; way = [tx - x, ty - y]; } }
+    if (far < 2 * WIDTH) return;
+    const [dx, dy] = way, r = Math.min(w, h) * 0.1;
+    g.save();
+    g.translate(w / 2, h - Math.max(h / 4, low + h * 0.08));
+    g.rotate(Math.atan2(dx * Math.sin(a) - dy * Math.cos(a), dx * Math.cos(a) + dy * Math.sin(a)));
+    g.fillStyle = '#ffd800';
+    path(g, [[r + 30, 0], [r, -20], [r, 20]]);
+    g.fill();
     g.restore();
   },
 };

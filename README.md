@@ -26,7 +26,8 @@ The home screen has six benchmarks, about 40 seconds each at most (Slime can go
 to a minute). All six take three to four minutes together.
 
 - **Car Racing** (Gymnasium): drive one lap of a new track. The whole road is
-  worth 1,000 points and every step costs a tenth of one. The board has World
+  worth 1,000 points and every step costs a tenth of one. The keys get some
+  help: the wheel turns gradually, and the gas stops short of full speed. The board has World
   Models (2018), the forerunner of Dreamer.
 - **Coffee** (Meta-World, coffee push): slide the mug under the coffee machine
   with a robot arm. You get 1,600 steps, because the benchmark's own 500 are
@@ -40,7 +41,8 @@ to a minute). All six take three to four minutes together.
   drops the ball in by itself, and you never get those.
 - **Slime** (SlimeVolleyGym, slime volleyball): volleyball against the
   benchmark's own 120-parameter neural network, five lives each, one minute at
-  most. The score is points won minus points lost, so it runs from -5 to 5.
+  most. A yellow mark shows where to stand (the robots are told exactly where
+  the ball is and how fast it's going). The score is points won minus points lost, so it runs from -5 to 5.
 - **Maze** (Memory Maze 9×9, the first quarter of an episode): roll a ball through a random maze in first person
   and touch the coloured ball shown on the border; each catch scores 1 and asks
   for another colour. The maze stays the same for the whole run, so remembering

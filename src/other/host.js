@@ -5,8 +5,8 @@
 //   aspect            width / height of its picture, or null to fill the window
 //   art               its sheet in public/other/ (tools/pack_art.py), if it has one
 //   create(rng)       a new run: {step(action), t, limit, score, done, events}
-//   act(controls, t)  the player's controls (-1..1 each) as one action
-//   draw(g, run, view)   view: {w, h, f: how far between two steps, low, art}
+//   act(controls, t, run)  the player's controls (-1..1 each) as one action
+//   draw(g, run, view)   view: {w, h, f: how far between two steps, low, art, help: a person is playing}
 //   status(run), ending(run)   a short line under the score, and at the end (green if run.won, .landed or .lap)
 //   untimed, clock(run)        no time bar, or how much of it is left (steps left if neither)
 //   randomize(run, rng)        what the benchmark itself can change in training (Train mode)
@@ -133,7 +133,7 @@ export async function playOther(task, d) {
     g.setTransform(box.px, 0, 0, box.px, 0, 0);
     g.imageSmoothingEnabled = true;
     g.globalAlpha = 1;
-    def.draw(g, run, { w: box.w, h: box.h, low: box.low, f, art });
+    def.draw(g, run, { w: box.w, h: box.h, low: box.low, f, art, help: true });
   };
   const status = () => {
     els.label.textContent = def.status?.(run) ?? '';
@@ -209,7 +209,7 @@ export async function playOther(task, d) {
     due += dt * rate;
     while (due >= 1 && !run.done) {
       due--;
-      run.step(def.act(input.action(), run.t));
+      run.step(def.act(input.action(), run.t, run));
       for (const e of run.events) sfx[e]?.(Math.floor(run.score));
       showScore();
       status();

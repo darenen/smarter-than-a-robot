@@ -1,8 +1,8 @@
-// The games on the home screen: six robot-learning benchmarks, each one episode
-// at the benchmark's own length. DeepMind Control and the maze keep their own
-// scoring; Meta-World's is solved or not, so see runScore. The five short ones
-// come first; the maze takes nearly three minutes. Everything else is under
-// "All games".
+// The games on the home screen: six AI benchmarks, each one episode at the
+// benchmark's own length. DeepMind Control, Slime (from src/other) and the maze
+// keep their own scoring; Meta-World's is solved or not, so see runScore. The
+// five short ones come first; the maze takes nearly three minutes. Everything
+// else is under "All games".
 //
 // `body`: one or two words on what it's like. `note`: how to play it, shown on
 // the menu and in the countdown. `goal`: what to do, in a few words.
@@ -33,7 +33,7 @@ export const GAMES = [
   { id: 'coffee-push-v3', name: 'Coffee', body: 'Robot arm', goal: 'Slide the mug under the coffee machine', note: 'Come down on the mug, grip it, then drag it under. Faster is better.', about: ARM_ABOUT },
   { id: 'walker-walk', name: 'Walker', body: 'Rhythm', goal: 'Walk to the right', level: 'easy', start: 'standing', note: 'Swing one leg forward and the other back, then swap. Slow and steady.', about: 'You swing whole legs and get help with balance; the robots drive all six joints themselves. The benchmark drops the walker in a random pose, and about one start in three lands on its feet: you always get one of those, because these controls can\'t get up off the floor. The body, the physics and the scoring are the same.' },
   { id: 'cup-catch', name: 'Ball catch', body: 'Timing', goal: 'Get the ball in the cup', speed: 0.5, start: 'loose', note: 'Dip ↓, flick ↑, then dip ↓ again to scoop it. Missed? Keep the rhythm going.', about: 'About one start in five drops the ball into the cup by itself. You never get those, but the robots\' averages count them. It runs at half speed until you catch the ball, then faster while you hold it: the score counts steps, not seconds.' },
-  { id: 'hammer-v3', name: 'Hammer', body: 'Robot arm', goal: 'Hammer the nail in', note: 'Grip the hammer by its handle, lift it, then push its head into the nail.', about: ARM_ABOUT },
+  { id: 'slime-volley', name: 'Slime', body: 'Volleyball', goal: otherTaskById('slime-volley').goal, note: otherTaskById('slime-volley').note },
   { id: mazeId(9), name: 'Maze', body: 'Memory', goal: MAZE_GOAL, note: 'The maze never changes, so remember where things are. Nearly three minutes.' },
 ];
 

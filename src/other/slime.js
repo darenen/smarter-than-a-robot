@@ -202,6 +202,8 @@ export default {
   create: (rng) => new SlimeVolley(rng),
   /** Controls [left/right, jump] to [forward, backward, jump]: you're on the right, so forward is left. */
   act: ([x, j]) => [x < -0.3 ? 1 : 0, x > 0.3 ? 1 : 0, j > 0.3 ? 1 : 0],
+  /** The same network on your side: they're level. */
+  pilot: () => { const net = new Baseline(); return (s) => net.act(s.right.obs); },
   status: (s) => `You ${LIVES - s.left.life} · Robot ${LIVES - s.right.life}`,
   ending: (s) => (s.score > 0 ? 'You win!' : s.score < 0 ? 'Robot wins' : 'Draw'),
   draw(g, s, { w, f }) {

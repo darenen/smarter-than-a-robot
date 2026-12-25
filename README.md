@@ -1,10 +1,10 @@
 # Are You Smarter Than a Robot?
 
-Play six real robot-learning benchmarks from the **DeepMind Control Suite**,
-**Meta-World** and **Memory Maze**, and climb a high-score table of the robots
+Play six real AI benchmarks from the **DeepMind Control Suite**,
+**Meta-World**, **SlimeVolleyGym** and **Memory Maze**, and climb a high-score table of the robots
 trained on them. Your total over all six says what size of AI model you are.
-The other benchmarks are under **All games**, with six more classics from
-SlimeVolleyGym, Gymnasium and Procgen. It looks like an old arcade
+The other benchmarks are under **All games**, with more classics from
+Gymnasium and Procgen. It looks like an old arcade
 machine: pixel type, and the 3D view drawn at about 300 lines (the **Pixels**
 link on the menu turns that off).
 
@@ -24,8 +24,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 ## Modes
 
 The home screen has six benchmarks. Each run is one episode of the
-benchmark, at its own length. The five short ones take about two minutes
-together; the maze takes nearly three by itself.
+benchmark, at its own length. The five short ones take under three
+minutes together; the maze takes nearly three by itself.
 
 - **Park** (DeepMind Control, point mass): steer a sliding ball onto a target
   and hold it there for the rest of the 1,000 steps.
@@ -38,7 +38,9 @@ together; the maze takes nearly three by itself.
 - **Ball catch** (DeepMind Control, ball in cup): flick a ball on a string into
   a cup. It runs at half speed until you catch the ball. About one start in five
   drops the ball in by itself, and you never get those.
-- **Hammer** (Meta-World, hammer): pick up the hammer and push the nail in.
+- **Slime** (SlimeVolleyGym, slime volleyball): volleyball against the
+  benchmark's own 120-parameter neural network, five lives each, one minute at
+  most. The score is points won minus points lost, so it runs from -5 to 5.
 - **Maze** (Memory Maze 9×9): roll a ball through a random maze in first person
   and touch the coloured ball shown on the border; each catch scores 1 and asks
   for another colour. The maze stays the same for the whole run, so remembering

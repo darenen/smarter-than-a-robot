@@ -21,7 +21,8 @@ import * as DAILY from './game/daily.js';
 import { tipFor } from './game/tips.js';
 import { SUITES, suiteById, groupTasks } from './game/arcade.js';
 import { playOther } from './other/host.js';
-import { nextOther } from './other/tasks.js';
+import { startDemo } from './other/demo.js';
+import { nextOther, otherTaskById } from './other/tasks.js';
 import { WINDOW } from './envs/dmc/DmcEnv.js';
 
 let POLICIES = {};
@@ -336,6 +337,7 @@ const isTouchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matc
 // Attract mode: a robot plays in the background of menus. On the home screen
 // it is one from the chosen game; elsewhere a scripted Meta-World arm.
 let attractOn = false;
+let stopDemo = null; // set while a game from src/other plays there
 let attractTask = null;
 async function startAttract(taskId = null) {
   if (attractOn && attractTask === taskId) return;
@@ -350,6 +352,14 @@ async function startAttract(taskId = null) {
   const ids = ['pick-place-v3', 'basketball-v3', 'door-open-v3', 'push-v3', 'drawer-open-v3', 'faucet-open-v3'];
   try {
     const id = taskId ?? ids[Math.floor(Math.random() * ids.length)];
+    if (otherTaskById(id)) {
+      const stop = await startDemo(otherTaskById(id), $stage, demoArea, () => S.getSetting('retro', true));
+      if (stale()) return stop();
+      endDemo();
+      stopRunner();
+      stopDemo = stop;
+      return;
+    }
     const env = await getEnv(id);
     if (stale()) return;
     if (env.suite === 'dmc') {
@@ -366,6 +376,7 @@ async function startAttract(taskId = null) {
       if (env.suite === 'metaworld') renderer.setCamera('Side');
       if (env.suite === 'maze') renderer.setCamera('Above'); // a new maze each episode, seen from above
     };
+    endDemo();
     begin();
     stopRunner();
     runner = new EpisodeRunner({
@@ -382,6 +393,14 @@ function stopAttract() {
   attractTask = null;
   renderer?.setShift(0);
   stopRunner();
+  endDemo();
+}
+function endDemo() { stopDemo?.(); stopDemo = null; }
+/** The window beside the menu's card, or all of it when there's no room beside it. */
+function demoArea() {
+  const card = wideHome.matches && $app.querySelector('.io-card')?.getBoundingClientRect();
+  const x = card ? card.right : 0;
+  return { x, w: innerWidth - x };
 }
 
 // ---------------------------------------------------------------------------
@@ -457,7 +476,7 @@ function homeScreen() {
       ? `<span>${keycaps(['ArrowUp'], km)} roll forward</span><span>${keycaps(['ArrowLeft'], km)}${keycaps(['ArrowRight'], km)} turn</span>`
       : controlsAt(t, game.level).map((c) => (c.toggle
         ? `<span>${keycaps([c.toggle[0]], km)} ${esc(c.label.replace(/\s*\(toggle\)/i, ''))}</span>`
-        : `<span>${pairKeys(c).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`)).join('') + '<span><kbd>Shift</kbd> small moves</span>';
+        : `<span>${(c.neg.length ? pairKeys(c) : [c.pos[0]]).map((k) => keycaps([k], km)).join('')} ${esc(c.label)}</span>`)).join('') + (t.suite === 'other' ? '' : '<span><kbd>Shift</kbd> small moves</span>');
     const mine = S.getBest(resultKey(t, game.level));
     const board = robotBoard(t.id, POLICIES);
     const top = topRobot(board);
@@ -575,16 +594,19 @@ function runOther(task, board, best) {
   });
 }
 
+/** Playing from the arcade's Other tab, not the home screen? */
+const inOtherTab = () => location.hash.startsWith('#/play/');
+
 /** A home-screen run: the benchmark's own episode, with a live leaderboard of robots. Also the mazes and the "Other" games. */
 async function ioPlay(task) {
   const game = gameById(task.id), level = game?.level;
   const board = robotBoard(task.id, POLICIES);
   const other = task.suite === 'other';
-  const title = game?.name ?? (other ? task.name : `Maze ${task.size}×${task.size}`);
+  const title = other ? task.name : game?.name ?? `Maze ${task.size}×${task.size}`;
   const best = S.getBest(resultKey(task, level)), prev = best ? runScore(best) : 0;
   const before = mySheet();
   const r = other ? await runOther(task, board, best && prev) : await playEpisode({ task, speed: game?.speed ?? defaultSpeed(task), title, allowRestart: true, level, start: game?.start, board, player: S.getSetting('name', '') || 'You', myBest: prev > 0 ? prev : null });
-  if (!r) return other ? goArcade('other') : homeScreen();
+  if (!r) return inOtherTab() ? goArcade('other') : homeScreen();
   afterRun({ task, board, title, r, before });
 }
 
@@ -614,7 +636,7 @@ function countUp(el, to, fmt) {
 
 /** The home-screen result card; `fresh` is false when you come back to it from watching the replay. */
 function ioResult({ task, board, title, r, pb, before, fresh }) {
-  const maze = task.suite === 'maze', arm = task.suite === 'metaworld', other = task.suite === 'other';
+  const maze = task.suite === 'maze', arm = task.suite === 'metaworld', other = task.suite === 'other', tab = inOtherTab();
   const key = resultKey(task, r.level);
   const you = runScore(r);
   const beaten = board.filter((b) => b.value < you).length;
@@ -624,7 +646,7 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   // some scores have decimals (a maze is a whole number of balls against published averages): "1.4 more" reads fine
   const least = maze ? 0.1 : 10 ** -(task.digits ?? 0);
   const toGo = aim && num(task, Math.max(least, least === 1 ? Math.ceil(aim.value - you) : aim.value - you));
-  pb = pb && you > 0; // a first run that scores nothing is still your "best", but no cause to cheer
+  pb = pb && you > Math.min(0, board.at(-1).value); // a first run that scores nothing is still your "best", but no cause to cheer
   if (fresh && !next) sfx.win();
   else if (fresh && pb) sfx.solved();
   const canReplay = !maze && r.tape?.length > 0;
@@ -632,8 +654,8 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   const placed = fresh === 'first' && robotsBeaten > 0 && rank <= board.length / 2; // a good first go: say so (it can't be a "new best")
   const best = runScore(S.getBest(key) ?? { score: 0 });
   const sheet = mySheet();
-  const after = other ? nextOther(task) : gameById(nextGame(sheet, task.id)?.id);
-  const goOn = after && !other && S.getBest(resultKey(taskOf(after), after.level)) === null; // on your first way round, the big button goes on to the next game
+  const after = tab ? nextOther(task) : gameById(nextGame(sheet, task.id)?.id);
+  const goOn = after && !tab && S.getBest(resultKey(taskOf(after), after.level)) === null; // on your first way round, the big button goes on to the next game
   setScreen(`<div class="modal"><div class="sheet io-result">
     <div class="eyebrow">${esc(title)}</div>
     <h2 class="${next && !pb && !placed ? '' : 'good'}">${!next ? 'You win!' : pb ? 'New best!' : placed ? `${ordinal(rank)} place` : 'Game over'}</h2>
@@ -658,7 +680,7 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
   if (fresh) $app.querySelector('.modal').addEventListener('click', (e) => { if (performance.now() - shown < 500) e.stopPropagation(); }, true);
   again.addEventListener('click', () => ioPlay(task));
   $app.querySelector('#next')?.addEventListener('click', () => {
-    if (other) { location.hash = `#/play/${after.id}`; return; }
+    if (tab) { location.hash = `#/play/${after.id}`; return; }
     S.setSetting('game', after.id);
     ioPlay(taskOf(after));
   });
@@ -672,7 +694,7 @@ function ioResult({ task, board, title, r, pb, before, fresh }) {
     await playEpisode({ task, speed: r.speed, seed: r.seed, title: `${title} · your run`, replay: { actions: Float32Array.from(r.tape), n: r.nInputs, level: r.level } });
     ioResult({ task, board, title, r, pb, before, fresh: false });
   });
-  $app.querySelector('#home').addEventListener('click', () => (other ? goArcade('other') : location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
+  $app.querySelector('#home').addEventListener('click', () => (tab ? goArcade('other') : location.hash === '#/' || location.hash === '' ? homeScreen() : (location.hash = '#/')));
   (goOn ? $app.querySelector('#next') : again).focus();
 }
 

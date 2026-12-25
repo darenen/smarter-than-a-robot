@@ -45,6 +45,11 @@ kbd, .key {
 #stage { position: fixed; inset: 0; z-index: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 #stage canvas.retro { image-rendering: pixelated; }
+#stage:has(.demo) { background: #000; }
+#stage:has(.demo) canvas:not(.demo) { visibility: hidden; }
+#stage canvas.demo { position: absolute; }
+#stage canvas.demo.pixels { image-rendering: pixelated; }
+@media (max-width: 999px) { #stage canvas.demo { visibility: hidden; } } /* the card covers all but a strip of it */
 /* faint scanlines over the picture only, never over text */
 #stage:has(canvas.retro)::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px); }
 #app { position: fixed; inset: 0; z-index: 1; overflow: auto; }

@@ -9,6 +9,7 @@
 //   draw(g, run, view)   view: {w, h, f: how far between two steps, low, art}
 //   status(run), ending(run)   a short line under the score, and at the end (green if run.won, .landed or .lap)
 //   untimed, clock(run)        no time bar, or how much of it is left (steps left if neither)
+//   pilot()           a player for the home screen's background, for games on it: (run) -> action
 // `events` are names of sounds in ui/sfx.js, for what happened in the last step.
 
 import { boardRows } from '../game/games.js';
@@ -19,7 +20,7 @@ import { mountTouchControls, prefersTouch } from '../ui/touch.js';
 const BASE = import.meta.env?.BASE_URL ?? './';
 const sheets = new Map();
 /** A sheet of pictures: {draw(g, name, x, y, w, h)}. */
-const loadArt = (name) => remember(sheets, name, async () => {
+export const loadArt = (name) => remember(sheets, name, async () => {
   const img = new Image();
   img.src = `${BASE}other/${name}.png`;
   const [r] = await Promise.all([fetch(`${BASE}other/${name}.json`), img.decode()]);

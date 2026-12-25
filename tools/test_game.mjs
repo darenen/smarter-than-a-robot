@@ -176,7 +176,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
   const { MAZE_TASKS } = await import('../src/envs/maze/maze.js');
   for (const g of G.GAMES) {
-    const task = [...DMC_TASKS, ...MW_TASKS, ...MAZE_TASKS].find((t) => t.id === g.id);
+    const task = [...DMC_TASKS, ...MW_TASKS, ...MAZE_TASKS, ...OTHER_TASKS].find((t) => t.id === g.id);
     check(`${g.name} is a real benchmark task`, !!task);
     if (!task) continue;
     const board = G.robotBoard(g.id, policies);
@@ -184,6 +184,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
     check(`${g.name}: says how to play it`, g.note.length > 20 && g.note.length <= 80 && g.goal.length <= 40, `${g.note.length} ${g.goal.length}`);
     if (task.suite === 'dmc') check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
+    if (task.suite === 'other') check(`${g.name}: something plays it behind the menu`, typeof (await task.load()).default.pilot() === 'function');
     if (g.level) check(`${g.name}: its simpler controls exist, and the result says so`, !!task[g.level] && /controls/.test(g.about));
   }
   check('the menu is a full 3 by 2 grid', G.GAMES.length === 6 && new Set(G.GAMES.map((g) => g.name)).size === 6);

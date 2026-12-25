@@ -56,13 +56,14 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
   check('nothing played: 0, untrained', none.total === 0 && none.played === 0 && none.title === R.LADDER[0] && none.games.every((g) => g.points === null));
   const all = Object.fromEntries(GAMES.map((g) => [R.scoreKey(g), 1e9]));
   check('best robot matched everywhere: full marks, top title', sheet(all).total === R.MAX_TOTAL && sheet(all).title === R.LADDER.at(-1));
-  check('a zero is played, not missing', pts({ 'point_mass-easy': 0 }, 'point_mass-easy') === 0);
-  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cheetah-run+easy': 900, 'reacher-easy': 900, 'memory-maze-15x15': 20, 'play:knock': 300, 'play:claw-20s': 700 }).total === 0);
+  check('a zero is played, not missing', pts({ 'cup-catch': 0 }, 'cup-catch') === 0);
+  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cheetah-run+easy': 900, 'hammer-v3': { suite: 'metaworld', score: 1, success: true, successStep: 90 }, 'reacher-easy': 900, 'memory-maze-15x15': 20, 'play:knock': 300, 'play:claw-20s': 700 }).total === 0);
   check('Walker counts its simple controls, not the other levels', pts({ 'walker-walk': 900, 'walker-walk+medium': 900 }, 'walker-walk') === null && pts({ 'walker-walk+easy': 500 }, 'walker-walk') > 40);
   const mug = (success, successStep) => pts({ 'coffee-push-v3': { suite: 'metaworld', score: +success, success, successStep } }, 'coffee-push-v3');
   check('Coffee: quicker is worth more, as quick as the expert is 100, not solved is 0', mug(true, 56) === 100 && mug(true, 150) > mug(true, 300) && mug(true, 300) > 30 && mug(false, null) === 0);
+  check('Slime: a score below zero still earns points, losing every ball is 0', pts({ 'slime-volley': -2 }, 'slime-volley') > 30 && pts({ 'slime-volley': -5 }, 'slime-volley') === 0);
   let prev = -1, ok = true;
-  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'point_mass-easy': s, 'walker-walk+easy': 300 }).total; if (t < prev) ok = false; prev = t; }
+  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'cup-catch': s, 'walker-walk+easy': 300 }).total; if (t < prev) ok = false; prev = t; }
   check('a better score never lowers the total', ok);
 }
 
@@ -84,10 +85,10 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 
 // --- the text to paste
 {
-  const s = sheet({ 'point_mass-easy': 2000, 'cup-catch': 0 });
+  const s = sheet({ 'cup-catch': 2000, 'slime-volley': -5 });
   const text = R.shareText(s);
   check('share: title, year and total', /^I'm a 117M model, straight out of 2018\. 100\/600\n/.test(text), text);
-  const row = GAMES.map((g) => (g.id === 'point_mass-easy' ? '🟩' : '⬛')).join('');
+  const row = GAMES.map((g) => (g.id === 'cup-catch' ? '🟩' : '⬛')).join('');
   check('share: a square per game, nothing given away', text.split('\n')[1] === row, text);
   check('share: untrained and human read well', R.shareText(sheet({})).startsWith("I'm an untrained model, fresh out of the box. 0/600") && R.titleWords(R.LADDER.at(-1)) === 'human');
 }

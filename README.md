@@ -3,7 +3,8 @@
 Play six real robot-learning benchmarks from the **DeepMind Control Suite**,
 **Meta-World** and **Memory Maze**, and climb a high-score table of the robots
 trained on them. Your total over all six says what size of AI model you are.
-The other benchmarks are under **All games**. It looks like an old arcade
+The other benchmarks are under **All games**, with six more classics from
+SlimeVolleyGym, Gymnasium and Procgen. It looks like an old arcade
 machine: pixel type, and the 3D view drawn at about 300 lines (the **Pixels**
 link on the menu turns that off).
 
@@ -70,8 +71,10 @@ the board gets its published success rate times the scripted expert's score.
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
   share (score vs the robot, tries, a score bar).
-- **Arcade:** all 38 benchmarks, with a tab for each suite (DeepMind Control,
-  Meta-World) and the tasks grouped by what the robot has to do. DeepMind
+- **Arcade:** all 44 benchmarks, with a tab for each suite (DeepMind Control,
+  Meta-World, Other) and the tasks grouped by what the robot has to do. The
+  six under **Other** start as soon as you pick one, with a live high-score
+  board like the home screen's (see [Other](#other-6) below). DeepMind
   Control tasks have no time limit (best 1,000 steps in a row), except the
   reach-and-hold ones (ball in cup, reacher, point mass, finger turn), which
   keep the benchmark's 1,000-step episode: with no time limit you could reach
@@ -123,6 +126,11 @@ the board gets its published success rate times the scripted expert's score.
     bindings, touch button names, the arcade's task groups, the home
     leaderboards and the maze generator. `tools/test_rating.mjs` checks the
     total and the titles.
+- The six games under Other are ports of the original source, too, and
+  `node tools/test_other.mjs` compares them with it: recorded runs replayed
+  through the port (Slime Volleyball matches exactly, Car Racing to a tenth of
+  a point), and average scores under fixed ways of playing (Lunar Lander,
+  BigFish, StarPilot, Chaser).
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the
@@ -150,12 +158,36 @@ open, window open, push, pick-place, faucet open, coffee push, basketball,
 peg-insert-side, sweep-into, plate slide, lever pull, handle press, hammer,
 assembly, soccer, dial turn, shelf place.
 
+<a id="other-6"></a>
+**Other (6):** games that aren't MuJoCo worlds. The rules are ported from the
+originals; robot scores are published averages, linked from each result.
+
+![The six games: Slime Volleyball, Lunar Lander, Car Racing, BigFish, StarPilot and Chaser](docs/screenshots/other.jpg)
+
+- **Slime Volleyball** (SlimeVolleyGym): five lives each, against the
+  benchmark's own 120-parameter neural network. The score is points won minus
+  points lost.
+- **Lunar Lander** (Gymnasium, `LunarLander-v3`): four actions, no wind. It
+  runs at half speed. Landing well is about 200.
+- **Car Racing** (Gymnasium, `CarRacing-v3`): a new track every time, 1,000
+  steps, also at half speed.
+- **BigFish**, **StarPilot** and **Chaser** (Procgen, hard mode): 15 steps a
+  second, the benchmark's own speed for people. They draw different random
+  numbers than the C++ games, so the levels are new ones of the same kind.
+  BigFish has a darker background here so the fish stand out, and Chaser has a
+  plain floor.
+
+Lunar Lander and Car Racing run on [planck](https://github.com/piqnt/planck.js),
+a JavaScript port of the Box2D engine the originals use, so long runs drift
+from the Python versions by a hair.
+
 ## Controls
 
 | | Keys |
 |---|---|
 | DMC tasks | Shown per task. Usually arrows / WASD, and QWOP-style pairs (Q/A, W/S, E/D, U/J, I/K, O/L) for the legged robots |
 | Meta-World arm | WASD or arrows move (camera-relative), Q/E down/up, Space toggles the gripper |
+| Other games | Arrows, plus Space in StarPilot to fire (A fires backwards). R restarts |
 | Everywhere | Shift for fine control, C to switch camera, V for the side-view inset (Meta-World), Esc to pause |
 | Your own keys | **Change keys** on any Controls panel rebinds them (saved per robot: one set for the arm, one per DMC domain). Scoring is unchanged: a rebound key just presses the original one |
 | Gamepad | Sticks and triggers, and A toggles the gripper |
@@ -173,8 +205,8 @@ npm run dev
 
 ## Deploying
 
-`npm run build` produces a static site in `dist/` (about 25 MB, mostly the
-MuJoCo WASM and Meta-World meshes). `.github/workflows/deploy.yml` publishes
+`npm run build` produces a static site in `dist/` (about 36 MB, mostly the
+MuJoCo WASM, the Meta-World meshes and the trained robots). `.github/workflows/deploy.yml` publishes
 it to GitHub Pages on every push to `main` once Pages is set to
 "GitHub Actions" in the repo settings. The link-preview image in `index.html`
 (`og:image`) points at the GitHub Pages URL; change it if you host elsewhere.
@@ -231,6 +263,10 @@ node tools/build_policy_index.mjs   # re-scores every checkpoint in the JS port
 node tools/test_obs.mjs             # JS observations vs dm_control
 ```
 
+The Other games' recordings come from `tools/record_other.py`, the Procgen
+averages from `tools/procgen_averages.py`, and the picture sheets in
+`public/other/` from `tools/pack_art.py`; each says what it needs at the top.
+
 ## Project layout
 
 ```
@@ -238,6 +274,7 @@ src/core/        MuJoCo loader, physics wrapper (dm_control + gymnasium stepping
 src/envs/dmc/    DeepMind Control tasks (init, reward, control maps)
 src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
+src/other/       the six games under Other: rules and picture in one file each, and their shared player
 src/render/      three.js renderer built straight from MjModel arrays
 src/game/        episode runner, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
 src/ui/          learning-curve chart, touch controls, sound

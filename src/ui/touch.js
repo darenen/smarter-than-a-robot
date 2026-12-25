@@ -10,7 +10,8 @@
 //  - otherwise a rocker (two buttons) per control, first half on the left
 //    thumb, second half on the right (walker: back leg left, front leg right)
 //  - a one-way control (the maze's Forward, no key going back) as one big
-//    button under the right thumb, the other controls under the left
+//    button under the right thumb, the other controls under the left; two of
+//    them (StarPilot's guns) stack up
 //  - toggles (the gripper) as a latching button
 //  - a small bar with pause, camera, side view (Meta-World) and a hold-to-slow
 //    "fine" button (Shift); `camera` and `fine` can be turned off (the maze)
@@ -97,7 +98,7 @@ export function mountTouchControls(host, input, controls, { metaworld = false, c
     left = rest.slice(0, half).map(rocker).join('');
     right = rest.slice(half).map(rocker).join('');
   }
-  right += oneWay.map((c) => btn(keyOf(c.pos), '▲', 'big', c.label)).join('');
+  right += oneWay.map((c) => btn(keyOf(c.pos), c.icon ?? '▲', oneWay.length > 1 ? 'big two' : 'big', c.label)).join('');
   right += toggles.map((c) => `<button class="tbtn toggle" data-toggle="${keyOf(c.toggle)}" aria-pressed="false">${c.label.replace(/\s*\(toggle\)/i, '')}</button>`).join('');
 
   el.innerHTML = `

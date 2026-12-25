@@ -15,6 +15,7 @@
 
 import * as B from './baselines.js';
 import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
+import { otherTaskById } from '../other/tasks.js';
 
 export const MAZE_SIZES = [9, 11, 13, 15];
 export const mazeId = (n) => `memory-maze-${n}x${n}`;
@@ -65,6 +66,8 @@ const STEPS = [25000, 100000, 500000];
 export function robotBoard(taskId, policies = {}) {
   const maze = mazeTaskById(taskId);
   if (maze) return mazeBoard(maze, MAZE_RANDOM[maze.size] ?? null);
+  const other = otherTaskById(taskId);
+  if (other) return other.board;
   const out = [];
   // Meta-World: success rates, turned into the score above with the scripted expert's time
   const ex = B.expert(taskId), left = ex ? MW_STEPS - ex.medianSteps : 1;

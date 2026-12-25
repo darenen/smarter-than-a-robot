@@ -9,6 +9,7 @@ import { rockerKeys, spoken } from '../src/ui/touch.js';
 import { DMC_TASKS } from '../src/envs/dmc/tasks.js';
 import { MW_CONTROLS } from '../src/envs/metaworld/controls.js';
 import { MW_TASKS } from '../src/envs/metaworld/tasks.js';
+import { OTHER_TASKS } from '../src/other/tasks.js';
 import { SUITES, groupTasks } from '../src/game/arcade.js';
 import * as G from '../src/game/games.js';
 import fs from 'node:fs';
@@ -155,7 +156,7 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 
 // --- arcade tabs: every task sits in exactly one named group of its suite
 {
-  const all = [...DMC_TASKS, ...MW_TASKS];
+  const all = [...DMC_TASKS, ...MW_TASKS, ...OTHER_TASKS];
   check('arcade has a tab per suite', eq(SUITES.map((s) => s.id).sort(), [...new Set(all.map((t) => t.suite))].sort()));
   for (const s of SUITES) {
     const groups = groupTasks(s.id, all);

@@ -10,9 +10,10 @@ import { MW_TASKS } from './metaworld/tasks.js';
 import { SawyerEnv } from './metaworld/sawyer.js';
 import { MW_CONTROLS, MW_CAMERAS, MW_INSET } from './metaworld/controls.js';
 import { gripperDropLine } from '../render/helpers.js';
+import { OTHER_TASKS } from '../other/tasks.js';
 import { MAZE_TASKS, MazeEnv, TEXTURE_FILES, mazeTaskById } from './maze/maze.js';
 
-export const TASKS = [...DMC_TASKS, ...MW_TASKS];
+export const TASKS = [...DMC_TASKS, ...MW_TASKS, ...OTHER_TASKS];
 export const taskById = (id) => TASKS.find((t) => t.id === id);
 /** Any playable task, including the Memory Maze games (not in TASKS: they have no learning curves). */
 export const anyTaskById = (id) => taskById(id) ?? mazeTaskById(id);
@@ -58,7 +59,7 @@ class MwEnv {
   get score() { return this.sawyer.success ? 1 : 0; }
 }
 
-/** Fetch, compile and wrap a benchmark. Resolves to a DmcEnv or MwEnv. */
+/** Fetch, compile and wrap a MuJoCo benchmark (the "Other" games have their own player, other/host.js). Resolves to a DmcEnv, MwEnv or MazeEnv. */
 export async function createEnv(taskId) {
   const task = anyTaskById(taskId);
   if (!task) throw new Error(`unknown task ${taskId}`);

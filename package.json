@@ -1,16 +1,17 @@
 {
   "name": "smarter-than-a-robot",
   "version": "1.0.0",
-  "description": "Are You Smarter Than a Robot? Play DeepMind Control and Meta-World benchmarks yourself.",
+  "description": "Are You Smarter Than a Robot? Play robot-learning benchmarks yourself: DeepMind Control, Meta-World, Memory Maze, Gymnasium and Procgen.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tools/test_game.mjs && node tools/test_rating.mjs && node tools/test_dmc.mjs && node tools/test_mw.mjs && node tools/test_obs.mjs"
+    "test": "node tools/test_game.mjs && node tools/test_rating.mjs && node tools/test_other.mjs && node tools/test_dmc.mjs && node tools/test_mw.mjs && node tools/test_obs.mjs"
   },
   "type": "module",
   "dependencies": {
     "@mujoco/mujoco": "^4.0.1",
+    "planck": "^1.5.1",
     "three": "^0.170.0"
   },
   "devDependencies": {

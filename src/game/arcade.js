@@ -28,6 +28,17 @@ export const SUITES = [
       ['Pick up and place', ['pick-place-v3', 'basketball-v3', 'shelf-place-v3', 'peg-insert-side-v3', 'hammer-v3', 'assembly-v3']],
     ],
   },
+  {
+    id: 'other',
+    name: 'Other',
+    short: 'Other',
+    sub: 'Six more classics',
+    about: 'Famous games from other robot benchmarks: SlimeVolleyGym, Gymnasium and Procgen. Pick one and it starts. Each keeps its own scoring.',
+    groups: [
+      ['Sports and vehicles', ['slime-volley', 'lunar-lander', 'car-racing']],
+      ['Procgen', ['bigfish', 'starpilot', 'chaser']],
+    ],
+  },
 ];
 
 export const suiteById = (id) => SUITES.find((s) => s.id === id);

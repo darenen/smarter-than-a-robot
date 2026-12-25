@@ -106,7 +106,7 @@ p { line-height: 1.25; }
 /* ---- cards / grid ---------------------------------------------------------- */
 /* arcade: one tab per benchmark suite */
 .suite-tabs {
-  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
   margin: 18px -20px 0; padding: 12px 20px; background: rgba(0, 0, 0, 0.92);
   border-bottom: 1px solid var(--line);
 }
@@ -115,6 +115,7 @@ p { line-height: 1.25; }
   border: 2px solid var(--line); background: var(--ink-2); color: var(--muted);
 }
 .suite-tab.metaworld { --c: var(--human); }
+.suite-tab.other { --c: var(--good); }
 .suite-tab:hover { border-color: color-mix(in srgb, var(--c) 55%, transparent); }
 .suite-tab.on { color: var(--text); border-color: var(--c); background: #000; }
 .st-name { font-family: var(--display); font-size: 14px; line-height: 1.4; color: var(--text); text-transform: uppercase; }
@@ -290,6 +291,21 @@ input[type='range'] { accent-color: var(--robot); }
   .tbtn.big { width: 88px; height: 88px; }
   .stick { width: 124px; height: 124px; }
   .tbar { flex-direction: row; top: auto; bottom: 10px; right: 50%; transform: translateX(50%); }
+}
+
+/* ---- the "Other" games: a flat picture over the (hidden) 3D stage ----------------- */
+#app:has(> .flat) { background: #000; }
+.flat { position: fixed; pointer-events: none; }
+.flat.retro { image-rendering: pixelated; }
+.flat-score .small:empty { display: none; }
+.banner.bad { color: var(--bad); }
+.tbtn.big.two { width: 84px; height: 84px; font-size: 1.3rem; }
+/* the pause button stays off the picture: beside the board, or beside the controls on a sideways phone */
+.flat-hud .tbar { top: auto; bottom: 190px; transform: none; }
+@media (max-height: 500px) {
+  .tcluster.right:has(.two) { flex-direction: column-reverse; align-items: flex-end; }
+  .flat-hud .tbar { bottom: 14px; right: 116px; }
+  .flat-hud.maze-sides .tbar { top: 176px; bottom: auto; left: 14px; right: auto; }
 }
 
 /* ---- modal / results -------------------------------------------------------- */
@@ -484,7 +500,7 @@ kbd.unbound { opacity: 0.5; }
   .io-result .btn.big { padding: 14px 16px; font-size: 14px; }
 }
 
-/* All games: the maze stands on its own above the two suites */
+/* All games: the maze stands on its own above the suites */
 .maze-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 24px; padding: 14px 16px; border: 2px solid var(--line); }
 .maze-row > div:first-child { flex: 1 1 320px; }
 .maze-row p { margin: 6px 0 0; max-width: 60ch; }

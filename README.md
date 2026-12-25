@@ -221,6 +221,60 @@ it to GitHub Pages on every push to `main` once Pages is set to
 "GitHub Actions" in the repo settings. The link-preview image in `index.html`
 (`og:image`) points at the GitHub Pages URL; change it if you host elsewhere.
 
+## Leaderboard
+
+Players can sign in with GitHub and see who has the most points. It's a separate,
+tiny server: one Cloudflare Worker (`server/worker.js`, no packages) and one
+database table. Cloudflare because its free plan stops for the day when it's
+over the limit and never sends a bill. Without the server the game is the same,
+minus the **Leaderboard** link.
+
+- It keeps a player's GitHub id, username, total and the time, one row each.
+  **Remove me** deletes the row.
+- It asks GitHub for no permissions, uses GitHub's token once to read the
+  username, and throws it away.
+- Scores can be faked. Nobody can change someone else's, or put any text on the
+  page except their GitHub username.
+
+Try it on your own machine, with a pretend GitHub (nothing to install):
+
+```bash
+npm run leaderboard
+```
+
+```bash
+VITE_LEADERBOARD_URL=http://localhost:8787 npm run dev
+```
+
+`npm run dev` has to be on port 5173 for this; otherwise start the first one with
+`GAME_URLS=http://localhost:<port>/`. `tools/test_leaderboard.mjs` attacks the
+server and is part of `npm test`.
+
+**Putting it online** (once; everything here is free, and don't add a card):
+
+1. Make a Cloudflare account. In `server/`, run `npm ci --ignore-scripts`, then
+   `npx wrangler login`, then `npm run deploy`. That makes the database, and
+   prints the server's address, `https://robot-leaderboard.<you>.workers.dev`.
+   Commit the database id it adds to `wrangler.jsonc`; it isn't a secret.
+2. Run `npm run table` to make the table.
+3. On GitHub: Settings → Developer settings → OAuth Apps → New OAuth App.
+   Homepage `https://darenen.github.io/smarter-than-a-robot/`, callback
+   `https://robot-leaderboard.<you>.workers.dev/callback`, device flow off. Then
+   generate a client secret.
+4. Still in `server/`, run each of these and paste the value when it asks:
+   `npx wrangler secret put GITHUB_CLIENT_ID`,
+   `npx wrangler secret put GITHUB_CLIENT_SECRET`, and
+   `openssl rand -hex 32 | npx wrangler secret put SIGNING_KEY` (that one makes its own).
+5. In this repository on GitHub: Settings → Secrets and variables → Actions →
+   Variables → New variable, `LEADERBOARD_URL`, the server's address. The next
+   deploy of the site has the leaderboard.
+
+If the site moves, change `GAME_URLS` in `server/wrangler.jsonc` and deploy the
+server again. A new `SIGNING_KEY` signs everyone out. To take someone off the
+list: `npx wrangler d1 execute robot-leaderboard --remote --command "DELETE FROM players WHERE name = 'their-name'"`.
+If the six games on the menu change, change `GAME_IDS` in `server/worker.js` too
+(the test fails until you do).
+
 ## Tuning the games
 
 The home-screen games are listed in `src/game/games.js`, which also builds
@@ -288,6 +342,7 @@ src/other/       the six games under Other: rules and picture in one file each, 
 src/render/      three.js renderer built straight from MjModel arrays
 src/game/        episode runner, Train mode's picture tricks, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
 src/ui/          learning-curve chart, touch controls, sound
+server/          the leaderboard's server (Cloudflare Worker), and a local stand-in for it
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```
 

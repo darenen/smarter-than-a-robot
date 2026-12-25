@@ -416,7 +416,7 @@ kbd.unbound { opacity: 0.5; }
 .io-name { width: 17ch; padding: 4px 6px; border: 0; border-bottom: 2px solid var(--line); background: #000; color: var(--human); font: 1.1rem var(--body); text-transform: uppercase; }
 .io-name::placeholder { color: var(--muted); opacity: 1; }
 .io-name:focus { outline: 0; border-color: var(--gold); }
-.io-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; padding: 0 8px; background: #000; }
+.io-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; padding: 0 4px; background: #000; }
 .io-links a { padding: 8px 4px; color: var(--muted); text-decoration: none; }
 .io-links a:hover { color: var(--text); }
 .io-links .io-daily.new { color: var(--text); }

@@ -105,7 +105,9 @@ const failed = async (name, back, cookie, to = GAME) => {
 {
   const a = await throughGitHub('octocat'), b = await throughGitHub('mallory');
   await failed('no cookie: no sign-in', a.back, undefined);
+  const asked = () => github.seen.filter((r) => r.path === '/login/oauth/access_token').length, before = asked();
   await failed("someone else's code with your cookie: no sign-in", b.back, a.cookie);
+  check('the wrong state stops it before GitHub is asked', asked() === before);
   const mixed = new URL(b.back);
   mixed.searchParams.set('state', new URL(a.back).searchParams.get('state'));
   await failed('their code with your state: PKCE stops it', mixed.href, a.cookie);
@@ -232,6 +234,7 @@ const cat = await signIn('octocat'), bob = await signIn('bob-2');
   nextMinute();
   const del = (s, Origin = ORIGIN) => get('/me', { method: 'DELETE', headers: { Origin, Authorization: `Bearer ${s}` } });
   check('delete from another site: refused', (await del(cat, 'https://evil.test')).status === 403 && rows().length === 2);
+  await top(); // so there's a saved list to forget
   check('delete takes your row and only yours', (await del(cat)).status === 204 && rows().length === 1 && rows()[0].name === 'bob-3');
   check('and it is off the list at once', !(await top()).some((r) => r.name === 'octocat'));
   check('deleting twice is fine', (await del(cat)).status === 204);

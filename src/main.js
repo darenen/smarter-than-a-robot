@@ -14,6 +14,8 @@ import { Rng } from './core/rng.js';
 import { scoreSheet, nextGame, shareText, topRobot } from './game/rating.js';
 import { homeLine, pointsHTML, resultTotal, showTitle, openScoreCard } from './ui/total.js';
 import { trainingCurve, practiceLine } from './ui/train.js';
+import * as LB from './game/leaderboard.js';
+import { openBoard } from './ui/board.js';
 import { augment, AUGMENTS } from './game/augment.js';
 import { learningChart } from './ui/chart.js';
 import { sfx } from './ui/sfx.js';
@@ -29,6 +31,7 @@ import { nextOther, otherTaskById } from './other/tasks.js';
 import { WINDOW } from './envs/dmc/DmcEnv.js';
 
 let POLICIES = {};
+let signedIn = LB.setup(import.meta.env.VITE_LEADERBOARD_URL); // back from GitHub? 'in' or 'failed'
 
 /** The trained-here checkpoint with the highest score (for Peek). */
 const bestCkpt = (taskId) => POLICIES[taskId]?.reduce((a, b) => (b.eval_return > a.eval_return ? b : a)) ?? null;
@@ -461,7 +464,7 @@ function homeScreen() {
         <label class="io-player">Player <input class="io-name" id="name" maxlength="16" placeholder="your name" autocomplete="off" spellcheck="false" value="${esc(S.getSetting('name', ''))}"></label>
       </div>
     </div>
-    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} games</a><a href="#/about">About</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a><a href="#" data-retro>${S.getSetting('retro', true) ? 'Pixels on' : 'Pixels off'}</a></nav>
+    <nav class="io-links" aria-label="More">${dailyLink()}<a href="#/arcade">All ${TASKS.length} games</a>${LB.isOn() ? '<a href="#" id="board" aria-haspopup="dialog">Leaderboard</a>' : ''}<a href="#/about">About</a><a href="#" data-mute>${sfx.muted ? 'Sound off' : 'Sound on'}</a><a href="#" data-retro>${S.getSetting('retro', true) ? 'Pixels on' : 'Pixels off'}</a></nav>
   </section>`);
   const task = () => taskOf(game);
   const update = () => {
@@ -526,8 +529,12 @@ function homeScreen() {
   $app.querySelector('#play').addEventListener('click', () => play());
   $app.querySelector('#train').addEventListener('click', () => play(trainRun));
   $app.querySelector('#total')?.addEventListener('click', () => openScoreCard($app, sheet, { asDialog, share: (b) => shareResult(b, shareText(sheet)) }));
+  $app.querySelector('#board')?.addEventListener('click', (e) => { e.preventDefault(); openBoard($app, sheet, { asDialog }); });
   update();
   tiles[GAMES.indexOf(game)].focus({ preventScroll: true });
+  LB.send(sheet); // anything not sent yet, such as a game played while offline
+  if (signedIn) openBoard($app, sheet, { asDialog, failed: signedIn === 'failed' });
+  signedIn = null;
 }
 
 /**
@@ -656,6 +663,7 @@ async function afterRun({ task, board, title, r, before }) {
   const key = resultKey(task, r.level), first = !S.getBest(key);
   const pb = S.recordResult(key, r) && !first; // your first score is no record
   const now = mySheet();
+  LB.send(now);
   const all = now.played === GAMES.length && before.played < GAMES.length; // the last of the six: the verdict, new or not
   if (now.title.at > before.title.at || all) await showTitle(now.title, { setScreen, sfx, touch: isTouchOnly() });
   ioResult({ task, board, title, r, pb, before: before.total, fresh: first ? 'first' : true });

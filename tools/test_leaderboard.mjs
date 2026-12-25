@@ -34,7 +34,8 @@ const api = await listen(web);
 const rows = () => env.DB.sql.prepare('SELECT * FROM players ORDER BY id').all().map((r) => ({ ...r }));
 
 const N = 'n'.repeat(22);
-const get = (path, init = {}) => fetch(path.startsWith('http') ? path : api + path, { redirect: 'manual', ...init });
+const realFetch = globalThis.fetch;
+const get = (path, init = {}) => realFetch(path.startsWith('http') ? path : api + path, { redirect: 'manual', ...init });
 const cookieOf = (res) => /^__Host-signin=([^;]*)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
 const start = (to = GAME, n = N) => get(`/sign-in?${new URLSearchParams({ to, n })}`);
 /** Go through GitHub as `login`: {back: the address GitHub sends you to, cookie}. */
@@ -276,6 +277,93 @@ const cat = await signIn('octocat'), bob = await signIn('bob-2');
   env.SIGNING_KEY = SIGNING_KEY;
   const said = logged.join('\n');
   check('no token, secret, code or session was ever logged', ![SECRET, KEY, cat, bob, ...github.tokens.keys()].some((s) => said.includes(s)) && !/code=/.test(said));
+}
+
+// --- the game's side, in a pretend browser, talking to the same server
+{
+  nextMinute();
+  env.DB.sql.exec('DELETE FROM players');
+  const box = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), all: () => [...m.values()].join() }; };
+  const def = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const page = { hash: '', pathname: '/robot/', search: '', href: GAME, assign: (u) => { page.went = u; } };
+  const wentThere = [], withCookies = [];
+  def('location', page); def('localStorage', box()); def('sessionStorage', box());
+  def('history', { replaceState: (a, b, to) => { page.now = to; page.hash = ''; } });
+  let net = true;
+  def('fetch', (u, init = {}) => {
+    if (!String(u).startsWith(api)) return realFetch(u, init); // the worker's own calls to GitHub
+    wentThere.push(`${init.method ?? 'GET'} ${new URL(u).pathname}`); if (init.credentials !== 'omit') withCookies.push(u); return net ? realFetch(u, { ...init, headers: { ...init.headers, Origin: ORIGIN } }) : Promise.reject(new TypeError('offline'));
+  });
+  const LB = await import('../src/game/leaderboard.js');
+  const sheet = (p, played = 6) => ({ played, total: p * 6, games: GAMES.map((g) => ({ id: g.id, points: played ? p : null })) });
+
+  LB.setup(undefined);
+  await LB.send(sheet(5));
+  check('no address: off, and nothing is ever asked', !LB.isOn() && LB.myName() === null && wentThere.length === 0);
+  LB.setup(`${api}/`);
+  await LB.send(sheet(5));
+  check('signed out: on, but nothing is sent', LB.isOn() && LB.myName() === null && wentThere.length === 0);
+
+  /** Press the button, go through GitHub, land back on the game. */
+  const signInAs = async (login) => {
+    nextMinute();
+    LB.signIn();
+    const r = await realFetch(page.went, { redirect: 'manual' }), where = new URL(r.headers.get('location'));
+    where.searchParams.set('login', login);
+    const b = await realFetch(where.href, { redirect: 'manual' });
+    return (await finish(b.headers.get('location'), cookieOf(r))).headers.get('location').slice(GAME.length);
+  };
+  const strangers = await signInAs('mallory');
+  sessionStorage.removeItem('smarter-than-a-robot:asked');
+  page.hash = strangers;
+  check("a link with someone else's session: ignored, and gone from the address", LB.setup(api) === null && LB.myName() === null && page.now === '/robot/');
+  LB.signIn();
+  page.hash = strangers;
+  check('the same while you are signing in: refused', LB.setup(api) === 'failed' && LB.myName() === null);
+  page.hash = await signInAs('octocat');
+  page.now = null;
+  check('your own sign-in works, and leaves the address bar', LB.setup(api) === 'in' && LB.myName() === 'octocat' && page.now === '/robot/');
+  page.hash = '#signin=failed';
+  check('a stray "failed" changes nothing', LB.setup(api) === null && LB.myName() === 'octocat');
+
+  await LB.send(sheet(0, 0));
+  check('nothing played, nothing sent', rows().length === 0);
+  await Promise.all([LB.send(sheet(20)), LB.send(sheet(20))]);
+  const sends = () => wentThere.filter((w) => w === 'POST /points').length;
+  check('points sent once', rows()[0]?.points === 120 && sends() === 1);
+  await LB.send(sheet(20)); await LB.send(sheet(10));
+  check('the same or fewer: not sent again', sends() === 1);
+  net = false;
+  await LB.send(sheet(30));
+  let threw = false;
+  await LB.topRows().catch(() => { threw = true; });
+  check('offline: quiet, still signed in, and the list says so', LB.myName() === 'octocat' && threw && rows()[0].points === 120);
+  net = true;
+  await LB.send(sheet(30));
+  check('back online: sent then', rows()[0].points === 180);
+  check('you are on the list, marked as you', JSON.stringify(await LB.topRows()) === JSON.stringify([{ rank: 1, name: 'octocat', points: 180, you: true }]));
+
+  const list = [{ name: 'a', points: 300 }, { name: 'me', points: 100 }, { name: 'b', points: 90 }];
+  const names = (r) => r.map((x) => `${x.rank}${x.name}${x.points}${x.you ? '*' : ''}`).join(' ');
+  check('a list a few seconds old still has you in the right place', names(LB.placeRows(list, { name: 'me', sent: 300 })) === '1a300 2me300* 3b90' && names(LB.placeRows(list, { name: 'new', sent: 95 })) === '1a300 2me100 3new95* 4b90' && names(LB.placeRows(list, { name: 'me', sent: 50 })) === '1a300 2me100* 3b90');
+  check('and is without you once you are off it', names(LB.placeRows(list, null, 'me')) === '1a300 2b90');
+  check('a full list stays at fifty', LB.placeRows(Array.from({ length: 50 }, (_, i) => ({ name: `p${i}`, points: 500 - i })), { name: 'me', sent: 1 }).length === 50);
+  check('odd rows from the server are dropped', LB.placeRows([{ name: '<img src=x onerror=alert(1)>', points: 5 }, { name: 'ok', points: '9' }, { name: 'ok', points: 1e999 }, null, 5, { name: 'fine', points: 5 }]).length === 1 && LB.placeRows('nonsense').length === 0);
+
+  const stored = localStorage.all();
+  check("nothing of GitHub's is kept in the browser", ![...github.tokens.keys()].some((t) => stored.includes(t)));
+  check('remove me: off the list and signed out', await LB.removeMe() && rows().length === 0 && LB.myName() === null && localStorage.all() === '');
+  await LB.send(sheet(40));
+  check('and the next run does not put you back', rows().length === 0);
+  localStorage.setItem('smarter-than-a-robot:signin', JSON.stringify({ session: forge('session', { id: 9, name: 'octocat', exp: soon() }, 'another-key-another-key-another-key'), sent: -1 }));
+  await LB.send(sheet(40));
+  check('a session the server refuses is dropped', LB.myName() === null && rows().length === 0);
+  for (const junk of ['{', '5', 'null', '{"session":5}', '{"session":"a.b"}']) {
+    localStorage.setItem('smarter-than-a-robot:signin', junk);
+    check(`junk in storage is just signed out: ${junk}`, LB.myName() === null);
+  }
+  check('no request ever carries cookies', withCookies.length === 0, withCookies.join());
+  def('fetch', realFetch);
 }
 
 // --- what's in the repository

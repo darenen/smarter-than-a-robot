@@ -174,9 +174,9 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  const { MAZE_TASKS } = await import('../src/envs/maze/maze.js');
+  const { MAZE_TASKS, MAZE_SHORT, mazeTaskById } = await import('../src/envs/maze/maze.js');
   for (const g of G.GAMES) {
-    const task = [...DMC_TASKS, ...MW_TASKS, ...MAZE_TASKS, ...OTHER_TASKS].find((t) => t.id === g.id);
+    const task = [...DMC_TASKS, ...MW_TASKS, ...MAZE_TASKS, MAZE_SHORT, ...OTHER_TASKS].find((t) => t.id === g.id);
     check(`${g.name} is a real benchmark task`, !!task);
     if (!task) continue;
     const board = G.robotBoard(g.id, policies);
@@ -188,13 +188,18 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     if (g.level) check(`${g.name}: its simpler controls exist, and the result says so`, !!task[g.level] && /controls/.test(g.about));
   }
   check('the menu is a full 3 by 2 grid', G.GAMES.length === 6 && new Set(G.GAMES.map((g) => g.name)).size === 6);
+  {
+    const full = G.robotBoard(MAZE_TASKS[0].id), short = G.robotBoard(MAZE_SHORT.id);
+    check('the short maze: a quarter of the steps, and of every score', MAZE_SHORT.steps * 4 === MAZE_TASKS[0].steps && mazeTaskById(MAZE_SHORT.id) === MAZE_SHORT && full.length === short.length && full.every((b, i) => b.name === short[i].name && Math.abs(b.value / 4 - short[i].value) < 1e-9));
+  }
   // Meta-World says solved or not: the score is the steps left
   {
     const mw = (success, successStep) => G.runScore({ suite: 'metaworld', score: +success, success, successStep });
     check('arm score: steps left, nothing if not solved', mw(true, 120) === 380 && mw(true, 500) === 0 && mw(false, null) === 0 && G.runScore({ suite: 'dmc', score: 412.5 }) === 412.5);
+    check('Coffee gives you longer, and the score counts it', G.stepsOf('coffee-push-v3') === 1600 && G.runScore({ suite: 'metaworld', success: true, successStep: 700 }, 1600) === 900 && G.stepsOf('push-v3') === G.MW_STEPS);
     for (const t of MW_TASKS.filter((x) => G.gameById(x.id))) {
       const bd = G.robotBoard(t.id, policies);
-      check(`${t.id}: the scripted expert sets the top, nobody is above the clock`, bd.find((b) => b.name === 'Scripted expert').value === bd[0].value && bd[0].value < G.MW_STEPS && bd.at(-1).value === 0);
+      check(`${t.id}: the scripted expert sets the top, nobody is above the clock`, bd.find((b) => b.name === 'Scripted expert').value === bd[0].value && bd[0].value < G.stepsOf(t.id) && bd.at(-1).value === 0);
     }
   }
   {
@@ -235,6 +240,35 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
     const codes = cs.flatMap((c) => [...c.neg, ...c.pos]);
     check(`${t.id}: easy keys are distinct`, new Set(codes).size === codes.length);
   }
+}
+
+// --- Train mode: every picture trick stays on the screen, and they all get a turn
+{
+  const { AUGMENTS, dealer } = await import('../src/game/augment.js');
+  const { Rng } = await import('../src/core/rng.js');
+  const rng = new Rng(5);
+  const nums = (css) => (css.match(/-?[\d.]+(?=%|\))/g) ?? []).map(Number);
+  for (const a of AUGMENTS) {
+    let ok = true;
+    for (let i = 0; i < 300; i++) {
+      const l = a.look(rng);
+      if (Object.keys(l).length !== 1) ok = false;
+      if (a.id === 'crop' || a.id === 'translate') { // never past the picture's edge, or out of its frame
+        const [x, y, z] = nums(l.transform), room = 50 * Math.abs(z - 1) + 0.01;
+        if (!(Math.abs(x) <= room && Math.abs(y) <= room)) ok = false;
+      }
+      if (l.cut && !(l.cut.x >= 0 && l.cut.y >= 0 && l.cut.x + l.cut.w <= 1 && l.cut.y + l.cut.h <= 1 && l.cut.w < 0.3 && l.cut.h < 0.3)) ok = false;
+      if (l.clip && !nums(l.clip).every((v) => v >= 0 && v <= 16)) ok = false;
+    }
+    check(`train: ${a.name} stays within its limits`, ok);
+  }
+  const deal = dealer(rng), seen = Array.from({ length: 10 * AUGMENTS.length }, () => deal().id);
+  check('train: each trick once a round, never twice running', seen.every((id, i) => id !== seen[i - 1]) && Array.from({ length: 10 }, (_, k) => new Set(seen.slice(k * AUGMENTS.length, (k + 1) * AUGMENTS.length)).size).every((n) => n === AUGMENTS.length));
+  const { default: car } = await OTHER_TASKS.find((t) => t.id === 'car-racing').load();
+  const run = car.create(new Rng(1));
+  const before = JSON.stringify(run.track);
+  car.randomize(run, new Rng(2));
+  check('train: new colours for the road, same road', run.paint.road.every((v) => v >= 0 && v <= 210) && /^rgb\(\d+,\d+,\d+\)$/.test(run.paint.grass) && JSON.stringify(run.track) === before);
 }
 
 // --- Memory Maze: the generator's mazes are sound, the board is the paper's

@@ -1,12 +1,11 @@
 # Are You Smarter Than a Robot?
 
 Play six real AI benchmarks from the **DeepMind Control Suite**,
-**Meta-World**, **SlimeVolleyGym** and **Memory Maze**, and climb a high-score table of the robots
-trained on them. Your total over all six says what size of AI model you are.
-The other benchmarks are under **All games**, with more classics from
-Gymnasium and Procgen. It looks like an old arcade
-machine: pixel type, and the 3D view drawn at about 300 lines (the **Pixels**
-link on the menu turns that off).
+**Meta-World**, **Gymnasium**, **SlimeVolleyGym** and **Memory Maze**, and climb
+a high-score table of the robots trained on them. Your total over all six says
+what size of AI model you are. Many more benchmarks are under **All games**. It
+looks like an old arcade machine: pixel type, and the 3D view drawn at about 300
+lines (the **Pixels** link on the menu turns that off).
 
 ![Home: pick one of six benchmarks, with its robot on the right](docs/screenshots/title.jpg)
 
@@ -23,39 +22,48 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-The home screen has six benchmarks. Each run is one episode of the
-benchmark, at its own length. The five short ones take under three
-minutes together; the maze takes nearly three by itself.
+The home screen has six benchmarks, about 40 seconds each at most (Slime can go
+to a minute). All six take three to four minutes together.
 
-- **Park** (DeepMind Control, point mass): steer a sliding ball onto a target
-  and hold it there for the rest of the 1,000 steps.
+- **Car Racing** (Gymnasium): drive one lap of a new track. The whole road is
+  worth 1,000 points and every step costs a tenth of one. The board has World
+  Models (2018), the forerunner of Dreamer.
 - **Coffee** (Meta-World, coffee push): slide the mug under the coffee machine
-  with a robot arm.
+  with a robot arm. You get 1,600 steps, because the benchmark's own 500 are
+  over in 12 seconds.
 - **Walker** (DeepMind Control, walker walk): one key pair per leg and some help
   with balance (the Easy controls below). The benchmark drops the walker in a
   random pose; here you always get one of the starts that lands on its feet,
-  about one in three.
+  about one in three. It runs at 0.7 speed.
 - **Ball catch** (DeepMind Control, ball in cup): flick a ball on a string into
   a cup. It runs at half speed until you catch the ball. About one start in five
   drops the ball in by itself, and you never get those.
 - **Slime** (SlimeVolleyGym, slime volleyball): volleyball against the
   benchmark's own 120-parameter neural network, five lives each, one minute at
   most. The score is points won minus points lost, so it runs from -5 to 5.
-- **Maze** (Memory Maze 9×9): roll a ball through a random maze in first person
+- **Maze** (Memory Maze 9×9, the first quarter of an episode): roll a ball through a random maze in first person
   and touch the coloured ball shown on the border; each catch scores 1 and asks
   for another colour. The maze stays the same for the whole run, so remembering
   where things are is the game. The leaderboard is the paper's: Dreamer,
   Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the map, and
-  the average human. Afterwards the result card shows the maze from above with
+  the average human, with every score cut to a quarter to match. Afterwards the
+  result card shows the maze from above with
   your path drawn in (pale blue at the start to gold at the end) and a ring
-  where you found each ball. Bigger mazes (up to 15×15, about 11 minutes) are
-  under All games; from 11×11 up, the human average beats every robot.
+  where you found each ball. The full-length maze and bigger ones (up to 15×15,
+  about 11 minutes) are under All games; from 11×11 up, the human average beats every robot.
 
 **Arm scores.** Meta-World only says whether a task was solved. Here a solved
-run scores the steps that were left out of 500, and an unsolved one scores 0.
+run scores the steps that were left out of 1,600, and an unsolved one scores 0.
 Papers report how often a robot solves a task, not how fast, so each robot on
 the board gets its published success rate times the scripted expert's score.
 
+- **Train (home screen):** play any of the six again and again while the picture
+  changes under you: cropped, shifted, covered, recoloured, flipped. Some robots
+  that learn from pictures train this way. These are nine of the ten tricks from
+  [RAD](https://arxiv.org/abs/2004.14990), and Car Racing also gets new colours
+  each run, the benchmark's own `domain_randomize` option. After each episode you
+  see your own learning curve. Nothing is saved, and it doesn't count towards
+  your total. The tricks are in `src/game/augment.js`.
 - **Total score and title (home screen):** each of the six games pays 0 to
   100 points for your best score in it: the random robot is 0, the best robot
   on that game's board is 100. The total, out of 600, says what size of AI
@@ -278,7 +286,7 @@ src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
 src/other/       the six games under Other: rules and picture in one file each, and their shared player
 src/render/      three.js renderer built straight from MjModel arrays
-src/game/        episode runner, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
+src/game/        episode runner, Train mode's picture tricks, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
 src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```

@@ -211,11 +211,31 @@ const between = (b, f) => { const p = b.getPosition(), w = b.was; return [w.x + 
 const path = (g, poly) => { g.beginPath(); poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
 const GRASS = FIELD / 20;
 
+const css = (rgb) => `rgb(${rgb.map(Math.round).join(',')})`;
+
 export default {
   fps: FPS,
   speed: 0.5,
   aspect: null, // the road fills the window
   create: (rng) => new CarRacing(rng),
+  /** Train mode: the original's own domain_randomize option, new colours for the road and the grass in every run. */
+  randomize(s, rng) {
+    const color = () => [0, 1, 2].map(() => rng.uniform(0, 210));
+    const road = color(), field = color(), grass = [...field];
+    grass[Math.floor(3 * rng.random())] += 20;
+    s.paint = { road, field: css(field), grass: css(grass) };
+  },
+  /** Drives behind the home screen: aims a little way down the road, and slows for what's further on. */
+  pilot() {
+    return (s) => {
+      const p = s.hull.getPosition(), a = s.hull.getAngle(), tr = s.track;
+      let at = 0, best = Infinity;
+      tr.forEach(([, , x, y], i) => { const d = (x - p.x) ** 2 + (y - p.y) ** 2; if (d < best) { best = d; at = i; } });
+      const turn = (n) => { const [, , x, y] = tr[(at + n) % tr.length], h = Math.atan2(y - p.y, x - p.x) - Math.PI / 2 - a; return Math.atan2(Math.sin(h), Math.cos(h)); };
+      const want = 78 - 60 * Math.min(1, Math.abs(turn(8))), steer = Math.max(-1, Math.min(1, -1.3 * turn(6)));
+      return [steer, s.speed < want ? 1 - 0.95 * Math.abs(steer) : 0, s.speed > want + 5 ? 0.6 : 0];
+    };
+  },
   act: ([x, y]) => [Math.abs(x) > 0.1 ? x : 0, y > 0.1 ? y : 0, y < -0.1 ? -y * 0.8 : 0],
   status: (s) => `${Math.floor((100 * s.visited) / s.track.length)}% of the road · speed ${Math.round(s.speed)}`,
   ending: (s) => (s.lap ? 'Lap done!' : s.off ? 'Off the map!' : 'Time'),
@@ -225,7 +245,7 @@ export default {
     // the original's camera: turned with the car, 49 units tall, the car a quarter of the way up
     const now = Math.min(1, (s.t + f) / FPS);
     const k = (h / 800) * (0.1 * SCALE * (1 - now) + 2.7 * SCALE * now);
-    g.fillStyle = 'rgb(48,120,58)';
+    g.fillStyle = s.paint?.field ?? 'rgb(48,120,58)';
     g.fillRect(0, 0, w, h);
     g.save();
     g.translate(w / 2, h - Math.max(h / 4, low + h * 0.08));
@@ -234,15 +254,15 @@ export default {
     g.translate(-x, -y);
     const reach = Math.hypot(w, h) / k;
     const near = (px, py, extra = 0) => Math.hypot(px - x, py - y) < reach + extra;
-    g.fillStyle = 'rgb(56,136,66)';
+    g.fillStyle = s.paint?.grass ?? 'rgb(56,136,66)';
     for (let i = -20; i < 20; i += 2) for (let j = -20; j < 20; j += 2) if (near(GRASS * i, GRASS * j, 2 * GRASS)) g.fillRect(GRASS * i, GRASS * j, GRASS, GRASS);
     g.strokeStyle = '#000';
     g.lineWidth = 2;
     g.strokeRect(-FIELD, -FIELD, 2 * FIELD, 2 * FIELD);
     for (const { poly, seen, i } of s.tiles) {
       if (!near(...poly[0], 20)) continue;
-      const c = 92 + 3 * (i % 3) + (seen ? 26 : 0); // road you've driven is lighter
-      g.fillStyle = i === 0 ? '#fff' : `rgb(${c},${c},${c + 6})`;
+      const c = 3 * (i % 3) + (seen ? 26 : 0); // road you've driven is lighter
+      g.fillStyle = i === 0 ? '#fff' : css((s.paint?.road ?? [92, 92, 98]).map((v) => v + c));
       path(g, poly);
       g.fill();
     }

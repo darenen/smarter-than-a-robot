@@ -9,12 +9,14 @@
 //   draw(g, run, view)   view: {w, h, f: how far between two steps, low, art}
 //   status(run), ending(run)   a short line under the score, and at the end (green if run.won, .landed or .lap)
 //   untimed, clock(run)        no time bar, or how much of it is left (steps left if neither)
+//   randomize(run, rng)        what the benchmark itself can change in training (Train mode)
 //   pilot()           a player for the home screen's background, for games on it: (run) -> action
 // `events` are names of sounds in ui/sfx.js, for what happened in the last step.
 
 import { boardRows } from '../game/games.js';
 import { Rng } from '../core/rng.js';
 import { remember } from '../core/remember.js';
+import { augment } from '../game/augment.js';
 import { mountTouchControls, prefersTouch } from '../ui/touch.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
@@ -30,7 +32,7 @@ export const loadArt = (name) => remember(sheets, name, async () => {
 });
 
 /**
- * Play one run. Resolves with {suite: 'other', score, seed}, or null if you
+ * Play one run. Resolves with {suite: 'other', score, seed, steps}, or null if you
  * quit; never, if you leave the page. `d` is what main.js lends us (see ioPlay).
  */
 export async function playOther(task, d) {
@@ -52,13 +54,14 @@ export async function playOther(task, d) {
   input.setControls(task.controls);
   input.setRemap(null);
   const run = def.create(new Rng(seed));
+  if (d.train) def.randomize?.(run, new Rng(seed + 1));
   const state = { shown: null, over: false, paused: false, running: false, done: false, passed: board.filter((b) => b.value < 0).length };
-  let raf = 0, unTouch = null, resolve;
+  let raf = 0, unTouch = null, unTrain = null, resolve;
   const result = new Promise((r) => (resolve = r));
 
   d.setScreen(`<canvas class="flat${d.retro ? ' retro' : ''}" id="flat"></canvas><div class="hud flat-hud">
     <div class="hud-top">
-      <div class="hud-box hud-title"><span class="name">${esc(task.name)}</span></div>
+      <div class="hud-box hud-title"><span class="name">${esc(task.name)}</span>${d.train ? '<span class="you small" id="aug"></span>' : ''}</div>
       <div class="hud-box hud-time" id="clock"${def.untimed ? ' hidden' : ''}><div class="row" style="justify-content:space-between"><span class="small muted">TIME</span></div><div class="bar"><i id="tbar"></i></div></div>
       <div class="hud-box hud-score flat-score"><div class="line"><span class="you">SCORE</span><span></span><span class="num" id="ynum">${fmt(0)}</span></div><div class="small muted" id="plabel"></div></div>
     </div>
@@ -162,6 +165,7 @@ export async function playOther(task, d) {
     cancelAnimationFrame(raf);
     unKey();
     unTouch?.();
+    unTrain?.();
     document.removeEventListener('visibilitychange', onHide);
     removeEventListener('pointerdown', onFirstTouch);
     removeEventListener('resize', fit);
@@ -192,6 +196,7 @@ export async function playOther(task, d) {
   status();
   if (d.touch() || prefersTouch()) addTouch();
   fit();
+  if (d.train) unTrain = augment(canvas, { ...d.train, rng: new Rng(seed + 2), tag: $('#aug'), waiting: () => !state.running || state.paused });
 
   const rate = def.fps * (def.speed ?? 1);
   let last = performance.now(), due = 0;
@@ -216,7 +221,7 @@ export async function playOther(task, d) {
       const good = run.won || run.landed || run.lap;
       overlay.innerHTML = `<div class="banner${good ? '' : ' bad'}" role="status">${esc(def.ending(run))}</div>`;
       if (!good) sfx.drop();
-      setTimeout(() => end({ suite: 'other', score: run.score, seed }), 1100);
+      setTimeout(() => end({ suite: 'other', score: run.score, seed, steps: run.t }), 1100);
     }
     draw(Math.min(1, due));
   };
@@ -233,7 +238,7 @@ export async function playOther(task, d) {
       state.running = true;
       return;
     }
-    overlay.innerHTML = `<div class="countdown"><span>${d.quick ? 'Ready?' : n}</span><p>${esc(task.goal)}</p>${d.quick ? '' : `<p class="how">${esc(task.note)}</p>`}</div>`;
+    overlay.innerHTML = `<div class="countdown"><span>${d.quick ? 'Ready?' : n}</span><p>${esc(task.goal)}</p>${d.quick ? '' : `<p class="how">${esc(d.how ?? task.note)}</p>`}</div>`;
     sfx.tick();
     n--;
     setTimeout(tick, d.quick ? 650 : 900);

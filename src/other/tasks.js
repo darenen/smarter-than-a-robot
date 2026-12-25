@@ -42,9 +42,9 @@ export const OTHER_TASKS = [
     goal: 'Drive as much of the road as you can', note: 'Brake before the corners. Too much gas in a turn and you spin.',
     controls: [X('Steer'), Y('Brake / gas')],
     load: () => import('./car.js'),
-    board: [['PPO + memory', 862.549], ['PPO', 153.897], ['Random robot', -33.5]],
-    about: `The whole road is worth 1000 points, and every step costs a tenth of a point. You have 1000 steps. It runs at half speed for you: the benchmark's own notes say it's rather fast for people, and the score counts steps, not seconds. ${BOX2D} The robots see a small 96×96 picture, and their averages are from the RL Baselines3 Zoo; the best one has a memory (an LSTM). The random robot was measured on the original game.`,
-    source: ['RL Baselines3 Zoo', 'https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/benchmark.md'],
+    board: [['World Models', 906], ['PPO + memory', 862.549], ['A3C', 652], ['DQN', 343], ['PPO', 153.897], ['Random robot', -33.5]],
+    about: `The whole road is worth 1000 points, and every step costs a tenth of a point. You have 1000 steps. It runs at half speed for you: the benchmark's own notes say it's rather fast for people, and the score counts steps, not seconds. ${BOX2D} The robots see a small 96×96 picture. World Models learned to drive by imagining the road ahead, the idea Dreamer later grew from. Its score is from its own 2018 paper, and so are A3C's and DQN's, on the first version of this game. The two PPO averages are from the RL Baselines3 Zoo, on a later version; the better one has a memory (an LSTM). The random robot was measured on the original game.`,
+    source: ['World Models', 'https://arxiv.org/abs/1803.10122'],
   },
   {
     id: 'bigfish', name: 'BigFish', difficulty: 2, digits: 1, step: 5,

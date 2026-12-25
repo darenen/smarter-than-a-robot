@@ -49,7 +49,7 @@ kbd, .key {
 #stage:has(.demo) canvas:not(.demo) { visibility: hidden; }
 #stage canvas.demo { position: absolute; }
 #stage canvas.demo.pixels { image-rendering: pixelated; }
-@media (max-width: 999px) { #stage canvas.demo { visibility: hidden; } } /* the card covers all but a strip of it */
+@media (max-width: 999px) { #stage canvas.demo:not(.full) { visibility: hidden; } } /* the card covers all but a strip of it */
 /* faint scanlines over the picture only, never over text */
 #stage:has(canvas.retro)::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 3px); }
 #app { position: fixed; inset: 0; z-index: 1; overflow: auto; }
@@ -407,7 +407,9 @@ kbd.unbound { opacity: 0.5; }
 .io-level p { margin: 0; max-width: 46ch; line-height: 1.15; }
 .io-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; color: var(--muted); }
 .io-go { display: grid; gap: 12px; justify-items: center; }
-.io-go .btn { min-width: 240px; }
+.io-go { grid-template-columns: auto auto; justify-content: center; }
+.io-go .btn { min-width: 0; }
+.io-player { grid-column: 1 / -1; }
 .io-start { animation: prompt 1.4s steps(1) infinite; }
 .io-go .btn:hover .io-start, .io-go .btn:focus-visible .io-start { animation: none; }
 .io-player { display: flex; align-items: center; gap: 8px; color: var(--muted); text-transform: uppercase; }
@@ -432,7 +434,8 @@ kbd.unbound { opacity: 0.5; }
   .io-title span { font-size: 40px; }
   .io-card > .io-title + * { grid-area: 3 / 1; margin: 0; }
   .io-go { grid-area: 4 / 1 / span 2; }
-  .io-go .btn { min-width: 0; width: 100%; }
+  .io-go { grid-template-columns: 1fr auto; justify-content: stretch; }
+  .io-go .btn { padding: 14px 12px; font-size: 14px; white-space: nowrap; }
   .io-games { grid-area: 2 / 2 / span 2; }
   .io-level { grid-area: 4 / 2; }
   .io-keys { grid-area: 5 / 2; }
@@ -440,10 +443,20 @@ kbd.unbound { opacity: 0.5; }
 @media (max-width: 560px) {
   .io-card { gap: 12px; padding: 16px 12px; }
   .io-go { position: sticky; bottom: 0; z-index: 1; gap: 8px; margin: 0 -12px -16px; padding: 8px 12px 12px; background: #000; } /* start is always on screen */
+  .io-go .btn { padding: 17px 12px; font-size: 14px; white-space: nowrap; }
   .io-game b { font-size: 10px; }
   .io-game span { font-size: 0.85rem; }
   .io-links { gap: 0 10px; }
 }
+
+/* ---- Train mode ---- */
+.aug-cut { position: absolute; pointer-events: none; }
+.tr-curve { display: block; width: 100%; max-width: 460px; margin: 4px auto; background: #000; }
+.tr-curve text { fill: var(--robot); font: 19px var(--body); }
+.tr-goal { stroke: var(--robot); stroke-width: 2; stroke-dasharray: 6 5; }
+.tr-line { fill: none; stroke: var(--human); stroke-width: 2; }
+.tr-dot { fill: var(--human); }
+.tr-dot.now { fill: var(--gold); }
 
 /* ---- in-run leaderboard and "passed a robot" toasts ---- */
 .hud-board { position: absolute; right: 12px; top: 120px; width: 250px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px; }

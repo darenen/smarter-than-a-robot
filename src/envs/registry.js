@@ -36,7 +36,7 @@ class MwEnv {
     this.task = { ...task, controls: MW_CONTROLS };
     this.suite = 'metaworld';
     this.sawyer = new SawyerEnv(physics, task, cfg);
-    this.horizon = cfg.max_path_length;
+    this.horizon = this.limit = cfg.max_path_length;
     this.controlDt = physics.model.opt.timestep * cfg.frame_skip;
     this.nInputs = 4;
   }
@@ -52,6 +52,8 @@ class MwEnv {
   get progress() { return this.sawyer.progress; }
   /** The task's distance-to-goal measure (metres, or radians for `unit: 'rad'`). */
   get dist() { return this.sawyer.dist; }
+  /** Give the player `n` steps, or the benchmark's own number. Set it for every episode, before setPractice. */
+  setSteps(n) { this.horizon = this.sawyer.maxPath = n ?? this.limit; }
   /** Practice mode lifts the step limit. Envs are cached, so set it for every episode. */
   setPractice(on) { this.sawyer.maxPath = on ? Infinity : this.horizon; }
   step(u) { this.sawyer.step(u); }

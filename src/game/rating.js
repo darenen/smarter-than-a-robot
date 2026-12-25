@@ -7,7 +7,7 @@
 // The title says what size of AI model that makes you. Real models grew with
 // the years, so one ladder tells both: "a 1.5B model, straight out of 2019".
 
-import { GAMES, robotBoard, runScore } from './games.js';
+import { GAMES, robotBoard, runScore, stepsOf } from './games.js';
 
 export const PER_GAME = 100;
 export const MAX_TOTAL = PER_GAME * GAMES.length;
@@ -74,7 +74,7 @@ export const scoreKey = (g) => (g.level ? `${g.id}+${g.level}` : g.id);
  */
 export function scoreSheet(getBest, policies = {}) {
   const games = GAMES.map((g) => {
-    const best = getBest(scoreKey(g)), score = best ? runScore(best) : NaN;
+    const best = getBest(scoreKey(g)), score = best ? runScore(best, stepsOf(g.id)) : NaN;
     const points = Number.isFinite(score) ? pointsFor(robotBoard(g.id, policies), score) : null;
     return { id: g.id, name: g.name, points };
   });

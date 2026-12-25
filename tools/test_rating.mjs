@@ -57,7 +57,7 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
   const all = Object.fromEntries(GAMES.map((g) => [R.scoreKey(g), 1e9]));
   check('best robot matched everywhere: full marks, top title', sheet(all).total === R.MAX_TOTAL && sheet(all).title === R.LADDER.at(-1));
   check('a zero is played, not missing', pts({ 'cup-catch': 0 }, 'cup-catch') === 0);
-  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cheetah-run+easy': 900, 'hammer-v3': { suite: 'metaworld', score: 1, success: true, successStep: 90 }, 'reacher-easy': 900, 'memory-maze-15x15': 20, 'play:knock': 300, 'play:claw-20s': 700 }).total === 0);
+  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cheetah-run+easy': 900, 'point_mass-easy': 900, 'hammer-v3': { suite: 'metaworld', score: 1, success: true, successStep: 90 }, 'reacher-easy': 900, 'memory-maze-15x15': 20, 'play:knock': 300, 'play:claw-20s': 700 }).total === 0);
   check('Walker counts its simple controls, not the other levels', pts({ 'walker-walk': 900, 'walker-walk+medium': 900 }, 'walker-walk') === null && pts({ 'walker-walk+easy': 500 }, 'walker-walk') > 40);
   const mug = (success, successStep) => pts({ 'coffee-push-v3': { suite: 'metaworld', score: +success, success, successStep } }, 'coffee-push-v3');
   check('Coffee: quicker is worth more, as quick as the expert is 100, not solved is 0', mug(true, 56) === 100 && mug(true, 150) > mug(true, 300) && mug(true, 300) > 30 && mug(false, null) === 0);

@@ -1,11 +1,13 @@
-// The games on the home screen: six AI benchmarks, each one episode at the
-// benchmark's own length. DeepMind Control, Slime (from src/other) and the maze
-// keep their own scoring; Meta-World's is solved or not, so see runScore. The
-// five short ones come first; the maze takes nearly three minutes. Everything
-// else is under "All games".
+// The games on the home screen: six AI benchmarks, one episode each, about 40
+// seconds at most (Slime can go to a minute if you keep up with it). They keep
+// their own scoring, except Meta-World's, which is solved or not, so see
+// runScore. Two aren't the benchmark's own length: Coffee gives you longer, and
+// the maze is a quarter of an episode. Everything else is under "All games".
 //
 // `body`: one or two words on what it's like. `note`: how to play it, shown on
 // the menu and in the countdown. `goal`: what to do, in a few words.
+// `steps`: how many you get, where the benchmark's own number is far too few for
+// a person (Meta-World only).
 // `level`: which controls (DmcEnv.setLevel). `speed`: how fast the clock runs,
 // if not the usual: benchmarks count steps, not seconds, so it's the same run.
 // `start`: which of the benchmark's own random starts you can get (pickSeed in
@@ -14,7 +16,7 @@
 // `about`: what a player should know about the comparison with the robots.
 
 import * as B from './baselines.js';
-import { mazeTaskById, mazeBoard } from '../envs/maze/maze.js';
+import { mazeTaskById, mazeBoard, MAZE_SHORT } from '../envs/maze/maze.js';
 import { otherTaskById } from '../other/tasks.js';
 
 export const MAZE_SIZES = [9, 11, 13, 15];
@@ -26,15 +28,17 @@ export const MAZE_RANDOM = { 9: 0.23, 11: 0.2, 13: 0.2, 15: 0.2 };
 /** A Meta-World episode, in steps. */
 export const MW_STEPS = 500;
 
-const ARM_ABOUT = `Your score is how many of the benchmark's ${MW_STEPS} steps were left when it was solved, or 0 if it wasn't. Papers report how often a robot solves this, not how fast, so each robot here gets its published success rate times the scripted expert's score.`;
+const ARM_ABOUT = `Your score is how many steps were left when it was solved, or 0 if it wasn't. You get 1600 steps, because the benchmark's own ${MW_STEPS} are over in 12 seconds. The robots had to solve it within ${MW_STEPS}. Papers report how often a robot solves this, not how fast, so each robot here gets its published success rate times the scripted expert's score.`;
+
+const flat = (id, name, body) => { const { goal, note } = otherTaskById(id); return { id, name, body, goal, note }; };
 
 export const GAMES = [
-  { id: 'point_mass-easy', name: 'Park', body: 'Braking', goal: 'Steer the ball onto the target', note: 'It slides like it\'s on ice: brake before you get there.' },
-  { id: 'coffee-push-v3', name: 'Coffee', body: 'Robot arm', goal: 'Slide the mug under the coffee machine', note: 'Come down on the mug, grip it, then drag it under. Faster is better.', about: ARM_ABOUT },
-  { id: 'walker-walk', name: 'Walker', body: 'Rhythm', goal: 'Walk to the right', level: 'easy', start: 'standing', note: 'Swing one leg forward and the other back, then swap. Slow and steady.', about: 'You swing whole legs and get help with balance; the robots drive all six joints themselves. The benchmark drops the walker in a random pose, and about one start in three lands on its feet: you always get one of those, because these controls can\'t get up off the floor. The body, the physics and the scoring are the same.' },
+  flat('car-racing', 'Car Racing', 'Cornering'),
+  { id: 'coffee-push-v3', steps: 1600, name: 'Coffee', body: 'Robot arm', goal: 'Slide the mug under the coffee machine', note: 'Come down on the mug, grip it, then drag it under. Faster is better.', about: ARM_ABOUT },
+  { id: 'walker-walk', name: 'Walker', body: 'Rhythm', goal: 'Walk to the right', level: 'easy', speed: 0.7, start: 'standing', note: 'Swing one leg forward and the other back, then swap. Slow and steady.', about: 'You swing whole legs and get help with balance; the robots drive all six joints themselves. The benchmark drops the walker in a random pose, and about one start in three lands on its feet: you always get one of those, because these controls can\'t get up off the floor. The body, the physics and the scoring are the same.' },
   { id: 'cup-catch', name: 'Ball catch', body: 'Timing', goal: 'Get the ball in the cup', speed: 0.5, start: 'loose', note: 'Dip ↓, flick ↑, then dip ↓ again to scoop it. Missed? Keep the rhythm going.', about: 'About one start in five drops the ball into the cup by itself. You never get those, but the robots\' averages count them. It runs at half speed until you catch the ball, then faster while you hold it: the score counts steps, not seconds.' },
-  { id: 'slime-volley', name: 'Slime', body: 'Volleyball', goal: otherTaskById('slime-volley').goal, note: otherTaskById('slime-volley').note },
-  { id: mazeId(9), name: 'Maze', body: 'Memory', goal: MAZE_GOAL, note: 'The maze never changes, so remember where things are. Nearly three minutes.' },
+  flat('slime-volley', 'Slime', 'Volleyball'),
+  { id: MAZE_SHORT.id, name: 'Maze', body: 'Memory', goal: MAZE_GOAL, note: 'The maze never changes, so remember where things are.' },
 ];
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
@@ -43,7 +47,10 @@ export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
  * A run (or a saved best) as a number, more is better. Meta-World only says
  * solved or not, so there it's the steps left on the clock, 0 if not solved.
  */
-export const runScore = (r) => (r.suite === 'metaworld' ? (r.success ? Math.max(0, MW_STEPS - r.successStep) : 0) : r.score);
+export const runScore = (r, steps = MW_STEPS) => (r.suite === 'metaworld' ? (r.success ? Math.max(0, steps - r.successStep) : 0) : r.score);
+
+/** How many steps you get to solve a Meta-World task: `steps` for runScore. */
+export const stepsOf = (id) => gameById(id)?.steps ?? MW_STEPS;
 
 /**
  * What to aim for next: the next robot if it's close, otherwise the next round
@@ -70,7 +77,7 @@ export function robotBoard(taskId, policies = {}) {
   if (other) return other.board;
   const out = [];
   // Meta-World: success rates, turned into the score above with the scripted expert's time
-  const ex = B.expert(taskId), left = ex ? MW_STEPS - ex.medianSteps : 1;
+  const ex = B.expert(taskId), left = ex ? stepsOf(taskId) - ex.medianSteps : 1;
   if (ex) out.push({ name: 'Scripted expert', value: ex.successRate * left });
   for (const m of B.METHOD_IDS) {
     if (!B.curve(taskId, m)) continue;

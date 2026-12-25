@@ -65,7 +65,16 @@ export const MAZE_TASKS = Object.entries(SIZES).map(([n, s]) => ({
   controls: MAZE_CONTROLS,
   camera: 'egocentric',
 }));
-export const mazeTaskById = (id) => MAZE_TASKS.find((t) => t.id === id) ?? null;
+
+/**
+ * The home screen's round: the first quarter of a 9x9 episode, the full one
+ * being nearly three minutes. The published scores are cut to a quarter too.
+ */
+export const MAZE_SHORT = (() => {
+  const full = MAZE_TASKS[0], cut = (v) => v / 4;
+  return { ...full, id: `${full.id}-quarter`, name: 'Memory Maze, short', part: 4, step: 2, steps: cut(full.steps), oracle: cut(full.oracle), human: cut(full.human), agents: Object.fromEntries(Object.entries(full.agents).map(([k, v]) => [k, cut(v)])) };
+})();
+export const mazeTaskById = (id) => [...MAZE_TASKS, MAZE_SHORT].find((t) => t.id === id) ?? null;
 
 /** The board for a maze size, best first: [{name, value, human?}]. `random` from tools/sim_maze.mjs. */
 export function mazeBoard(task, random = null) {
@@ -73,7 +82,7 @@ export function mazeBoard(task, random = null) {
   for (const [name, v] of Object.entries(task.agents)) rows.push({ name: `${name} · 100M`, value: v });
   for (const [name, v] of Object.entries(task.extra ?? {})) rows.push({ name, value: v });
   rows.push({ name: 'Average human (paper)', value: task.human, human: true });
-  if (random !== null) rows.push({ name: 'Random robot', value: random });
+  if (random !== null) rows.push({ name: 'Random robot', value: random / (task.part ?? 1) });
   return rows.sort((a, b) => b.value - a.value);
 }
 

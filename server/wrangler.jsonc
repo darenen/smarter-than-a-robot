@@ -1,0 +1,21 @@
+// Cloudflare's settings for worker.js. No secrets in here: those are typed
+// into Cloudflare with `npx wrangler secret put` (see the README).
+{
+  "name": "robot-leaderboard",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false, // old versions aren't left online
+  "observability": { "enabled": false }, // request logs would hold sign-in codes
+  "vars": {
+    // Where the game is served, separated by spaces: the only places a sign-in
+    // can return to, and the only sites that may save points.
+    "GAME_URLS": "https://darenen.github.io/smarter-than-a-robot/"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "robot-leaderboard" }],
+  // Requests per minute: LOOSE per address, STRICT per player (and per address for /callback).
+  "ratelimits": [
+    { "name": "LOOSE", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "STRICT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

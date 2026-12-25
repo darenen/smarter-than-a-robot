@@ -14,3 +14,7 @@ venv/
 
 # local editor/agent config
 .claude/
+
+# the leaderboard server on your own machine
+.dev.vars*
+.wrangler/

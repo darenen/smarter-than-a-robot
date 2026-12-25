@@ -1,0 +1,13 @@
+{
+  "name": "robot-leaderboard",
+  "description": "The leaderboard's server. worker.js itself uses no packages; wrangler is Cloudflare's tool for putting it online.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "table": "wrangler d1 execute robot-leaderboard --remote --file schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

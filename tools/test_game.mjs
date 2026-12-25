@@ -173,27 +173,28 @@ check('pause, camera and side view keys are reserved', ['Escape', 'KeyC', 'KeyV'
 // --- home-screen games: real tasks, a leaderboard to climb, working easy keys
 {
   const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-  for (const g of G.GAMES.filter((x) => !x.task)) {
-    const task = DMC_TASKS.find((t) => t.id === g.id);
-    check(`${g.name} is a DMC task`, !!task);
+  const { MAZE_TASKS } = await import('../src/envs/maze/maze.js');
+  for (const g of G.GAMES) {
+    const task = [...DMC_TASKS, ...MW_TASKS, ...MAZE_TASKS].find((t) => t.id === g.id);
+    check(`${g.name} is a real benchmark task`, !!task);
     if (!task) continue;
     const board = G.robotBoard(g.id, policies);
     check(`${g.name}: leaderboard has robots, best first`, board.length >= 4 && board.every((b, i) => Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)));
     check(`${g.name}: the random robot is on it`, board.some((b) => b.name === 'Random robot'));
-    // without difficulty levels the home screen shows the game's own note instead
-    if (!task.assist) check(`${g.name}: has a note for the home screen`, typeof g.note === 'string' && g.note.length > 20);
-    check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
-  }
-  // the arcade games (src/play): a board of robots measured on the same rules
-  for (const g of G.GAMES.filter((x) => x.task)) {
-    const board = G.robotBoard(g.id, policies);
-    check(`${g.name}: four robots or more, best first, the random one last`, board.length >= 4 && board.every((b, i) => b.name && Number.isFinite(b.value) && (i === 0 || b.value <= board[i - 1].value)) && /^Random/.test(board.at(-1).name));
-    check(`${g.name}: says where its numbers come from`, /<p/.test(g.about) && g.about.length > 80);
-    check(`${g.name}: a robot to play behind the menu`, [...DMC_TASKS, ...MW_TASKS].some((t) => t.id === g.attract));
-    check(`${g.name}: has a note and a file to load`, typeof g.note === 'string' && g.note.length > 20 && typeof g.load === 'function');
+    check(`${g.name}: says how to play it`, g.note.length > 20 && g.note.length <= 80 && g.goal.length <= 40, `${g.note.length} ${g.goal.length}`);
+    if (task.suite === 'dmc') check(`${g.name}: a trained robot to play it behind the menu`, (policies[g.id] ?? []).length > 0);
+    if (g.level) check(`${g.name}: its simpler controls exist, and the result says so`, !!task[g.level] && /controls/.test(g.about));
   }
   check('the menu is a full 3 by 2 grid', G.GAMES.length === 6 && new Set(G.GAMES.map((g) => g.name)).size === 6);
-  check('every arcade game saves its best in a place of its own', new Set(G.GAMES.filter((g) => g.task).map(G.playKey)).size === 5 && G.playKey(G.gameById('claw')) !== 'play:claw');
+  // Meta-World says solved or not: the score is the steps left
+  {
+    const mw = (success, successStep) => G.runScore({ suite: 'metaworld', score: +success, success, successStep });
+    check('arm score: steps left, nothing if not solved', mw(true, 120) === 380 && mw(true, 500) === 0 && mw(false, null) === 0 && G.runScore({ suite: 'dmc', score: 412.5 }) === 412.5);
+    for (const t of MW_TASKS.filter((x) => G.gameById(x.id))) {
+      const bd = G.robotBoard(t.id, policies);
+      check(`${t.id}: the scripted expert sets the top, nobody is above the clock`, bd.find((b) => b.name === 'Scripted expert').value === bd[0].value && bd[0].value < G.MW_STEPS && bd.at(-1).value === 0);
+    }
+  }
   {
     const bd = [{ name: 'A', value: 900 }, { name: 'B', value: 310 }, { name: 'C', value: 137 }];
     const goal = (you, step) => { const g = G.nextGoal(bd, you, step); return g && `${g.name ?? 'round'} ${g.value}`; };

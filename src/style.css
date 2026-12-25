@@ -484,18 +484,6 @@ kbd.unbound { opacity: 0.5; }
   .io-result .btn.big { padding: 14px 16px; font-size: 14px; }
 }
 
-/* Arcade games (src/play/host.js): a layer to tap on, one for the game's own HTML, and a box per try */
-.play-tap, .play-layer { position: fixed; inset: 0; }
-.play-tap { display: none; touch-action: none; cursor: crosshair; }
-.play-tap.on { display: block; pointer-events: auto; } /* #app.playing lets clicks through to the canvas */
-.play-layer { pointer-events: none; }
-/* small windows and phones on their side: clock and score give way, or the score hangs off the screen */
-@media (max-width: 800px) {
-  .hud-top:has(.play-score) { flex-wrap: wrap; }
-  .hud-top:has(.play-score) .hud-time { flex: 1 1 110px; min-width: 0; }
-  .play-score { min-width: 150px; }
-}
-
 /* All games: the maze stands on its own above the two suites */
 .maze-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 24px; padding: 14px 16px; border: 2px solid var(--line); }
 .maze-row > div:first-child { flex: 1 1 320px; }

@@ -3,12 +3,11 @@
 //
 // Each game pays 0 to 100 points for your best score in it: the random robot
 // is 0, the best robot on that game's board is 100, a straight line between.
-// A game can set its own scale with `points(score)` in its info.
 //
 // The title says what size of AI model that makes you. Real models grew with
 // the years, so one ladder tells both: "a 1.5B model, straight out of 2019".
 
-import { GAMES, playKey, robotBoard } from './games.js';
+import { GAMES, robotBoard, runScore } from './games.js';
 
 export const PER_GAME = 100;
 export const MAX_TOTAL = PER_GAME * GAMES.length;
@@ -17,8 +16,8 @@ export const MAX_TOTAL = PER_GAME * GAMES.length;
  * The ladder, lowest first: {at, size, label, year, name, line}. `at` is the
  * total it takes, `size` the parameter count its makers published. The first
  * rungs take a game or two, a first go at all six ends in the middle, and the
- * top is close to level with the best robot everywhere: a perfect total needs
- * near-perfect runs in every game, and nobody should have to play for that.
+ * top takes a strong run in all of them. It stays well short of a perfect total:
+ * Walker's simple controls can't walk as fast as the best robots do.
  */
 export const LADDER = [
   { at: 0, size: 0, label: 'Untrained', from: 'fresh out of the box', line: 'Random weights. Every move is a guess.' },
@@ -30,18 +29,18 @@ export const LADDER = [
   // https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
   { at: 80, size: 117e6, label: '117M', year: 2018, name: 'GPT-1', line: 'Starts sentences well. Endings are harder.' },
   // Held back for most of 2019 over misuse worries. https://openai.com/index/gpt-2-1-5b-release/
-  { at: 135, size: 1.5e9, label: '1.5B', year: 2019, name: 'GPT-2', line: 'Once thought too risky to release.' },
+  { at: 130, size: 1.5e9, label: '1.5B', year: 2019, name: 'GPT-2', line: 'Once thought too risky to release.' },
   // https://arxiv.org/abs/2005.14165
-  { at: 240, size: 175e9, label: '175B', year: 2020, name: 'GPT-3', line: 'Show it two examples and it gets the idea.' },
+  { at: 200, size: 175e9, label: '175B', year: 2020, name: 'GPT-3', line: 'Show it two examples and it gets the idea.' },
   // https://arxiv.org/abs/2204.02311
-  { at: 360, size: 540e9, label: '540B', year: 2022, name: 'PaLM', line: 'Can explain a joke. Working on telling one.' },
+  { at: 290, size: 540e9, label: '540B', year: 2022, name: 'PaLM', line: 'Can explain a joke. Working on telling one.' },
   // https://arxiv.org/abs/2412.19437
-  { at: 450, size: 671e9, label: '671B', year: 2024, name: 'DeepSeek-V3', line: 'Learned a lot on a small budget.' },
+  { at: 380, size: 671e9, label: '671B', year: 2024, name: 'DeepSeek-V3', line: 'Learned a lot on a small budget.' },
   // https://huggingface.co/moonshotai/Kimi-K3
-  { at: 525, size: 2.8e12, label: '2.8T', year: 2026, name: 'Kimi K3', line: 'As new as it gets. Enjoy it while it lasts.' },
+  { at: 450, size: 2.8e12, label: '2.8T', year: 2026, name: 'Kimi K3', line: 'As new as it gets. Enjoy it while it lasts.' },
   // Not a model any more: a brain has an estimated 100 trillion synapses.
   // https://bri.ucla.edu/brain-fact/billions-of-neurons-trillions-of-synapses/
-  { at: 570, size: 100e12, label: 'Human', human: true, from: 'about 100T connections, no GPU', line: 'Yes. You are smarter than a robot.' },
+  { at: 510, size: 100e12, label: 'Human', human: true, from: 'about 100T connections, no GPU', line: 'Yes. You are smarter than a robot.' },
 ];
 
 /** The title for a total, and the one after it (null at the top). */
@@ -53,8 +52,8 @@ export const titleWords = (t) => (t.human ? 'human' : t.size ? `a ${t.label} mod
 /** "straight out of 2019" */
 export const titleFrom = (t) => t.from ?? `straight out of ${t.year}`;
 
-/** The robot to beat on a board. */
-export const topRobot = (board) => board[0] ?? null;
+/** The robot to beat on a board: not the maze's Oracle, which reads the map, and not a person. */
+export const topRobot = (board) => board.find((b) => !b.human && !/^Oracle/.test(b.name)) ?? null;
 
 const clamp = (p) => Math.max(0, Math.min(PER_GAME, Math.floor(p))) || 0;
 
@@ -66,8 +65,8 @@ export function pointsFor(board, score) {
   return score >= top ? PER_GAME : clamp((PER_GAME * (score - low)) / (top - low));
 }
 
-/** Where a game's best score is saved. */
-export const scoreKey = (g) => (g.task ? playKey(g) : g.id);
+/** Where a game's best score is saved: runs with simpler controls are kept apart. */
+export const scoreKey = (g) => (g.level ? `${g.id}+${g.level}` : g.id);
 
 /**
  * Where you stand: {games: [{id, name, points}], played, total, title, next}.
@@ -75,8 +74,8 @@ export const scoreKey = (g) => (g.task ? playKey(g) : g.id);
  */
 export function scoreSheet(getBest, policies = {}) {
   const games = GAMES.map((g) => {
-    const score = getBest(scoreKey(g))?.score;
-    const points = !Number.isFinite(score) ? null : g.points ? clamp(g.points(score)) : pointsFor(robotBoard(g.id, policies), score);
+    const best = getBest(scoreKey(g)), score = best ? runScore(best) : NaN;
+    const points = Number.isFinite(score) ? pointsFor(robotBoard(g.id, policies), score) : null;
     return { id: g.id, name: g.name, points };
   });
   const total = games.reduce((sum, g) => sum + (g.points ?? 0), 0);

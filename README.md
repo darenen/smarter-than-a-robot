@@ -1,20 +1,19 @@
 # Are You Smarter Than a Robot?
 
-Six arcade games of about 20 seconds each, built on real robot-learning
-benchmarks (**DeepMind Control Suite** and **Meta-World**). Knock down walking
-robots, outrun them, dodge them, work a claw machine, and climb a high-score
-table of real robots. Your total over all six says what size of AI model you
-are. The original benchmarks, **Memory Maze** included, are all there to play too. It looks like an old
-arcade machine: pixel type, and the 3D view drawn at about 300 lines (the
-**Pixels** link on the menu turns that off).
+Play six real robot-learning benchmarks from the **DeepMind Control Suite**,
+**Meta-World** and **Memory Maze**, and climb a high-score table of the robots
+trained on them. Your total over all six says what size of AI model you are.
+The other benchmarks are under **All games**. It looks like an old arcade
+machine: pixel type, and the 3D view drawn at about 300 lines (the **Pixels**
+link on the menu turns that off).
 
-![Home: pick a game, the game's trained robot plays on the right](docs/screenshots/title.jpg)
+![Home: pick one of six benchmarks, with its robot on the right](docs/screenshots/title.jpg)
 
-| Knockdown: stop the trained walkers before they reach you | Meta-World Pick & Place, side view inset |
+| Walker, with the live high-score board | Meta-World Pick & Place, side view inset |
 |---|---|
-| ![Knockdown with the live high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
+| ![DeepMind's walker mid-stride next to the high-score board](docs/screenshots/play.jpg) | ![Sawyer arm carrying the puck to the goal](docs/screenshots/metaworld.jpg) |
 | **Watch a robot learn: SAC walker at 500K steps** | **Your total over all six games is a title** |
-| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![You are a 175B model, straight out of 2020](docs/screenshots/results.jpg) |
+| ![SAC walker trained for this site](docs/screenshots/dmc-robot.jpg) | ![You are a 671B model, straight out of 2024](docs/screenshots/results.jpg) |
 
 <img src="docs/screenshots/phone.jpg" width="200" align="right" alt="Phone layout with a stick, grip and up/down buttons">
 
@@ -23,41 +22,37 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
 
 ## Modes
 
-- **Knockdown (home screen):** trained walkers and runners come at you down
-  five lanes; click or tap one to fire a ball at it. A robot that stays up is
-  the trained policy catching its balance, so go for the head. Walkers pay 10,
-  runners 30, and one that gets past you costs 10.
-- **Race (home screen):** run DeepMind's walker against three trained ones. Tap
-  left, right, left, right: each tap plays half a stride of the best runner's
-  own gait, so rhythm wins and mashing trips you up. You also get a small push
-  while you're in stride, or no person would keep up.
-- **Claw (home screen):** Meta-World's basketball task as an arcade claw
-  machine. You aim, an autopilot does the drop, the grip and the lift. As many
-  balls as you can in 20 seconds.
-- **Freeze (home screen):** a robot moves, time stops, and you tap where the
-  orange dot will be one second later. Four rounds, from a sliding puck to a
-  whole robot in motion, with a small robot guessing next to you. The robots to beat
-  are small neural networks trained on this physics (`tools/train_freeze.mjs`)
-  and two simple rules.
-- **Chase (home screen):** grab coins while real trained robots hunt you. Each
-  hunter is a SAC agent trained for this site to drive a ball to the middle of
-  the point-mass arena; here it is told that you are the middle. Two robots
-  that touch crash, and each crash makes coins worth more (up to three times)
-  until you're caught. Being caught costs 3 points.
-- **Park (home screen):** DeepMind Control's point mass: steer a sliding ball
-  onto a target and hold it there. The benchmark's own 1,000-step episode, so
-  getting there fast is the whole game.
-- **Memory Maze (All games):** DeepMind's Memory Maze in first person. Roll a
-  ball through a random maze and touch the coloured ball shown on the border;
-  each catch scores 1 and asks for another colour. The maze stays the same for
-  the whole run, so remembering where things are is the game. Four sizes
-  (9×9 to 15×15, about 3 to 11 minutes). The leaderboard is the paper's:
-  Dreamer, Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the
-  map, and the average human. Robots win on 9×9; from 11×11 up, the human
-  average beats every robot. Afterwards the result card shows the whole maze
-  from above with your path drawn in (pale blue at the start to gold at the
-  end) and a ring where you found each ball. On phones: turn buttons under
-  the left thumb, a big forward button under the right.
+The home screen has six benchmarks. Each run is one episode of the
+benchmark, at its own length. The five short ones take about two minutes
+together; the maze takes nearly three by itself.
+
+- **Park** (DeepMind Control, point mass): steer a sliding ball onto a target
+  and hold it there for the rest of the 1,000 steps.
+- **Coffee** (Meta-World, coffee push): slide the mug under the coffee machine
+  with a robot arm.
+- **Walker** (DeepMind Control, walker walk): one key pair per leg and some help
+  with balance (the Easy controls below). The benchmark drops the walker in a
+  random pose; here you always get one of the starts that lands on its feet,
+  about one in three.
+- **Ball catch** (DeepMind Control, ball in cup): flick a ball on a string into
+  a cup. It runs at half speed until you catch the ball. About one start in five
+  drops the ball in by itself, and you never get those.
+- **Hammer** (Meta-World, hammer): pick up the hammer and push the nail in.
+- **Maze** (Memory Maze 9×9): roll a ball through a random maze in first person
+  and touch the coloured ball shown on the border; each catch scores 1 and asks
+  for another colour. The maze stays the same for the whole run, so remembering
+  where things are is the game. The leaderboard is the paper's: Dreamer,
+  Dreamer (TBTT) and IMPALA after 100M steps, an oracle that reads the map, and
+  the average human. Afterwards the result card shows the maze from above with
+  your path drawn in (pale blue at the start to gold at the end) and a ring
+  where you found each ball. Bigger mazes (up to 15×15, about 11 minutes) are
+  under All games; from 11×11 up, the human average beats every robot.
+
+**Arm scores.** Meta-World only says whether a task was solved. Here a solved
+run scores the steps that were left out of 500, and an unsolved one scores 0.
+Papers report how often a robot solves a task, not how fast, so each robot on
+the board gets its published success rate times the scripted expert's score.
+
 - **Total score and title (home screen):** each of the six games pays 0 to
   100 points for your best score in it: the random robot is 0, the best robot
   on that game's board is 100. The total, out of 600, says what size of AI
@@ -69,9 +64,8 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   call-out tells you when you pass one. **R** restarts, **Esc** pauses.
   Afterwards you see your place in the table, the points you gained, how far
   the next title is, and a button for the next game. **Copy result** copies a
-  line to share. Every board number is measured with the game's own rules
-  (`node tools/sim_<game>.mjs`) or is a published success rate; "How the
-  robots compare" on each result says which.
+  line to share. "How the robots compare" on each result says where the board
+  numbers come from and what is different for you.
 - **Daily challenge:** one benchmark a day with the same random seed for
   everyone, so every player starts from the identical state. Play as often as
   you like; your best counts, and **Copy result** gives a spoiler-free line to
@@ -83,9 +77,7 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
   keep the benchmark's 1,000-step episode: with no time limit you could reach
   the target once and wait out a perfect score. The walker,
   hopper and cheetah can be played on Easy, Medium or Hard, with separate bests
-  and replays. Balance, Catch, Walk, Sprint and Get up used to be on the home
-  screen; they live here now, because tapping two keys in rhythm felt the same
-  in all of them. Pick any algorithm and slide its training
+  and replays. Pick any algorithm and slide its training
   budget to choose your opponent, set the speed, or watch the Meta-World
   expert do it. Meta-World tasks also have a **Practice** mode: no 500-step
   limit and a live distance-to-goal readout, and practice runs aren't
@@ -130,8 +122,7 @@ the arm, a grip button, up/down, and pause/camera/side view/fine buttons.
     schedule and share line, saved bests, replays and score history, key
     bindings, touch button names, the arcade's task groups, the home
     leaderboards and the maze generator. `tools/test_rating.mjs` checks the
-    total and the titles, and `tools/test_<game>.mjs` each of the five arcade
-    games.
+    total and the titles.
 - DMC episodes are 1000 control steps, so scores sit on the same 0–1000 scale
   papers report. Meta-World episodes are 500 steps.
 - Robot opponents use the published learning curves from the
@@ -147,7 +138,7 @@ mass, reacher easy/hard, ball-in-cup, finger spin/turn, acrobot, cheetah run,
 walker stand/walk/run, hopper stand/hop, humanoid stand (5 whole-body
 synergies drive its 21 motors).
 
-**Memory Maze (4):** 9×9, 11×11, 13×13 and 15×15, on the home screen. Rebuilt
+**Memory Maze (4):** 9×9, 11×11, 13×13 and 15×15. The 9×9 is on the home screen. Rebuilt
 from the memory-maze and dm_control source: LabMaze's generator ported to
 JavaScript, the same rolling-ball walker, 5 ms physics at 4 Hz control, the six
 discrete actions and the touch rule. Played at six moves a second, like the
@@ -192,16 +183,11 @@ it to GitHub Pages on every push to `main` once Pages is set to
 
 The home-screen games are listed in `src/game/games.js`, which also builds
 each benchmark's robot leaderboard from the learning curves and
-`public/policies/index.json`. The five arcade games live in `src/play`: one
-shell (`host.js`, whose header says how to add a game) and, for each game, its
-menu entry (`<game>.info.js`), its rules with no picture (`<game>.logic.js`)
-and its picture (`<game>.js`). The same rules run in the browser and in
-`node tools/sim_<game>.mjs`, which plays them with robots and with simple
-simulated players (doing nothing, mashing, a beginner, a practised one). A game
-only stays if practice clearly beats mashing.
+`public/policies/index.json`. To put another benchmark on the menu, add its
+task id there with a name, a goal and a one-line tip.
 
-`node tools/sim_fun.mjs walker-walk [--level easy]` does the same for the
-walking benchmarks (no time limit, respawns):
+`node tools/sim_fun.mjs walker-walk [--level easy]` plays the walking
+benchmarks (no time limit, respawns) with simple simulated players:
 doing nothing, 48 two-leg rhythms (how fast you alternate, how long you hold,
 Shift or not, whether the other leg pushes back) and random key mashing, and
 prints the score spread and falls per minute. With `--search N` it tries
@@ -254,7 +240,6 @@ src/envs/metaworld/  Sawyer env, 21 tasks + scripted experts, controls/cameras
 src/envs/maze/   Memory Maze: LabMaze generator port, MJCF builder, env
 src/render/      three.js renderer built straight from MjModel arrays
 src/game/        episode runner, baselines, home-screen games and leaderboards, total score and titles, daily challenge, local storage
-src/play/        the five arcade games and the shell they share
 src/ui/          learning-curve chart, touch controls, sound
 tools/           model export, parity tests, baseline builder, raw learning curves
 ```

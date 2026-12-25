@@ -11,7 +11,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) fail++;
 };
 const policies = JSON.parse(fs.readFileSync(new URL('../public/policies/index.json', import.meta.url)));
-const sheet = (bests) => R.scoreSheet((key) => (key in bests ? { score: bests[key] } : null), policies);
+const sheet = (bests) => R.scoreSheet((key) => (!(key in bests) ? null : typeof bests[key] === 'object' ? bests[key] : { score: bests[key] }), policies);
 const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 
 // --- the ladder: a total buys a bigger, newer model on every rung
@@ -37,8 +37,8 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 
 // --- points
 {
-  const board = [{ name: 'A', value: 30 }, { name: 'Random robot', value: 10 }, { name: 'B', value: 0 }];
-  check('the best robot is the 100 mark', R.topRobot(board).name === 'A' && R.pointsFor(board, 30) === 100);
+  const board = [{ name: 'Oracle (reads the map)', value: 50 }, { name: 'Person', value: 40, human: true }, { name: 'A', value: 30 }, { name: 'Random robot', value: 10 }, { name: 'B', value: 0 }];
+  check('the best robot is the 100 mark, not the Oracle or a person', R.topRobot(board).name === 'A' && R.pointsFor(board, 30) === 100);
   check('a straight line, rounded down', R.pointsFor(board, 20) === 50 && R.pointsFor(board, 29.9) === 99 && R.pointsFor(board, 10) === 0);
   check('capped at both ends', R.pointsFor(board, 1e6) === 100 && R.pointsFor(board, -5) === 0);
   check('a board without robots pays nothing', R.pointsFor([{ name: 'Random robot', value: 3 }], 9) === 0 && R.pointsFor([], 9) === 0);
@@ -57,9 +57,12 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
   const all = Object.fromEntries(GAMES.map((g) => [R.scoreKey(g), 1e9]));
   check('best robot matched everywhere: full marks, top title', sheet(all).total === R.MAX_TOTAL && sheet(all).title === R.LADDER.at(-1));
   check('a zero is played, not missing', pts({ 'point_mass-easy': 0 }, 'point_mass-easy') === 0);
-  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cup-catch+easy': 900, 'walker-walk': 900, 'reacher-easy': 900, 'memory-maze-9x9': 20, 'play:soccer': 500, 'play:claw': 700 }).total === 0);
+  check('games that left the menu are ignored', sheet({ 'cartpole-balance': 1000, 'cheetah-run+easy': 900, 'reacher-easy': 900, 'memory-maze-15x15': 20, 'play:knock': 300, 'play:claw-20s': 700 }).total === 0);
+  check('Walker counts its simple controls, not the other levels', pts({ 'walker-walk': 900, 'walker-walk+medium': 900 }, 'walker-walk') === null && pts({ 'walker-walk+easy': 500 }, 'walker-walk') > 40);
+  const mug = (success, successStep) => pts({ 'coffee-push-v3': { suite: 'metaworld', score: +success, success, successStep } }, 'coffee-push-v3');
+  check('Coffee: quicker is worth more, as quick as the expert is 100, not solved is 0', mug(true, 56) === 100 && mug(true, 150) > mug(true, 300) && mug(true, 300) > 30 && mug(false, null) === 0);
   let prev = -1, ok = true;
-  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'point_mass-easy': s, 'play:race': 60 }).total; if (t < prev) ok = false; prev = t; }
+  for (let s = 0; s <= 1000; s += 10) { const t = sheet({ 'point_mass-easy': s, 'walker-walk+easy': 300 }).total; if (t < prev) ok = false; prev = t; }
   check('a better score never lowers the total', ok);
 }
 
@@ -81,7 +84,7 @@ const pts = (bests, id) => sheet(bests).games.find((g) => g.id === id).points;
 
 // --- the text to paste
 {
-  const s = sheet({ 'point_mass-easy': 2000, 'play:chase-20s': 0 });
+  const s = sheet({ 'point_mass-easy': 2000, 'cup-catch': 0 });
   const text = R.shareText(s);
   check('share: title, year and total', /^I'm a 117M model, straight out of 2018\. 100\/600\n/.test(text), text);
   const row = GAMES.map((g) => (g.id === 'point_mass-easy' ? '🟩' : '⬛')).join('');

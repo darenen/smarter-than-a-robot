@@ -16,7 +16,7 @@ export const pointsHTML = (p) => (p >= PER_GAME ? '<i class="top">★ 100</i>' :
 /** The home screen's one line, answering the title above it: opens the score card. Before your first game, what you're in for. */
 export const homeLine = (sheet) => (sheet.played
   ? `<button class="tt-home" id="total" aria-haspopup="dialog">You are ${titleWords(sheet.title)} <u>${sheet.total}/${MAX_TOTAL}</u></button>`
-  : '<p class="tt-home">Six games. Two minutes.</p>');
+  : '<p class="tt-home">Six real robot benchmarks.</p>');
 
 /** "94 more to 175B" */
 const toNext = ({ total, next }) => (next ? `<b>${next.at - total}</b> more to <b>${next.label}</b>` : 'Top of the ladder');
